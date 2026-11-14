@@ -7,7 +7,10 @@ const tax  = require('./payroll.tax');
 
 // Tarif diambil dari seed migration agar data yang benar-benar masuk database ikut teruji
 const seedSql = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261106_pph21_setup/migration.sql'), 'utf8');
-const [pasal17Brackets, terA, terB, terC] = [...seedSql.matchAll(/'(\[\{"upTo".*?\])'/g)].map((m) => JSON.parse(m[1]));
+const [pasal17Brackets, terA, terB] = [...seedSql.matchAll(/'(\[\{"upTo".*?\])'/g)].map((m) => JSON.parse(m[1]));
+// TER C: koreksi baris 30 (migration 20261107_fix_ter_c_row30) menggantikan isi seed
+const fixSql = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261107_fix_ter_c_row30/migration.sql'), 'utf8');
+const terC = JSON.parse(fixSql.match(/'(\[\{"upTo".*?\])'/)[1]);
 const SETTING = {
   year: 2024, ptkpSelf: '54000000', ptkpMarried: '4500000', ptkpDependent: '4500000', maxDependents: 3,
   positionCostPercent: '5', positionCostMonthlyMax: '500000',
@@ -41,7 +44,8 @@ describe('seed tarif', () => {
   test.each([
     ['A', 5400000, 0], ['A', 5400001, 0.25], ['A', 15100000, 6], ['A', 15100001, 7], ['A', 2000000000, 34],
     ['B', 6200000, 0], ['B', 9200000, 1], ['B', 9200001, 1.5],
-    ['C', 6600000, 0], ['C', 95000001, 24], ['C', 400000000, 29],
+    // TER C baris 30: 83.200.001 s.d. 95.600.000 = 23% (PMK 168/2023 Lampiran)
+    ['C', 6600000, 0], ['C', 95300000, 23], ['C', 95600000, 23], ['C', 95600001, 24], ['C', 400000000, 29],
   ])('TER %s bruto %d → %d%%', (cat, amount, rate) => {
     expect(tax.rateFor(SETTING[`ter${cat}`], amount)).toBe(rate);
   });
