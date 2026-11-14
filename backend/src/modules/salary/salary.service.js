@@ -54,6 +54,8 @@ const createSetting = async (body) => {
     bpjsKesehatanEmployerPercent: body.bpjsKesehatanEmployerPercent ?? 4,
     bpjsJkkEmployerPercent:      body.bpjsJkkEmployerPercent      ?? 0,
     bpjsJkmEmployerPercent:      body.bpjsJkmEmployerPercent      ?? 0,
+    bpjsJkpEmployerPercent:      body.bpjsJkpEmployerPercent      ?? 0,
+    bpjsBaseSalary:              body.bpjsBaseSalary              ?? null,
     effectiveDate:              new Date(body.effectiveDate),
     endDate:                     body.endDate ? new Date(body.endDate) : null,
     isActive:                    body.isActive ?? true,
@@ -89,7 +91,7 @@ const updateSetting = async (id, body) => {
     "bpjsJhtPercent", "bpjsJhtEmployerPercent",
     "bpjsJpPercent",  "bpjsJpEmployerPercent",
     "bpjsKesehatanEmployeePercent", "bpjsKesehatanEmployerPercent",
-    "bpjsJkkEmployerPercent", "bpjsJkmEmployerPercent",
+    "bpjsJkkEmployerPercent", "bpjsJkmEmployerPercent", "bpjsJkpEmployerPercent", "bpjsBaseSalary",
     "notes",
   ];
   fields.forEach((f) => { if (body[f] !== undefined) data[f] = body[f]; });

@@ -73,7 +73,10 @@ export const salarySettingSchema = z.object({
   bpjsKesehatanEmployerPercent:  z.coerce.number().min(0).max(100).default(4),
   bpjsJkkEmployerPercent:        z.coerce.number().min(0).max(100).default(0),
   bpjsJkmEmployerPercent:        z.coerce.number().min(0).max(100).default(0),
-  effectiveDate:                 z.string().min(1, "Tanggal berlaku wajib diisi"),
+  bpjsJkpEmployerPercent:        z.coerce.number().min(0).max(100).default(0),
+  // Dasar Upah BPJS (PAY-039): 0 = kosong → iuran dari gaji pokok
+  bpjsBaseSalary:                z.coerce.number().min(0, "Minimal 0").default(0),
+  effectiveDate:                z.string().min(1, "Tanggal berlaku wajib diisi"),
   endDate:                       z.string().optional().or(z.literal("")),
   isActive:                      z.boolean().default(true),
   notes:                         z.string().optional().or(z.literal("")),

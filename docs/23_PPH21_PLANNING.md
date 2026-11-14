@@ -33,6 +33,8 @@ Keputusan owner 2026-11-04: PPh 21 dihitung penuh di aplikasi (bukan di Accurate
 | 9 | KLU / insentif 2026 | Tidak masuk sistem |
 | 10 | PTKP 2027 baru | Diabaikan sampai terbit; nilai PTKP disimpan sebagai pengaturan yang bisa diubah |
 | 11 | Insentif DTP 2027 | Menunggu PMK terbit; ditangani setelah ada aturannya |
+| 12 | Zakat / sumbangan keagamaan wajib lewat perusahaan (PMK 168/2023, 2026-11-07) | **Tidak ada** — tidak masuk sistem |
+| 13 | JKP bagian pemberi kerja (Formulir 2a BPJS, 2026-11-11) | **Masuk bruto** (keputusan owner) — persen per karyawan di Setting Gaji, batas upah JKP di Pengaturan (PAY-039) |
 
 ---
 
@@ -64,11 +66,12 @@ Semua item penghasilan slip
 − Potongan alpha − Potongan terlambat
 + BPJS Kesehatan bagian perusahaan
 + JKK + JKM (dibayar perusahaan)
++ JKP bagian pemberi kerja (keputusan owner 2026-11-11, PAY-039)
 = Bruto
 ```
 - **Tidak** menambah bruto: JHT & JP bagian perusahaan.
 - **Tidak** mengurangi bruto: iuran JHT/JP/Kesehatan karyawan, kasbon.
-- Dasar BPJS perusahaan (termasuk JKK/JKM) = gaji pokok penuh, sama dengan Laporan BPJS & jurnal (PAY-001).
+- Dasar BPJS perusahaan (termasuk JKK/JKM) = Dasar Upah BPJS di Setting Gaji, atau gaji pokok penuh bila kosong (PAY-039); angka disimpan di slip dan dipakai juga oleh Laporan BPJS & jurnal.
 
 ### 3.5 Pegawai tetap — masa selain masa terakhir
 ```
@@ -153,7 +156,7 @@ Catatan: contoh video mengurangkan BPJS Kesehatan karyawan (hasil 11.703.000 / D
 | 3 | Detail payroll (info pajak + peringatan PTKP), slip & Slip Saya (baris PPh 21), Rekap Penghasilan (JKK, JKM, Bruto Pajak, PPh 21), Laporan BPJS (JKK, JKM) | ✅ selesai 2026-11-06 |
 | 4 | Jurnal Accurate: kredit Utang PPh 21; lebih potong mendebit Utang PPh 21; JKK/JKM masuk BPJS perusahaan | ✅ selesai 2026-11-06 |
 | 5 | Laporan PPh 21: bulanan BPMP/BP21 & tahunan A1, export CSV (kolom mengikuti template impor Coretax) | ✅ selesai 2026-11-06 |
-| 6 | Unit test ✅ (contoh Dani, TER A/B/C, resign, lebih potong, masa sama, tidak tetap). Uji paralel: Laporan PPh 21 masa Nov/Des 2026 = mode uji coba + Lembar Uji Coba untuk hitungan manual | alat siap; menunggu data PTKP & hitungan konsultan |
+| 6 | Unit test ✅ (contoh Dani, TER A/B/C, resign, lebih potong, masa sama, tidak tetap). Uji paralel (mode uji coba + Lembar Uji Coba) **dihapus 2026-11-14** atas keputusan owner — perhitungan dinyatakan final | ✅ selesai |
 | 7 | Insentif DTP 2027 — diabaikan dulu (keputusan owner 2026-11-06) | ditunda |
 | 8 | Pengaturan → Tarif PPh 21: ubah PTKP, biaya jabatan, Pasal 17, TER A/B/C; tambah tahun pajak baru | ✅ selesai 2026-11-06 |
 
@@ -163,7 +166,7 @@ Catatan: contoh video mengurangkan BPJS Kesehatan karyawan (hasil 11.703.000 / D
 
 ## 6. Tabel TER Bulanan (PP 58/2023)
 
-Batas = "lebih dari batas bawah s.d. batas atas". Dua salah ketik di materi video sudah dikoreksi: kategori C baris 31 mulai 95.000.000 (bukan 95.600.000); baris 36 tarif 29% (bukan 39%).
+Batas = "lebih dari batas bawah s.d. batas atas". Sudah dicocokkan baris per baris dengan slide resmi DJP "PMK 168 Tahun 2023" (hal. 10–12) pada 2026-11-07. Kategori C baris 30 berakhir di **95.600.000** (seed awal salah menulis 95.000.000; dikoreksi lewat migration `20261107_fix_ter_c_row30`). Kategori C baris 36 tarif 29%.
 
 **Kategori A** (TK/0, TK/1, K/0)
 
@@ -231,8 +234,8 @@ Batas = "lebih dari batas bawah s.d. batas atas". Dua salah ketik di materi vide
 | 8.850.000 – 9.800.000 | 1,25% | 60.400.000 – 66.700.000 | 20% |
 | 9.800.000 – 10.950.000 | 1,5% | 66.700.000 – 74.500.000 | 21% |
 | 10.950.000 – 11.200.000 | 1,75% | 74.500.000 – 83.200.000 | 22% |
-| 11.200.000 – 12.050.000 | 2% | 83.200.000 – 95.000.000 | 23% |
-| 12.050.000 – 12.950.000 | 3% | 95.000.000 – 110.000.000 | 24% |
+| 11.200.000 – 12.050.000 | 2% | 83.200.000 – 95.600.000 | 23% |
+| 12.050.000 – 12.950.000 | 3% | 95.600.000 – 110.000.000 | 24% |
 | 12.950.000 – 14.150.000 | 4% | 110.000.000 – 134.000.000 | 25% |
 | 14.150.000 – 15.550.000 | 5% | 134.000.000 – 169.000.000 | 26% |
 | 15.550.000 – 17.050.000 | 6% | 169.000.000 – 221.000.000 | 27% |

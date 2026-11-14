@@ -193,22 +193,64 @@ const isOutsideEmployment = ({ periodStart, periodEnd, hireDate = null, resignDa
  *   · slip proporsional (item gaji punya quantity) → gaji pokok dari Setting Gaji aktif
  * Tiap komponen dibulatkan ke rupiah (sama dengan Laporan BPJS).
  * JKK & JKM (PAY-037) dibayar perusahaan; persen default 0 sampai diisi di Setting Gaji.
+ *
+ * PAY-039:
+ *   · `payroll` dengan simpanan BPJS (bpjsBase terisi) → angka simpanan slip dipakai apa adanya,
+ *     agar laporan bulan lama tidak berubah saat Setting Gaji diganti.
+ *   · Saat slip dihitung (`forNewSlip` = true): dasar = Dasar Upah BPJS di Setting Gaji bila diisi,
+ *     dan JKP ikut dihitung = JKP% × min(dasar, batas upah JKP). Bagian JKP dari upah di atas batas
+ *     ikut JKK (sama dengan Formulir 2a BPJS Ketenagakerjaan).
+ *   · Slip lama tanpa simpanan → perilaku lama (gaji pokok penuh, tanpa JKP).
  */
-const computeEmployerBpjs = ({ items = [], setting = null }) => {
+const DEFAULT_JKP_WAGE_CAP = 5000000;
+
+const computeEmployerBpjs = ({ items = [], setting = null, payroll = null, forNewSlip = false, jkpWageCap = DEFAULT_JKP_WAGE_CAP }) => {
+  if (payroll?.bpjsBase != null) {
+    const n = (v) => Number(v ?? 0);
+    const stored = {
+      baseSalary: n(payroll.bpjsBase),
+      jht: n(payroll.bpjsJhtEmployer), jp: n(payroll.bpjsJpEmployer), kes: n(payroll.bpjsKesehatanEmployer),
+      jkk: n(payroll.bpjsJkkEmployer), jkm: n(payroll.bpjsJkmEmployer), jkp: n(payroll.bpjsJkpEmployer),
+    };
+    return { ...stored, total: stored.jht + stored.jp + stored.kes + stored.jkk + stored.jkm + stored.jkp };
+  }
+
   const gajiItem   = items.find((i) => i.type !== "DEDUCTION" && i.category === "gaji");
   const isProrated = gajiItem?.quantity != null;
-  const baseSalary = isProrated && setting?.baseSalary != null
-    ? Number(setting.baseSalary)
-    : Number(gajiItem?.amount ?? setting?.baseSalary ?? 0);
+  const baseSalary = forNewSlip && setting?.bpjsBaseSalary != null
+    ? Number(setting.bpjsBaseSalary)
+    : isProrated && setting?.baseSalary != null
+      ? Number(setting.baseSalary)
+      : Number(gajiItem?.amount ?? setting?.baseSalary ?? 0);
 
-  const pct = (field) => Math.round(baseSalary * Number(setting?.[field] ?? 0) / 100);
+  const rate = (field) => Number(setting?.[field] ?? 0) / 100;
+  const pct  = (field) => Math.round(baseSalary * rate(field));
   const jht = pct("bpjsJhtEmployerPercent");
   const jp  = pct("bpjsJpEmployerPercent");
   const kes = pct("bpjsKesehatanEmployerPercent");
-  const jkk = pct("bpjsJkkEmployerPercent");
   const jkm = pct("bpjsJkmEmployerPercent");
-  return { baseSalary, jht, jp, kes, jkk, jkm, total: jht + jp + kes + jkk + jkm };
+
+  const jkpRate = forNewSlip ? rate("bpjsJkpEmployerPercent") : 0;
+  const cap     = Number(jkpWageCap ?? DEFAULT_JKP_WAGE_CAP);
+  const jkp     = Math.round(Math.min(baseSalary, cap) * jkpRate);
+  const jkk     = Math.round(baseSalary * rate("bpjsJkkEmployerPercent") + Math.max(baseSalary - cap, 0) * jkpRate);
+  return { baseSalary, jht, jp, kes, jkk, jkm, jkp, total: jht + jp + kes + jkk + jkm + jkp };
 };
+
+/** Dasar iuran BPJS karyawan (PAY-039): Dasar Upah BPJS bila diisi, selain itu gaji pokok penuh */
+const bpjsBaseOf = (setting) =>
+  setting?.bpjsBaseSalary != null ? setting.bpjsBaseSalary : setting?.baseSalary;
+
+/** Kolom simpanan BPJS perusahaan untuk disimpan di slip (PAY-039) */
+const employerBpjsFields = (employer) => ({
+  bpjsBase:              employer.baseSalary,
+  bpjsJhtEmployer:       employer.jht,
+  bpjsJpEmployer:        employer.jp,
+  bpjsKesehatanEmployer: employer.kes,
+  bpjsJkkEmployer:       employer.jkk,
+  bpjsJkmEmployer:       employer.jkm,
+  bpjsJkpEmployer:       employer.jkp,
+});
 
 /** Hari dalam periode yang belum punya jadwal (untuk peringatan sebelum generate) */
 const countUnscheduledDays = ({ periodStart, periodEnd, schedules }) => {
@@ -229,4 +271,7 @@ module.exports = {
   countUnscheduledDays,
   isOutsideEmployment,
   computeEmployerBpjs,
+  bpjsBaseOf,
+  employerBpjsFields,
+  DEFAULT_JKP_WAGE_CAP,
 };

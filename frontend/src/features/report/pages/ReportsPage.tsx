@@ -1444,7 +1444,7 @@ function BpjsTab({ branchId }: { branchId?: string }) {
           {totals && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
-                { label: "Total Gaji Pokok", value: fmtRp(totals.baseSalary), color: "text-slate-700" },
+                { label: "Total Dasar Upah BPJS", value: fmtRp(totals.baseSalary), color: "text-slate-700" },
                 { label: "Total JHT (Tk.)", value: fmtRp(totals.bpjsJht),    color: "text-blue-600"  },
                 { label: "Total JP (Tk.)",  value: fmtRp(totals.bpjsJp),     color: "text-indigo-600"},
                 { label: "Total BPJS",      value: fmtRp(totals.totalBpjs),  color: "text-purple-700"},
@@ -1467,7 +1467,7 @@ function BpjsTab({ branchId }: { branchId?: string }) {
                   <thead>
                     <tr className="border-b border-border bg-muted/50">
                       <th className="px-4 py-2.5 text-left font-medium text-muted-foreground">Karyawan</th>
-                      <th className="px-4 py-2.5 text-right font-medium text-muted-foreground">Gaji Pokok</th>
+                      <th className="px-4 py-2.5 text-right font-medium text-muted-foreground">Dasar Upah BPJS</th>
                       <th className="px-4 py-2.5 text-right font-medium text-blue-700">JHT (Tk.)</th>
                       <th className="px-4 py-2.5 text-right font-medium text-indigo-700">JP (Tk.)</th>
                       <th className="px-4 py-2.5 text-right font-medium text-purple-700">Total BPJS</th>

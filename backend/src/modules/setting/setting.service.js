@@ -7,6 +7,9 @@ const { findByKey, upsert, findAll } = require('./setting.repository');
 // Nama kunci setting: huruf kecil, angka, garis bawah; maks 80 karakter (G5-16b)
 const KEY_PATTERN = /^[a-z0-9_]{1,80}$/;
 
+// Batas upah JKP (PAY-039) dipakai hitung BPJS perusahaan di payroll
+const POSITIVE_AMOUNT_KEYS = ['bpjs_jkp_wage_cap'];
+
 const getByKey = async (key) => {
   const setting = await findByKey(key);
   return setting ?? { key, value: null };
@@ -18,6 +21,14 @@ const upsertSetting = async (key, { value, description }) => {
       'Nama kunci setting hanya boleh huruf kecil, angka, dan garis bawah (maks 80 karakter)',
       StatusCodes.BAD_REQUEST,
     );
+  }
+  // Kunci angka rupiah (PAY-039): harus bilangan bulat > 0
+  if (POSITIVE_AMOUNT_KEYS.includes(key)) {
+    const amount = String(value).trim();
+    if (!/^[1-9]\d{0,12}$/.test(amount)) {
+      throw new AppError('Nilai harus angka rupiah lebih dari 0, tanpa titik/koma', StatusCodes.BAD_REQUEST);
+    }
+    return upsert(key, amount, description);
   }
   return upsert(key, String(value), description);
 };

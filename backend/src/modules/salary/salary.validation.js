@@ -1,4 +1,4 @@
-const { object, string, number, pipe, minLength, optional, boolean, minValue, maxValue } = require("valibot");
+const { object, string, number, pipe, minLength, optional, nullable, boolean, minValue, maxValue } = require("valibot");
 
 // Persen BPJS 0..100
 const percent = pipe(number("Persen BPJS harus angka"), minValue(0, "Persen BPJS tidak boleh negatif"), maxValue(100, "Persen BPJS maksimal 100"));
@@ -32,6 +32,12 @@ const bpjsFields = {
   bpjsKesehatanEmployerPercent:  optional(percent),
   bpjsJkkEmployerPercent:        optional(percent),
   bpjsJkmEmployerPercent:        optional(percent),
+  bpjsJkpEmployerPercent:        optional(percent),
+  // Dasar Upah BPJS (PAY-039) — null/kosong = gaji pokok penuh
+  bpjsBaseSalary: optional(nullable(pipe(
+    number("Dasar upah BPJS harus berupa angka"),
+    minValue(1, "Dasar upah BPJS harus lebih dari 0 (kosongkan bila sama dengan gaji pokok)"),
+  ))),
 };
 
 const createSalarySchema = object({

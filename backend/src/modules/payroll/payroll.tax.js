@@ -67,7 +67,8 @@ const pasal17 = (pkp, brackets) => {
  * Bruto pajak satu slip (PAY-037, PAY-038):
  *   semua item penghasilan (termasuk THR, bonus, rapel manual)
  *   − potongan alpha − potongan terlambat − koreksi kelebihan bayar
- *   + BPJS Kesehatan perusahaan + JKK + JKM
+ *   + BPJS Kesehatan perusahaan + JKK + JKM + JKP perusahaan (JKP: keputusan owner 2026-11-11, PAY-039 —
+ *     bagian JKK yang dialihkan ke JKP, dibayar pemberi kerja)
  * JHT & JP perusahaan, iuran BPJS karyawan, kasbon, dan potongan lainnya tidak memengaruhi bruto.
  */
 const computeTaxGross = ({ items = [], employer }) => {
@@ -80,7 +81,7 @@ const computeTaxGross = ({ items = [], employer }) => {
       gross += num(i.amount);
     }
   }
-  gross += num(employer?.kes) + num(employer?.jkk) + num(employer?.jkm);
+  gross += num(employer?.kes) + num(employer?.jkk) + num(employer?.jkm) + num(employer?.jkp);
   return Math.round(Math.max(gross, 0) * 100) / 100;
 };
 

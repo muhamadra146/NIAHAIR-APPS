@@ -92,6 +92,8 @@ export interface SalarySetting {
   bpjsKesehatanEmployerPercent:  string;
   bpjsJkkEmployerPercent?:       string;
   bpjsJkmEmployerPercent?:       string;
+  bpjsJkpEmployerPercent?:       string;
+  bpjsBaseSalary?:               string | null;
   effectiveDate:                 string;
   endDate:                       string | null;
   isActive:                      boolean;
@@ -182,6 +184,8 @@ export interface CreateSalarySettingInput {
   bpjsKesehatanEmployerPercent?: number;
   bpjsJkkEmployerPercent?:       number;
   bpjsJkmEmployerPercent?:       number;
+  bpjsJkpEmployerPercent?:       number;
+  bpjsBaseSalary?:               number | null;
   effectiveDate:                 string;
   endDate?:                      string;
   isActive?:                     boolean;

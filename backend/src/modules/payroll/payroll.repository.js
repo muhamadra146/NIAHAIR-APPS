@@ -265,6 +265,15 @@ const createItem = (data, db = prisma) => db.payrollItem.create({ data });
 const updateItem = (id, data, db = prisma) => db.payrollItem.update({ where: { id }, data });
 const deleteItem = (id, db = prisma) => db.payrollItem.delete({ where: { id } });
 
+// ── BPJS JKP (PAY-039) ────────────────────────────────────────────────
+// Batas upah JKP dari Pengaturan (key bpjs_jkp_wage_cap); null bila belum diisi / tidak valid
+const JKP_WAGE_CAP_KEY = "bpjs_jkp_wage_cap";
+const findJkpWageCap = async () => {
+  const row = await prisma.setting.findUnique({ where: { key: JKP_WAGE_CAP_KEY } });
+  const value = Number(row?.value);
+  return row && Number.isFinite(value) && value > 0 ? value : null;
+};
+
 // ── PPh 21 (PAY-037) ──────────────────────────────────────────────────
 
 // Tarif tahun pajak: baris dengan tahun terbesar ≤ tahun masa pajak
@@ -318,17 +327,6 @@ const findPph21ReportData = ({ taxPeriodPrefix, branchId }) =>
     orderBy: [{ employee: { name: "asc" } }, { periodStart: "asc" }],
   });
 
-// Simulasi uji coba (slip sebelum PPh 21 berlaku): slip dengan tanggal gajian dalam rentang, semua status
-const findPayrollsByPayDate = ({ periodEndFrom, periodEndTo, branchId }) =>
-  prisma.payroll.findMany({
-    where: {
-      ...(branchId ? { branchId } : {}),
-      periodEnd: { gte: periodEndFrom, lte: periodEndTo },
-    },
-    include: PPH21_REPORT_INCLUDE,
-    orderBy: [{ employee: { name: "asc" } }, { periodStart: "asc" }],
-  });
-
 const remove = (id) =>
   prisma.$transaction([
     prisma.payrollItem.deleteMany({ where: { payrollId: id } }),
@@ -377,7 +375,8 @@ module.exports = {
   findAll, count, findById, findByEmployeeAndPeriod, findOverlapping,
   findPreviousPayroll, findEmployeePayDay, findScheduleDates,
   create, update, replaceAutoItems, getGenerationData,
-  findByEmployee, countByEmployee, findBpjsData, findIncomeRecapData, findTaxSetting, findTaxYearPayrolls, findPph21ReportData, findPayrollsByPayDate, remove,
+  findByEmployee, countByEmployee, findBpjsData, findIncomeRecapData, findTaxSetting, findTaxYearPayrolls, findPph21ReportData, remove,
   createItem, updateItem, deleteItem,
   findEmployeesForBulkGenerate, findPayrollSyncJobs,
+  findJkpWageCap,
 };

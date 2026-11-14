@@ -62,6 +62,7 @@ export function SalaryHistoryTable({ settings, onEdit }: Props) {
             <Row label="Potong terlambat 31–60mnt" value={Rp(Number(s.lateDeductionBracket2 ?? 0))} />
             <Row label="Potong terlambat 61+mnt"  value={Rp(Number(s.lateDeductionBracket3 ?? 0))} />
             <Row label="Potong alpha/hari"        value={Rp(Number(s.absentDeductionPerDay))} />
+            <Row label="Dasar upah BPJS"          value={s.bpjsBaseSalary != null ? Rp(Number(s.bpjsBaseSalary)) : "= gaji pokok"} />
             <Row label="BPJS JHT karyawan"        value={`${Number(s.bpjsJhtPercent)}%`} />
             <Row label="BPJS JHT perusahaan"      value={`${Number(s.bpjsJhtEmployerPercent ?? 0)}%`} />
             <Row label="BPJS JP karyawan"         value={`${Number(s.bpjsJpPercent)}%`} />
@@ -70,6 +71,7 @@ export function SalaryHistoryTable({ settings, onEdit }: Props) {
             <Row label="BPJS Kesehatan perusahaan" value={`${s.bpjsKesehatanEmployerPercent ?? 4}%`} />
             <Row label="BPJS JKK perusahaan"       value={`${Number(s.bpjsJkkEmployerPercent ?? 0)}%`} />
             <Row label="BPJS JKM perusahaan"       value={`${Number(s.bpjsJkmEmployerPercent ?? 0)}%`} />
+            <Row label="BPJS JKP perusahaan"       value={`${Number(s.bpjsJkpEmployerPercent ?? 0)}%`} />
           </div>
 
           {s.notes && (

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, Info, FlaskConical } from "lucide-react";
+import { Download, Info } from "lucide-react";
 import { PageContainer }  from "@/components/layout/PageContainer";
 import { Button }         from "@/components/ui/button";
 import { Input }          from "@/components/ui/input";
@@ -14,7 +14,7 @@ import { fmtTaxPeriod } from "../types";
 // Laporan PPh 21 (PAY-037) — bahan bukti potong e-Bupot di Coretax.
 //   Bulanan : BPMP (pegawai tetap, masa Jan–Nov) / BP21 (tidak tetap)
 //   Tahunan : A1 (masa terakhir: Desember / resign)
-//   Masa sebelum Januari 2027 = simulasi uji coba (dihitung tanpa disimpan)
+//   PPh 21 berlaku mulai masa Januari 2027; masa sebelumnya kosong (mode uji coba dihapus 2026-11-14)
 // Pelaporan tetap dilakukan manual di Coretax; file Excel disalin ke template impor Coretax.
 
 const PPH21_START_PERIOD = "2027-01";
@@ -77,31 +77,6 @@ function exportMonthly(data: Pph21MonthlyResult, document: "BPMP" | "BP21", idTk
     { key: "tku",      header: "ID TKU Pemotong (IDPlaceOfBusinessActivity)", type: "text", width: 26 },
     { key: "date",     header: "Tanggal Pemotongan (WithholdingDate)",        type: "text" },
   ], { sheetName: document });
-}
-
-/** Lembar uji coba: hitungan aplikasi berdampingan dengan kolom hitungan manual konsultan; Selisih dihitung otomatis */
-function exportSimulation(data: Pph21MonthlyResult) {
-  const rows = data.data.map((r) => ({
-    name:   r.employee.name,
-    nik:    r.employee.nikKtp ?? "",
-    ptkp:   r.ptkpLabel ?? "BELUM DIISI",
-    gross:  Math.round(r.gross),
-    rate:   r.terRate,
-    pph21:  Math.round(r.pph21),
-    manual: null,
-    diff:   null,
-  }));
-  return exportXLSX(rows, `uji-coba-pph21-${data.taxPeriod}`, [
-    { key: "name",   header: "Karyawan",                width: 28 },
-    { key: "nik",    header: "NIK",                     type: "text", width: 20 },
-    { key: "ptkp",   header: "Status PTKP",             width: 14 },
-    { key: "gross",  header: "Bruto (aplikasi)",        type: "money", width: 16 },
-    { key: "rate",   header: "TER % (aplikasi)",        type: "number", width: 14 },
-    { key: "pph21",  header: "PPh 21 (aplikasi)",       type: "money", width: 16 },
-    { key: "manual", header: "PPh 21 (hitung manual)",  type: "money", width: 20 },
-    // Selisih = manual − aplikasi; kosong sampai kolom manual diisi
-    { key: "diff",   header: "Selisih (manual − aplikasi)", type: "money", width: 22, formula: (r) => `IF(G${r}="","",G${r}-F${r})` },
-  ], { sheetName: `Uji coba ${data.taxPeriod}` });
 }
 
 function exportA1(data: Pph21AnnualResult, idTku: string) {
@@ -174,14 +149,13 @@ export function Pph21ReportPage() {
   const monthly = usePph21Monthly({ taxPeriod, branchId: branchId || undefined }, tab === "monthly");
   const annual  = usePph21Annual({ year, branchId: branchId || undefined }, tab === "annual");
 
-  const isSimulation = taxPeriod < PPH21_START_PERIOD;
+  const beforeStart = taxPeriod < PPH21_START_PERIOD;
   const mData = monthly.data;
   const aData = annual.data;
   const bpmpCount = mData?.data.filter((r) => r.document === "BPMP").length ?? 0;
   const bp21Count = mData?.data.filter((r) => r.document === "BP21").length ?? 0;
   const a1InMonth = mData?.data.filter((r) => r.document === "A1").length ?? 0;
   const missingNik  = (tab === "monthly" ? mData?.data : aData?.data)?.filter((r) => !r.employee.nikKtp).length ?? 0;
-  const missingPtkp = mData?.data.filter((r) => r.missingPtkp).length ?? 0;
 
   return (
     <PageContainer>
@@ -231,12 +205,7 @@ export function Pph21ReportPage() {
             />
           </div>
           <div className="ml-auto flex flex-wrap gap-2">
-            {tab === "monthly" && mData && isSimulation && (
-              <Button variant="outline" size="sm" className="gap-1.5" disabled={mData.data.length === 0} onClick={() => exportSimulation(mData)}>
-                <Download className="h-4 w-4" /> Lembar Uji Coba
-              </Button>
-            )}
-            {tab === "monthly" && mData && !isSimulation && (
+            {tab === "monthly" && mData && (
               <>
                 <Button variant="outline" size="sm" className="gap-1.5" disabled={bpmpCount === 0} onClick={() => exportMonthly(mData, "BPMP", idTku)}>
                   <Download className="h-4 w-4" /> Export BPMP
@@ -257,33 +226,17 @@ export function Pph21ReportPage() {
         </div>
 
         {/* Info */}
-        {tab === "monthly" && isSimulation ? (
-          <div className="flex items-start gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-xs text-violet-800">
-            <FlaskConical className="h-4 w-4 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p><strong>Mode uji coba.</strong> PPh 21 baru berlaku untuk gaji yang dibayar mulai Januari 2027. Angka di bawah dihitung saat ini dari slip yang tanggal gajiannya di {fmtTaxPeriod(taxPeriod)} (semua status), memakai status PTKP karyawan sekarang — <strong>tidak disimpan dan tidak dipotong dari gaji</strong>.</p>
-              <p>Unduh <strong>Lembar Uji Coba</strong>, isi kolom hitungan manual konsultan, lalu bandingkan selisihnya. Hitung ulang tahunan Desember tidak disimulasikan.</p>
-            </div>
+        <div className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs text-blue-800">
+          <Info className="h-4 w-4 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p>Dari slip yang sudah <strong>disetujui/dibayar</strong>. File Excel disalin ke template impor bukti potong di Coretax (nama field Coretax tertera di judul kolom) — cocokkan dengan template terbaru dari Coretax sebelum diunggah. Pelaporan tetap dilakukan di Coretax.</p>
+            {tab === "monthly"
+              ? <p>Masa Januari–November: bukti potong bulanan (BPMP pegawai tetap, BP21 tidak tetap). Masa terakhir (Desember / resign) dilaporkan lewat bukti potong A1 — lihat tab Tahunan.</p>
+              : <p>A1 dibuat untuk karyawan tetap yang sudah punya slip masa terakhir (Desember atau resign) di tahun ini.</p>}
+            {missingNik > 0 && <p className="font-medium text-amber-700">{missingNik} karyawan belum punya NIK — lengkapi di data karyawan.</p>}
+            {!idTku && <p className="font-medium text-amber-700">Isi ID TKU pemotong (NPWP perusahaan 16 digit + 000000) agar kolomnya terisi di file Excel.</p>}
           </div>
-        ) : (
-          <div className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs text-blue-800">
-            <Info className="h-4 w-4 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p>Dari slip yang sudah <strong>disetujui/dibayar</strong>. File Excel disalin ke template impor bukti potong di Coretax (nama field Coretax tertera di judul kolom) — cocokkan dengan template terbaru dari Coretax sebelum diunggah. Pelaporan tetap dilakukan di Coretax.</p>
-              {tab === "monthly"
-                ? <p>Masa Januari–November: bukti potong bulanan (BPMP pegawai tetap, BP21 tidak tetap). Masa terakhir (Desember / resign) dilaporkan lewat bukti potong A1 — lihat tab Tahunan.</p>
-                : <p>A1 dibuat untuk karyawan tetap yang sudah punya slip masa terakhir (Desember atau resign) di tahun ini.</p>}
-              {missingNik > 0 && <p className="font-medium text-amber-700">{missingNik} karyawan belum punya NIK — lengkapi di data karyawan.</p>}
-              {!idTku && <p className="font-medium text-amber-700">Isi ID TKU pemotong (NPWP perusahaan 16 digit + 000000) agar kolomnya terisi di file Excel.</p>}
-            </div>
-          </div>
-        )}
-
-        {tab === "monthly" && missingPtkp > 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            {missingPtkp} karyawan belum punya status PTKP — PPh 21-nya belum bisa dihitung. Lengkapi di data karyawan.
-          </div>
-        )}
+        </div>
 
         {tab === "monthly" && a1InMonth > 0 && (
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
@@ -297,7 +250,7 @@ export function Pph21ReportPage() {
             {[
               { label: "Karyawan",          value: String(mData.data.length) },
               { label: "Total Bruto",       value: fmtRp(mData.totals.gross) },
-              { label: isSimulation ? "PPh 21 (simulasi)" : "PPh 21 Dipotong", value: fmtRp(mData.totals.pph21) },
+              { label: "PPh 21 Dipotong", value: fmtRp(mData.totals.pph21) },
             ].map(({ label, value }) => (
               <div key={label} className="rounded-xl border border-slate-100 bg-white px-4 py-3.5 shadow-sm">
                 <p className="text-xs font-medium text-slate-500">{label}</p>
@@ -330,7 +283,9 @@ export function Pph21ReportPage() {
                     <tr><td colSpan={9} className="py-12 text-center text-sm text-muted-foreground">Memuat data...</td></tr>
                   ) : !mData || mData.data.length === 0 ? (
                     <tr><td colSpan={9} className="py-12 text-center text-sm text-muted-foreground">
-                      {isSimulation ? "Tidak ada slip dengan tanggal gajian di bulan ini" : "Tidak ada slip disetujui/dibayar di masa pajak ini"}
+                      {beforeStart
+                        ? `PPh 21 dipotong mulai gaji yang dibayar Januari 2027 — belum ada PPh 21 untuk masa ${fmtTaxPeriod(taxPeriod)}.`
+                        : "Tidak ada slip disetujui/dibayar di masa pajak ini"}
                     </td></tr>
                   ) : (
                     <>

@@ -5042,7 +5042,7 @@ Hari kerja = hari periode − hari libur (OFF) di jadwal (sama dengan pembagi tr
 - Gaji pokok = gaji pokok ÷ hari kerja periode × hari kerja sejak masuk (s/d tanggal resign).
 - Tunjangan (tetap bulanan) dihitung dengan cara yang sama.
 - Tunjangan transport dihitung dengan cara yang sama; hari sebelum masuk / sesudah resign tidak dihitung tidak hadir.
-- BPJS tetap dari gaji pokok penuh.
+- BPJS tetap dari gaji pokok penuh (atau Dasar Upah BPJS bila diisi, PAY-039).
 
 Contoh: periode 1–31 Okt, OFF 4 hari (27 hari kerja), masuk 15 Okt (15 hari kerja) → gaji pokok 3.000.000 ÷ 27 × 15 = 1.666.667.
 
@@ -5055,7 +5055,7 @@ Payroll mode **Rentang Tanggal** (periode transisi / kasus khusus, COM-017) tida
 - Contoh: rentang 2–5 Nov, gaji pokok 3.000.000 → 3.000.000 × 4/30 = 400.000 (bukan 3.000.000).
 - Contoh: rentang 28 Okt – 3 Nov → gaji pokok × (4/31 + 3/30).
 - Tunjangan transport hasil proporsi dibagi rata ke hari kerja rentang (hari − OFF); hari tidak hadir dipotong sebesar bagian harian itu (PAY-018).
-- Uang makan, potongan alpha, lembur, dan kerja hari libur tetap per hari (PAY-018, PAY-019). BPJS tetap dari gaji pokok penuh dan dipotong penuh sebulan; cicilan kasbon juga penuh sebulan (keputusan user 2026-10-23).
+- Uang makan, potongan alpha, lembur, dan kerja hari libur tetap per hari (PAY-018, PAY-019). BPJS tetap dari gaji pokok penuh (atau Dasar Upah BPJS bila diisi, PAY-039) dan dipotong penuh sebulan; cicilan kasbon juga penuh sebulan (keputusan user 2026-10-23).
 - Rentang yang persis sama dengan satu periode gaji penuh (tanggal gajian s/d sehari sebelum tanggal gajian bulan berikutnya) dihitung seperti mode Per Bulan. Mode Per Bulan tidak berubah.
 
 ### Hak Akses Setting Gaji
@@ -5481,7 +5481,7 @@ Payroll yang ditandai dibayar dikirim ke Accurate sebagai **Journal Voucher** (J
 | Debit | Beban Tunjangan Makan | uang makan |
 | Debit | Beban Tunjangan Transport | tunjangan transport |
 | Debit | Beban Tunjangan Lainnya | tunjangan, komisi, lembur, kerja hari libur, bonus omset, payout cuti |
-| Debit | Beban BPJS Perusahaan | BPJS bagian perusahaan, dari gaji pokok penuh (sama dengan Laporan BPJS) |
+| Debit | Beban BPJS Perusahaan | BPJS bagian perusahaan yang disimpan di slip (PAY-039; sama dengan Laporan BPJS) |
 | Kredit | Beban Gaji Pokok (gaji) | potongan alpha + terlambat (gaji yang tidak dibayar) |
 | Kredit | Hutang BPJS | BPJS bagian karyawan + bagian perusahaan |
 | Kredit | Piutang Kasbon Karyawan | potongan kasbon |
@@ -5656,7 +5656,7 @@ Sumber: slip gaji berstatus Disetujui / Dibayar. Slip masuk ke bulan sesuai tang
 
 Mode Bulanan (satu bulan) dan Tahunan (Januari–Desember). Satu baris per karyawan; slip-slip dalam periode dijumlahkan.
 
-Kolom: NIK, Gaji Pokok, Tunjangan, Transport, Uang Makan, Komisi, Lembur & Kerja Hari Libur, Bonus Omset, Payout Cuti, Lainnya (item manual), Total Penghasilan, Potongan Alpha & Terlambat, BPJS Karyawan (JHT, JP, Kesehatan), BPJS Perusahaan (JHT, JP, Kesehatan — dari gaji pokok penuh, sama dengan Laporan BPJS), Gaji Bersih.
+Kolom: NIK, Gaji Pokok, Tunjangan, Transport, Uang Makan, Komisi, Lembur & Kerja Hari Libur, Bonus Omset, Payout Cuti, Lainnya (item manual), Total Penghasilan, Potongan Alpha & Terlambat, BPJS Karyawan (JHT, JP, Kesehatan), BPJS Perusahaan (JHT, JP, Kesehatan — simpanan slip, PAY-039, sama dengan Laporan BPJS), Gaji Bersih.
 
 Kasbon tidak direkap (bukan penghasilan).
 
@@ -5679,9 +5679,9 @@ Dasar: PP 58/2023, PMK 168/2023, tarif Pasal 17 UU HPP.
 
 **Masa pajak** = bulan tanggal gajian slip (sehari setelah akhir periode).
 
-**Bruto slip** = semua item penghasilan − potongan alpha − potongan terlambat + BPJS Kesehatan perusahaan + JKK + JKM. JHT & JP perusahaan tidak menambah bruto; iuran BPJS karyawan dan kasbon tidak mengurangi bruto.
+**Bruto slip** = semua item penghasilan − potongan alpha − potongan terlambat + BPJS Kesehatan perusahaan + JKK + JKM + JKP perusahaan (JKP: keputusan owner 2026-11-11, PAY-039). JHT & JP perusahaan tidak menambah bruto; iuran BPJS karyawan dan kasbon tidak mengurangi bruto.
 
-**JKK & JKM** dibayar perusahaan; persen diisi di Setting Gaji (dasar = gaji pokok penuh, PAY-001).
+**JKK & JKM** dibayar perusahaan; persen diisi di Setting Gaji (dasar = Dasar Upah BPJS, atau gaji pokok penuh bila kosong — PAY-039).
 
 **Pegawai tetap, masa biasa:** PPh = bruto × TER bulanan (kategori A: TK/0, TK/1, K/0 · B: TK/2, TK/3, K/1, K/2 · C: K/3).
 
@@ -5698,7 +5698,7 @@ Dasar: PP 58/2023, PMK 168/2023, tarif Pasal 17 UU HPP.
 **Laporan PPh 21** (Keuangan → Laporan PPh 21, SA/Owner/Finance), bahan e-Bupot Coretax dari slip disetujui/dibayar:
 - Bulanan per masa pajak: BPMP (pegawai tetap, kode objek 21-100-01) dan BP21 (tidak tetap, 21-100-03). Slip masa terakhir dilaporkan lewat A1.
 - Tahunan: A1 untuk karyawan dengan slip masa terakhir — rincian gaji, tunjangan lainnya, premi BPJS perusahaan, bonus, biaya jabatan, iuran JHT/JP, neto, PTKP, PKP, PPh setahun, PPh dipotong sebelumnya, PPh masa terakhir.
-- Masa sebelum Januari 2027: mode uji coba (keputusan owner 2026-11-06) — PPh dihitung TER dari slip dengan tanggal gajian di bulan itu (semua status) memakai status PTKP saat ini; tidak disimpan dan tidak memotong gaji. Lembar uji coba berisi kolom hitungan manual untuk dibandingkan.
+- Masa sebelum Januari 2027: tidak ada PPh 21 (laporan kosong). Mode uji coba (2026-11-06) dihapus atas keputusan owner 2026-11-14 — perhitungan sudah final.
 - Export CSV; pelaporan tetap manual di Coretax.
 
 Insentif PPh 21 DTP 2027 ditangani setelah PMK terbit.
@@ -5728,6 +5728,29 @@ Perubahan permanen (mis. tunjangan turun dari 1,5 jt ke 1,3 jt) dilakukan lewat 
 - Setiap perubahan item manual menghitung ulang payroll (total, PPh 21). Item manual tetap ada saat payroll dihitung ulang.
 - Item manual masuk masa pajak slip itu (bulan tanggal gajian) — THR/bonus membuat PPh bulan itu lebih besar sesuai TER.
 - Reimburse (penggantian biaya) dan pesangon **tidak** lewat item ini.
+
+---
+
+# PAY-039
+## Dasar Upah BPJS per Karyawan
+
+Keputusan owner 2026-11-11.
+
+**Setting Gaji** punya kolom **Dasar Upah BPJS** (Rp per bulan, boleh kosong):
+- **Kosong** → semua iuran BPJS dihitung dari **gaji pokok penuh** (perilaku sebelumnya).
+- **Diisi** (mis. 3.500.000 untuk gaji pokok 5.000.000) → **semua** iuran BPJS dihitung dari angka ini: JHT, JP, Kesehatan bagian karyawan (potongan slip) dan JHT, JP, Kesehatan, JKK, JKM, JKP bagian perusahaan. Gaji pokok di slip tidak berubah.
+- Dasar Upah BPJS tidak ikut proporsional saat karyawan masuk / resign di tengah periode (sama seperti gaji pokok penuh untuk BPJS).
+- Bila diisi harus lebih dari 0; untuk tanpa BPJS, isi persen BPJS 0.
+
+**Simpanan di slip:** saat slip dibuat atau dihitung ulang, dasar upah dan iuran BPJS perusahaan (JHT, JP, Kesehatan, JKK, JKM, JKP) disimpan di slip. Laporan BPJS, Rekap Penghasilan, laporan PPh 21, dan jurnal penggajian Accurate memakai angka simpanan ini, sehingga mengganti Setting Gaji tidak mengubah laporan bulan yang sudah lewat. Slip yang dibuat sebelum PAY-039 (tanpa simpanan) tetap dihitung seperti sebelumnya (gaji pokok penuh, persen Setting Gaji aktif, tanpa JKP).
+
+**JKP (Jaminan Kehilangan Pekerjaan) bagian pemberi kerja** (keputusan owner 2026-11-11, sesuai Formulir 2a BPJS Ketenagakerjaan):
+- Persen **JKP Perusahaan** per karyawan di Setting Gaji (umumnya 0,14%; 0 = tidak ikut JKP). Tarif owner: JKK 0,10%, JKM 0,30%, JKP 0,14%, JHT 3,7%, JP 2% (perusahaan); JHT 2%, JP 1% (karyawan). Karyawan tidak ikut JKP: JKP 0, JKK 0,24%.
+- JKP = JKP% × min(Dasar Upah BPJS, **Batas Upah JKP**). Batas Upah JKP diatur di Pengaturan → Gaji Karyawan (default Rp5.000.000; diubah Super Admin / Owner).
+- Upah di atas batas: bagian JKP dari selisihnya ikut JKK — JKK = JKK% × upah + JKP% × (upah − batas). Contoh upah 7.200.000: JKP 7.000, JKK 10.280.
+- JKP ikut Laporan BPJS, Rekap Penghasilan, jurnal Accurate (Beban BPJS Perusahaan / Hutang BPJS), dan **bruto PPh 21**.
+
+**PPh 21:** JKK, JKM, JKP, dan BPJS Kesehatan perusahaan yang masuk bruto (PAY-037) ikut dihitung dari Dasar Upah BPJS.
 
 ---
 

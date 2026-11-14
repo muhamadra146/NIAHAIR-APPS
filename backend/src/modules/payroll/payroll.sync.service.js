@@ -100,7 +100,7 @@ const toAccurateDate = (ymd) => {
  *   DEBIT  Beban BPJS Perusahaan            = BPJS bagian perusahaan (dari gaji pokok penuh, sama dengan Laporan BPJS)
  *   KREDIT Beban Gaji Pokok                 = potongan alpha + terlambat (gaji yang tidak jadi dibayar)
  *   DEBIT  Utang PPh 21                     = pengembalian lebih potong PPh 21 (masa terakhir, PAY-037)
- *   KREDIT Hutang BPJS                      = BPJS bagian karyawan (potongan slip) + BPJS bagian perusahaan (termasuk JKK & JKM)
+ *   KREDIT Hutang BPJS                      = BPJS bagian karyawan (potongan slip) + BPJS bagian perusahaan (termasuk JKK, JKM & JKP)
  *   KREDIT Utang PPh 21                     = potongan PPh 21
  *   KREDIT Piutang Kasbon Karyawan          = potongan kasbon
  *   KREDIT Kas/Bank                         = gaji bersih yang dibayar
@@ -133,7 +133,7 @@ const buildJournalLines = (payroll, glMap) => {
   }
 
   // BPJS perusahaan: beban perusahaan (debit) dan utang ke BPJS (kredit) — tidak memengaruhi Kas
-  const employer = computeEmployerBpjs({ items, setting: payroll.employee?.salarySettings?.[0] ?? null });
+  const employer = computeEmployerBpjs({ items, setting: payroll.employee?.salarySettings?.[0] ?? null, payroll });
   if (employer.total > 0) {
     debitCents.bpjs_perusahaan = (debitCents.bpjs_perusahaan ?? 0) + employer.total * 100;
     creditCents.hutang_bpjs    = (creditCents.hutang_bpjs    ?? 0) + employer.total * 100;

@@ -29,7 +29,10 @@ const schema = z.object({
   bpjsKesehatanEmployerPercent:  z.number().min(0).max(100).optional().default(4),
   bpjsJkkEmployerPercent:        z.number().min(0).max(100).optional().default(0),
   bpjsJkmEmployerPercent:        z.number().min(0).max(100).optional().default(0),
-  effectiveDate:                z.string().min(1, "Tanggal berlaku wajib diisi"),
+  bpjsJkpEmployerPercent:        z.number().min(0).max(100).optional().default(0),
+  // Dasar Upah BPJS (PAY-039): 0 / kosong → null = iuran dari gaji pokok
+  bpjsBaseSalary:                z.number().min(0).optional().default(0).transform((v) => (v > 0 ? v : null)),
+  effectiveDate:               z.string().min(1, "Tanggal berlaku wajib diisi"),
   notes:                         z.string().optional(),
 });
 
@@ -85,7 +88,9 @@ export function SalaryForm({ employee, editing, isPending, onSubmit, onCancel }:
       bpjsKesehatanEmployerPercent:  4,
       bpjsJkkEmployerPercent:        0,
       bpjsJkmEmployerPercent:        0,
-      effectiveDate:                toWibDateStr(),
+      bpjsJkpEmployerPercent:        0,
+      bpjsBaseSalary:                0,
+      effectiveDate:               toWibDateStr(),
       notes:                         "",
     },
   });
@@ -112,7 +117,9 @@ export function SalaryForm({ employee, editing, isPending, onSubmit, onCancel }:
         bpjsKesehatanEmployerPercent:  Number(editing.bpjsKesehatanEmployerPercent ?? 4),
         bpjsJkkEmployerPercent:        Number(editing.bpjsJkkEmployerPercent ?? 0),
         bpjsJkmEmployerPercent:        Number(editing.bpjsJkmEmployerPercent ?? 0),
-        effectiveDate:                editing.effectiveDate.split("T")[0],
+        bpjsJkpEmployerPercent:        Number(editing.bpjsJkpEmployerPercent ?? 0),
+        bpjsBaseSalary:                Number(editing.bpjsBaseSalary ?? 0),
+        effectiveDate:               editing.effectiveDate.split("T")[0],
         notes:                         editing.notes ?? "",
       });
     }
@@ -162,6 +169,18 @@ export function SalaryForm({ employee, editing, isPending, onSubmit, onCancel }:
 
       {/* BPJS */}
       <div>
+        {/* Dasar Upah BPJS (PAY-039) */}
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Dasar Upah BPJS</p>
+        <div className="mb-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label className="text-xs">Dasar Upah BPJS / Bulan (Rp)</Label>
+            <div className="mt-1">
+              <Controller control={control} name="bpjsBaseSalary" render={({ field }) => <CurrencyInput {...field} value={field.value as number} />} />
+            </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">Semua iuran BPJS (karyawan &amp; perusahaan) dihitung dari angka ini. Kosongkan (0) bila sama dengan gaji pokok.</p>
+            {errors.bpjsBaseSalary && <p className="mt-0.5 text-xs text-destructive">{errors.bpjsBaseSalary.message}</p>}
+          </div>
+        </div>
         <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">BPJS Ketenagakerjaan (%)</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -205,13 +224,19 @@ export function SalaryForm({ employee, editing, isPending, onSubmit, onCancel }:
           </div>
         </div>
         {/* JKK & JKM — dibayar perusahaan (PAY-037) */}
-        <p className="mt-3 mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">BPJS JKK &amp; JKM Perusahaan (%)</p>
+        <p className="mt-3 mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">BPJS JKK, JKM &amp; JKP Perusahaan (%)</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label className="text-xs">JKK Perusahaan (%)</Label>
             <Input type="number" min={0} max={100} step={0.01}
               {...register("bpjsJkkEmployerPercent", { valueAsNumber: true })} className="mt-1" />
-            <p className="mt-0.5 text-xs text-muted-foreground">Sesuai tingkat risiko (0,24%–1,74%)</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Ikut JKP: 0,10%. Tidak ikut JKP: 0,24% (tingkat risiko rendah)</p>
+          </div>
+          <div>
+            <Label className="text-xs">JKP Perusahaan (%)</Label>
+            <Input type="number" min={0} max={100} step={0.01}
+              {...register("bpjsJkpEmployerPercent", { valueAsNumber: true })} className="mt-1" />
+            <p className="mt-0.5 text-xs text-muted-foreground">Umumnya 0,14%; 0 bila tidak ikut JKP. Dari upah maks batas upah JKP</p>
           </div>
           <div>
             <Label className="text-xs">JKM Perusahaan (%)</Label>
@@ -220,7 +245,7 @@ export function SalaryForm({ employee, editing, isPending, onSubmit, onCancel }:
             <p className="mt-0.5 text-xs text-muted-foreground">Umumnya 0,30%</p>
           </div>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">Dasar = gaji pokok. Ikut dihitung sebagai penghasilan bruto PPh 21.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Dasar = Dasar Upah BPJS (atau gaji pokok bila kosong). Ikut dihitung sebagai penghasilan bruto PPh 21.</p>
       </div>
 
       {/* Tanggal berlaku + catatan */}

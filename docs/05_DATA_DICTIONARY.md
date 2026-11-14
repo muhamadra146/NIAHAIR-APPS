@@ -4392,6 +4392,8 @@ status
 
 PPh 21 (PAY-037): taxPeriod (masa pajak "YYYY-MM" = bulan tanggal gajian), taxPtkpStatus, taxGross (bruto pajak), taxMethod (TER / ANNUAL), taxTerRate, pph21 (minus = lebih potong dikembalikan).
 
+BPJS perusahaan saat slip dihitung (PAY-039, boleh kosong pada slip lama): bpjsBase (dasar upah), bpjsJhtEmployer, bpjsJpEmployer, bpjsKesehatanEmployer, bpjsJkkEmployer, bpjsJkmEmployer, bpjsJkpEmployer. Dipakai Laporan BPJS, Rekap Penghasilan, laporan PPh 21 & jurnal Accurate.
+
 Business Rules
 
 Payroll bersifat Immutable setelah disetujui.
@@ -4401,7 +4403,8 @@ Slip kena PPh 21 tanpa status PTKP tidak bisa disetujui.
 Terkait PPh 21:
 
 - Employee: ptkpStatus (TK0–TK3, K0–K3; kosong = belum diisi), taxEmploymentType (PERMANENT / NON_PERMANENT).
-- EmployeeSalarySettings: bpjsJkkEmployerPercent, bpjsJkmEmployerPercent (default 0).
+- EmployeeSalarySettings: bpjsJkkEmployerPercent, bpjsJkmEmployerPercent, bpjsJkpEmployerPercent (default 0); bpjsBaseSalary (Dasar Upah BPJS, Decimal 18,2, boleh kosong = gaji pokok penuh — PAY-039).
+- Setting (`settings`) key `bpjs_jkp_wage_cap`: batas upah iuran JKP (rupiah bulat > 0, default 5000000 — PAY-039).
 - TaxSetting (`tax_settings`): satu baris per tahun pajak — PTKP, biaya jabatan, tabel Pasal 17 & TER A/B/C (JSON). Dipakai baris dengan tahun terbesar ≤ tahun masa pajak. Seed tahun 2024 (PP 58/2023).
 - PayrollGlAccount: kategori `hutang_pph21` (Utang PPh 21); item manual (PAY-038): `beban_thr`, `beban_bonus`, `beban_rapel`, `koreksi_gaji`, `potongan_lain`.
 - PayrollItem: item manual `isAuto = false` dengan `createdBy` (user) & `createdAt`; kategori `thr`, `bonus_insentif`, `rapel`, `koreksi_lebih_bayar`, `potongan_lain` (PAY-038).

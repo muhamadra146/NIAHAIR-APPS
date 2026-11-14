@@ -45,7 +45,7 @@ describe('bulanan (masa berlaku)', () => {
     repo.findPph21ReportData.mockResolvedValue([slip(3)]);
     const r = await svc.getMonthlyReport({ taxPeriod: '2027-03' });
     expect(repo.findPph21ReportData).toHaveBeenCalledWith({ taxPeriodPrefix: '2027-03', branchId: undefined });
-    expect(r.mode).toBe('ACTUAL');
+    expect(r.taxPeriod).toBe('2027-03');
     expect(r.data[0]).toMatchObject({
       employee: { nikKtp: '3174000000000001', position: 'Stylist' },
       ptkpLabel: 'TK/0', taxObjectCode: '21-100-01', document: 'BPMP',
@@ -70,20 +70,12 @@ describe('bulanan (masa berlaku)', () => {
   });
 });
 
-describe('simulasi uji coba (masa sebelum 2027-01)', () => {
-  test('slip dibayar November 2026 dihitung TER tanpa disimpan; PTKP kosong ditandai', async () => {
-    repo.findPayrollsByPayDate.mockResolvedValue([
-      { id: 'n1', status: 'DRAFT', employee: employee(), periodEnd: new Date('2026-10-31'), items: daniItems },
-      { id: 'n2', status: 'PAID',  employee: employee({ id: 'e2', name: 'Eka', ptkpStatus: null }), periodEnd: new Date('2026-10-31'), items: daniItems },
-    ]);
+describe('masa sebelum PPh 21 berlaku (mode uji coba dihapus 2026-11-14)', () => {
+  test('November 2026 → hanya data tersimpan (kosong), tanpa simulasi', async () => {
+    repo.findPph21ReportData.mockResolvedValue([]);
     const r = await svc.getMonthlyReport({ taxPeriod: '2026-11' });
-    expect(repo.findPayrollsByPayDate).toHaveBeenCalledWith({
-      periodEndFrom: new Date('2026-10-31'), periodEndTo: new Date('2026-11-29'), branchId: undefined,
-    });
-    expect(r.mode).toBe('SIMULATION');
-    expect(r.data[0]).toMatchObject({ gross: 15000000, terRate: 6, pph21: 900000, missingPtkp: false, statuses: ['DRAFT'] });
-    expect(r.data[1]).toMatchObject({ pph21: 0, missingPtkp: true });
-    expect(repo.findPph21ReportData).not.toHaveBeenCalled();
+    expect(repo.findPph21ReportData).toHaveBeenCalledWith({ taxPeriodPrefix: '2026-11', branchId: undefined });
+    expect(r).toEqual({ taxPeriod: '2026-11', data: [], totals: { gross: 0, pph21: 0 } });
   });
 });
 

@@ -47,6 +47,7 @@ const EMPLOYER_BPJS_COLS: { key: AmountKey; label: string }[] = [
   { key: "bpjsKesehatanEmployer", label: "Kes" },
   { key: "bpjsJkkEmployer",       label: "JKK" },
   { key: "bpjsJkmEmployer",       label: "JKM" },
+  { key: "bpjsJkpEmployer",       label: "JKP" },
 ];
 
 // PPh 21 (PAY-037) — tersimpan di slip; 0 untuk slip dengan tanggal gajian sebelum 2027
@@ -206,8 +207,8 @@ export function IncomeRecapPage() {
               { label: "Komisi",                value: fmtRp(data.totals.komisi),      desc: "Termasuk dalam total",           valueCls: "text-violet-700",  dot: "bg-violet-400" },
               {
                 label: "BPJS Perusahaan",
-                value: fmtRp(data.totals.bpjsJhtEmployer + data.totals.bpjsJpEmployer + data.totals.bpjsKesehatanEmployer + data.totals.bpjsJkkEmployer + data.totals.bpjsJkmEmployer),
-                desc:  "JHT + JP + Kesehatan + JKK + JKM", valueCls: "text-amber-700", dot: "bg-amber-400",
+                value: fmtRp(data.totals.bpjsJhtEmployer + data.totals.bpjsJpEmployer + data.totals.bpjsKesehatanEmployer + data.totals.bpjsJkkEmployer + data.totals.bpjsJkmEmployer + (data.totals.bpjsJkpEmployer ?? 0)),
+                desc:  "JHT + JP + Kesehatan + JKK + JKM + JKP", valueCls: "text-amber-700", dot: "bg-amber-400",
               },
               { label: "PPh 21",                value: fmtRp(data.totals.pph21),        desc: `${data.data.length} karyawan`,   valueCls: "text-rose-700",    dot: "bg-rose-400" },
             ].map(({ label, value, desc, valueCls, dot }) => (

@@ -5,7 +5,7 @@ const { paginate, paginationMeta } = require("../../utils/pagination");
 const { resolveOrderBy } = require("../../utils/sort");
 const { wibDateStr, wibDayEnd } = require("../../utils/date");
 const { buildWorkPeriod, DEFAULT_PAY_DAY, isWorkPeriod } = require("../../utils/payPeriod");
-const { computeMealAllowance, computeTransportAllowance, computeProration, computeRangeProration, rangeProrationLabel, computeAlphaDays, countUnscheduledDays, isOutsideEmployment, computeEmployerBpjs, PRESENT_STATUSES } = require("./payroll.calc");
+const { computeMealAllowance, computeTransportAllowance, computeProration, computeRangeProration, rangeProrationLabel, computeAlphaDays, countUnscheduledDays, isOutsideEmployment, computeEmployerBpjs, bpjsBaseOf, employerBpjsFields, PRESENT_STATUSES } = require("./payroll.calc");
 const { computePayrollTax, isTaxable, taxPeriodOf, TAX_ITEM_CATEGORIES } = require("./payroll.tax");
 const repo            = require("./payroll.repository");
 const notification = require("../notification/notification.service");
@@ -137,14 +137,15 @@ const buildItems = (salarySetting, schedules, attendances, commissions, activeLo
   // Holiday rate per day
   const holidayWorkAmount = D(holidayWorkingDays).mul(D(s.holidayRatePerDay ?? 0));
 
-  // BPJS bases on baseSalary (Kesehatan included in calculation but only added if percent > 0)
-  const bpjsJht       = D(s.baseSalary).mul(D(s.bpjsJhtPercent)).div(D(100));
-  const bpjsJp        = D(s.baseSalary).mul(D(s.bpjsJpPercent)).div(D(100));
+  // Iuran BPJS karyawan dari Dasar Upah BPJS bila diisi, selain itu gaji pokok penuh (PAY-039)
+  const bpjsBase      = D(bpjsBaseOf(s) ?? 0);
+  const bpjsJht       = bpjsBase.mul(D(s.bpjsJhtPercent)).div(D(100));
+  const bpjsJp        = bpjsBase.mul(D(s.bpjsJpPercent)).div(D(100));
 
   // BPJS Kesehatan: calculated but only added to items if percent is set (configurable for future)
   const kesehatanPct  = Number(s.bpjsKesehatanEmployeePercent ?? 0);
   const bpjsKesehatan = kesehatanPct > 0
-    ? D(s.baseSalary).mul(D(kesehatanPct)).div(D(100))
+    ? bpjsBase.mul(D(kesehatanPct)).div(D(100))
     : D(0);
 
   // Kasbon deduction = sum cicilan per loan — gunakan Math.min agar cicilan terakhir
@@ -262,7 +263,11 @@ const slipTotals = (items) => {
  */
 const applyPayrollTax = async (built, { employeeId, periodEnd, salarySetting, employment, excludeId = null, manualItems = [] }) => {
   const items = built.items.filter((i) => !TAX_ITEM_CATEGORIES.includes(i.category));
-  if (!isTaxable(periodEnd)) return { ...built, items, ...slipTotals([...items, ...manualItems]), taxFields: NO_TAX_FIELDS };
+  // BPJS perusahaan saat slip dihitung (termasuk JKP) — disimpan di slip bersama kolom pajak (PAY-039)
+  const jkpWageCap = await repo.findJkpWageCap();
+  const employer   = computeEmployerBpjs({ items, setting: salarySetting, forNewSlip: true, jkpWageCap });
+  const bpjsFields = employerBpjsFields(employer);
+  if (!isTaxable(periodEnd)) return { ...built, items, ...slipTotals([...items, ...manualItems]), taxFields: { ...NO_TAX_FIELDS, ...bpjsFields } };
 
   const year       = Number(taxPeriodOf(periodEnd).slice(0, 4));
   const [setting, priorSlips] = await Promise.all([
@@ -274,7 +279,7 @@ const applyPayrollTax = async (built, { employeeId, periodEnd, salarySetting, em
   const allItems = [...items, ...manualItems];
   const tax = computePayrollTax({
     items:          allItems,
-    employer:       computeEmployerBpjs({ items, setting: salarySetting }),
+    employer,
     periodEnd,
     ptkpStatus:     employment?.ptkpStatus ?? null,
     employmentType: employment?.taxEmploymentType ?? "PERMANENT",
@@ -284,7 +289,7 @@ const applyPayrollTax = async (built, { employeeId, periodEnd, salarySetting, em
   });
 
   if (tax.missingPtkp) {
-    return { ...built, items, ...slipTotals(allItems), taxFields: { ...NO_TAX_FIELDS, taxPeriod: tax.taxPeriod } };
+    return { ...built, items, ...slipTotals(allItems), taxFields: { ...NO_TAX_FIELDS, ...bpjsFields, taxPeriod: tax.taxPeriod } };
   }
 
   if (tax.item) items.push({ ...tax.item, amount: D(tax.item.amount), quantity: null, rate: null, isAuto: true });
@@ -294,6 +299,7 @@ const applyPayrollTax = async (built, { employeeId, periodEnd, salarySetting, em
     items,
     ...slipTotals([...items, ...manualItems]),
     taxFields: {
+      ...bpjsFields,
       taxPeriod:     tax.taxPeriod,
       taxPtkpStatus: tax.taxPtkpStatus,
       taxGross:      D(tax.taxGross),
@@ -849,8 +855,8 @@ const getBpjsReport = async ({ branchId, yearMonth }) => {
 
   const rows = payrolls.map((p) => {
     const setting    = p.employee.salarySettings?.[0];
-    // BPJS perusahaan dari gaji pokok PENUH (PAY-001) — helper yang sama dengan jurnal Accurate
-    const employer   = computeEmployerBpjs({ items: p.items, setting });
+    // BPJS perusahaan simpanan slip (PAY-039); slip lama dari gaji pokok PENUH (PAY-001) — helper yang sama dengan jurnal Accurate
+    const employer   = computeEmployerBpjs({ items: p.items, setting, payroll: p });
     const baseSalary = employer.baseSalary;
 
     const bpjsJht       = getAmt(p.items, "bpjs_jht");
@@ -862,6 +868,7 @@ const getBpjsReport = async ({ branchId, yearMonth }) => {
     const bpjsKesehatanEmployer = employer.kes;
     const bpjsJkkEmployer       = employer.jkk;
     const bpjsJkmEmployer       = employer.jkm;
+    const bpjsJkpEmployer       = employer.jkp ?? 0;
 
     const totalEmployee = bpjsJht + bpjsJp + bpjsKesehatan;
     const totalEmployer = employer.total;
@@ -877,7 +884,7 @@ const getBpjsReport = async ({ branchId, yearMonth }) => {
       bpjsJht,       bpjsJhtEmployer,
       bpjsJp,        bpjsJpEmployer,
       bpjsKesehatan, bpjsKesehatanEmployer,
-      bpjsJkkEmployer, bpjsJkmEmployer,
+      bpjsJkkEmployer, bpjsJkmEmployer, bpjsJkpEmployer,
       totalEmployee,
       totalEmployer,
       totalBpjs: totalEmployee + totalEmployer,
@@ -895,6 +902,7 @@ const getBpjsReport = async ({ branchId, yearMonth }) => {
     bpjsKesehatanEmployer: sum("bpjsKesehatanEmployer"),
     bpjsJkkEmployer:      sum("bpjsJkkEmployer"),
     bpjsJkmEmployer:      sum("bpjsJkmEmployer"),
+    bpjsJkpEmployer:      sum("bpjsJkpEmployer"),
     totalEmployee:       sum("totalEmployee"),
     totalEmployer:        sum("totalEmployer"),
     totalBpjs:            sum("totalBpjs"),
@@ -924,7 +932,7 @@ const RECAP_AMOUNT_KEYS = [
   "gaji", "tunjangan", "transport", "makan", "komisi", "lembur", "bonus", "payoutCuti", "lainnya",
   "totalIncome", "potonganAbsen", "koreksi",
   "bpjsJht", "bpjsJp", "bpjsKesehatan",
-  "bpjsJhtEmployer", "bpjsJpEmployer", "bpjsKesehatanEmployer", "bpjsJkkEmployer", "bpjsJkmEmployer",
+  "bpjsJhtEmployer", "bpjsJpEmployer", "bpjsKesehatanEmployer", "bpjsJkkEmployer", "bpjsJkmEmployer", "bpjsJkpEmployer",
   "taxGross", "pph21",
   "netSalary",
 ];
@@ -966,13 +974,14 @@ const toRecapRow = (p) => {
     row.totalIncome += amount;
   }
 
-  // BPJS perusahaan dari gaji pokok PENUH (PAY-001) — helper yang sama dengan Laporan BPJS & jurnal
-  const employer = computeEmployerBpjs({ items: p.items, setting: p.employee.salarySettings?.[0] });
+  // BPJS perusahaan simpanan slip (PAY-039); slip lama dari gaji pokok PENUH — helper yang sama dengan Laporan BPJS & jurnal
+  const employer = computeEmployerBpjs({ items: p.items, setting: p.employee.salarySettings?.[0], payroll: p });
   row.bpjsJhtEmployer       = employer.jht;
   row.bpjsJpEmployer        = employer.jp;
   row.bpjsKesehatanEmployer = employer.kes;
   row.bpjsJkkEmployer       = employer.jkk;
   row.bpjsJkmEmployer       = employer.jkm;
+  row.bpjsJkpEmployer       = employer.jkp ?? 0;
   row.taxGross              = Number(p.taxGross ?? 0);
   row.pph21                 = Number(p.pph21 ?? 0);
   row.netSalary             = Number(p.netSalary ?? 0);

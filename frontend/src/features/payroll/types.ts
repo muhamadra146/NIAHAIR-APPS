@@ -159,6 +159,7 @@ export interface BpjsReportRow {
   bpjsKesehatanEmployer: number;
   bpjsJkkEmployer:       number;
   bpjsJkmEmployer:       number;
+  bpjsJkpEmployer:       number;
   totalEmployee:         number;
   totalEmployer:         number;
   totalBpjs:             number;
@@ -174,6 +175,7 @@ export interface BpjsReportTotals {
   bpjsKesehatanEmployer: number;
   bpjsJkkEmployer:       number;
   bpjsJkmEmployer:       number;
+  bpjsJkpEmployer:       number;
   totalEmployee:         number;
   totalEmployer:         number;
   totalBpjs:             number;
@@ -214,12 +216,9 @@ export interface Pph21MonthlyRow {
   withholdingDate: string;
   slipCount:       number;
   statuses:        PayrollStatus[];
-  missingPtkp:     boolean;
 }
 
 export interface Pph21MonthlyResult {
-  /** SIMULATION = masa sebelum PPh 21 berlaku (uji coba), dihitung tanpa disimpan */
-  mode:      "ACTUAL" | "SIMULATION";
   taxPeriod: string;
   data:      Pph21MonthlyRow[];
   totals:    { gross: number; pph21: number };
@@ -273,6 +272,7 @@ export interface IncomeRecapAmounts {
   bpjsKesehatanEmployer: number;
   bpjsJkkEmployer:       number;
   bpjsJkmEmployer:       number;
+  bpjsJkpEmployer:       number;
   /** Bruto pajak & PPh 21 tersimpan di slip (PAY-037); 0 untuk slip di luar ruang lingkup */
   taxGross:              number;
   pph21:                 number;

@@ -2858,6 +2858,10 @@ model EmployeeSalarySettings {
   // JKK & JKM dibayar perusahaan (PAY-037) — persen diisi Finance; dasar = gaji pokok penuh
   bpjsJkkEmployerPercent       Decimal @default(0) @db.Decimal(5, 2)
   bpjsJkmEmployerPercent       Decimal @default(0) @db.Decimal(5, 2)
+  // JKP dibayar perusahaan (PAY-039) — dari upah maks batas upah JKP (setting bpjs_jkp_wage_cap)
+  bpjsJkpEmployerPercent       Decimal @default(0) @db.Decimal(5, 2)
+  // Dasar upah BPJS (PAY-039) — kosong = gaji pokok penuh; diisi = semua iuran BPJS dari angka ini
+  bpjsBaseSalary               Decimal? @db.Decimal(18, 2)
 
   effectiveDate DateTime
   endDate       DateTime?
@@ -3025,6 +3029,16 @@ model Payroll {
   taxMethod     Pph21Method?
   taxTerRate    Decimal?           @db.Decimal(5, 2)  // tarif TER (%) bila metode TER
   pph21         Decimal            @default(0) @db.Decimal(18, 2)
+
+  // BPJS perusahaan saat slip dihitung (PAY-039) — Laporan BPJS, jurnal & PPh 21 memakai angka ini.
+  // Kosong pada slip lama (sebelum PAY-039) → dihitung dari Setting Gaji aktif seperti sebelumnya.
+  bpjsBase              Decimal? @db.Decimal(18, 2)
+  bpjsJhtEmployer       Decimal? @db.Decimal(18, 2)
+  bpjsJpEmployer        Decimal? @db.Decimal(18, 2)
+  bpjsKesehatanEmployer Decimal? @db.Decimal(18, 2)
+  bpjsJkkEmployer       Decimal? @db.Decimal(18, 2)
+  bpjsJkmEmployer       Decimal? @db.Decimal(18, 2)
+  bpjsJkpEmployer       Decimal? @db.Decimal(18, 2)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

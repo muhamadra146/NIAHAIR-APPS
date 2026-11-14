@@ -28,7 +28,7 @@ const EMPTY_DEFAULTS: SalarySettingFormValues = {
   bpjsJhtPercent: 2, bpjsJhtEmployerPercent: 3.7,
   bpjsJpPercent: 1,  bpjsJpEmployerPercent: 2,
   bpjsKesehatanEmployeePercent: 1, bpjsKesehatanEmployerPercent: 4,
-  bpjsJkkEmployerPercent: 0, bpjsJkmEmployerPercent: 0,
+  bpjsJkkEmployerPercent: 0, bpjsJkmEmployerPercent: 0, bpjsJkpEmployerPercent: 0, bpjsBaseSalary: 0,
   effectiveDate: "", endDate: "", isActive: true, notes: "",
 };
 
@@ -53,7 +53,9 @@ function settingToForm(s: SalarySetting): SalarySettingFormValues {
     bpjsKesehatanEmployerPercent: Number(s.bpjsKesehatanEmployerPercent ?? 4),
     bpjsJkkEmployerPercent:       Number(s.bpjsJkkEmployerPercent ?? 0),
     bpjsJkmEmployerPercent:       Number(s.bpjsJkmEmployerPercent ?? 0),
-    effectiveDate:               s.effectiveDate.split("T")[0],
+    bpjsJkpEmployerPercent:       Number(s.bpjsJkpEmployerPercent ?? 0),
+    bpjsBaseSalary:               Number(s.bpjsBaseSalary ?? 0),
+    effectiveDate:              s.effectiveDate.split("T")[0],
     endDate:                      s.endDate ? s.endDate.split("T")[0] : "",
     isActive:                     s.isActive,
     notes:                        s.notes ?? "",
@@ -136,6 +138,14 @@ export function SalarySettingForm({ open, onOpenChange, onSubmit, isPending, err
             </div>
           </Section>
 
+          {/* Dasar Upah BPJS (PAY-039) */}
+          <Section title="Dasar Upah BPJS">
+            <Field label="Dasar Upah BPJS / Bulan" error={errors.bpjsBaseSalary?.message}>
+              <Controller control={form.control} name="bpjsBaseSalary" render={({ field }) => <CurrencyInput {...field} value={field.value as number} />} />
+              <p className="text-xs text-muted-foreground">Semua iuran BPJS (karyawan & perusahaan) dihitung dari angka ini. Kosongkan (0) bila sama dengan gaji pokok.</p>
+            </Field>
+          </Section>
+
           {/* BPJS Ketenagakerjaan */}
           <Section title="BPJS Ketenagakerjaan (%)">
             <div className="grid grid-cols-2 gap-4">
@@ -173,18 +183,22 @@ export function SalarySettingForm({ open, onOpenChange, onSubmit, isPending, err
           </Section>
 
           {/* JKK & JKM — dibayar perusahaan (PAY-037) */}
-          <Section title="BPJS JKK & JKM Perusahaan (%)">
+          <Section title="BPJS JKK, JKM & JKP Perusahaan (%)">
             <div className="grid grid-cols-2 gap-4">
               <Field label="JKK Perusahaan %" error={errors.bpjsJkkEmployerPercent?.message}>
                 <Input {...register("bpjsJkkEmployerPercent")} type="number" min="0" max="100" step="0.01" />
-                <p className="text-xs text-muted-foreground">Sesuai tingkat risiko (0,24%–1,74%)</p>
+                <p className="text-xs text-muted-foreground">Ikut JKP: 0,10%. Tidak ikut JKP: 0,24% (tingkat risiko rendah)</p>
               </Field>
               <Field label="JKM Perusahaan %" error={errors.bpjsJkmEmployerPercent?.message}>
                 <Input {...register("bpjsJkmEmployerPercent")} type="number" min="0" max="100" step="0.01" />
                 <p className="text-xs text-muted-foreground">Umumnya 0,30%</p>
               </Field>
+              <Field label="JKP Perusahaan %" error={errors.bpjsJkpEmployerPercent?.message}>
+                <Input {...register("bpjsJkpEmployerPercent")} type="number" min="0" max="100" step="0.01" />
+                <p className="text-xs text-muted-foreground">Umumnya 0,14%; 0 bila tidak ikut JKP. Dari upah maks batas upah JKP (Pengaturan → Gaji Karyawan)</p>
+              </Field>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">Dasar = gaji pokok. Ikut dihitung sebagai penghasilan bruto PPh 21.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Dasar = Dasar Upah BPJS (atau gaji pokok bila kosong). Ikut dihitung sebagai penghasilan bruto PPh 21.</p>
           </Section>
 
           {/* Catatan + aktif */}

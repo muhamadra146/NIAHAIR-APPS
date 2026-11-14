@@ -182,7 +182,10 @@ export function EmployeeDetailPage() {
         bpjsKesehatanEmployerPercent: values.bpjsKesehatanEmployerPercent,
         bpjsJkkEmployerPercent:       values.bpjsJkkEmployerPercent,
         bpjsJkmEmployerPercent:       values.bpjsJkmEmployerPercent,
-        effectiveDate:               values.effectiveDate,
+        bpjsJkpEmployerPercent:       values.bpjsJkpEmployerPercent,
+        // 0 / kosong = iuran dari gaji pokok (PAY-039)
+        bpjsBaseSalary:               values.bpjsBaseSalary > 0 ? values.bpjsBaseSalary : null,
+        effectiveDate:              values.effectiveDate,
         endDate:                      values.endDate || undefined,
         isActive:                     values.isActive,
         notes:                        values.notes || undefined,
@@ -658,8 +661,10 @@ function SalarySettingCard({ setting, onEdit }: { setting: SalarySetting; onEdit
           <SalRow label="Terlambat 1–30 mnt" value={formatCurrency(setting.lateDeductionBracket1 ?? 25000)} />
           <SalRow label="Terlambat 31–60 mnt"value={formatCurrency(setting.lateDeductionBracket2 ?? 50000)} />
           <SalRow label="Terlambat 61+ mnt"  value={formatCurrency(setting.lateDeductionBracket3 ?? 75000)} />
+          <SalRow label="Dasar Upah BPJS"    value={setting.bpjsBaseSalary != null ? formatCurrency(setting.bpjsBaseSalary) : "= gaji pokok"} />
           <SalRow label="JHT Kar/Per"        value={`${setting.bpjsJhtPercent}% / ${setting.bpjsJhtEmployerPercent ?? 3.7}%`} />
           <SalRow label="JP Kar/Per"         value={`${setting.bpjsJpPercent}% / ${setting.bpjsJpEmployerPercent ?? 2}%`} />
+          <SalRow label="JKK/JKM/JKP Per"    value={`${Number(setting.bpjsJkkEmployerPercent ?? 0)}% / ${Number(setting.bpjsJkmEmployerPercent ?? 0)}% / ${Number(setting.bpjsJkpEmployerPercent ?? 0)}%`} />
         </div>
         {setting.notes && (
           <p className="mt-3 rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground italic">

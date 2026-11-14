@@ -8,6 +8,7 @@ import {
 import { useEmployees, useSalarySettings, useCreateSalarySetting, useUpdateSalarySetting } from "../../hooks";
 import { SalaryForm }        from "./SalaryForm";
 import { SalaryHistoryTable } from "./SalaryHistoryTable";
+import { JkpWageCapCard } from "./JkpWageCapCard";
 import { toast } from "@/lib/toast";
 import type { SalarySetting, Employee } from "../../types";
 import type { SalaryFormValues } from "./SalaryForm";
@@ -61,6 +62,8 @@ export function SalaryTab() {
             <p className="text-xs text-muted-foreground">Pilih karyawan untuk lihat atau atur komponen gaji</p>
           </div>
         </div>
+
+        <JkpWageCapCard />
 
         <Input
           placeholder="Cari nama atau kode karyawan…"
