@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Search, User, Calendar, Receipt, Scissors,
@@ -43,6 +43,19 @@ function Q({ num, label, hint, required, children }: {
       <div className="ml-5">{children}</div>
     </div>
   );
+}
+
+// ── Kotak teks yang memanjang mengikuti isi (catatan panjang / hasil dikte suara) ──
+
+function AutoGrowTextarea(props: React.ComponentProps<typeof Textarea>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`; // + border atas & bawah
+  }, [props.value]);
+  return <Textarea ref={ref} {...props} />;
 }
 
 // ── Pills ──────────────────────────────────────────────────────────────────────
@@ -404,10 +417,15 @@ export function ConsultationFormPage() {
       Object.entries(form).map(([k, v]) => [k, v === "" ? undefined : v])
     ) as FormState;
 
-    if (isEdit || existingNote) {
-      await updateMutation.mutateAsync({ ...payload, interestingNote: form.interestingNote });
-    } else {
-      await createMutation.mutateAsync({ invoiceId, ...payload, interestingNote: form.interestingNote });
+    // Gagal → toast dari hook (onError); form tetap terbuka, tidak ada error tak tertangani (uji tombol 2026-11-15)
+    try {
+      if (isEdit || existingNote) {
+        await updateMutation.mutateAsync({ ...payload, interestingNote: form.interestingNote });
+      } else {
+        await createMutation.mutateAsync({ invoiceId, ...payload, interestingNote: form.interestingNote });
+      }
+    } catch {
+      return;
     }
     navigate(backTo);
   };
@@ -738,13 +756,13 @@ export function ConsultationFormPage() {
             hint="Cerita, perasaan, reaksi, atau momen berkesan dari sesi ini"
             required
           >
-            <Textarea
+            <AutoGrowTextarea
               id="interesting-note"
               placeholder="Tulis di sini — ini yang paling penting, jangan dikosongkan ya!"
               value={form.interestingNote ?? ""}
               onChange={(e) => { set("interestingNote", e.target.value); if (noteError) setNoteError(false); }}
               rows={4}
-              className={`text-sm resize-none transition-colors ${
+              className={`text-sm resize-none overflow-hidden transition-colors ${
                 noteError
                   ? "border-rose-400 focus-visible:ring-rose-400 bg-rose-50/50"
                   : "border-primary/40"
@@ -756,12 +774,12 @@ export function ConsultationFormPage() {
           </Q>
 
           <Q num={isNewClient ? 11 : 4} label="Catatan tambahan lainnya" hint="Opsional">
-            <Textarea
+            <AutoGrowTextarea
               placeholder="Hal lain yang perlu dicatat..."
               value={form.additionalNotes ?? ""}
               onChange={(e) => set("additionalNotes", e.target.value)}
               rows={2}
-              className="text-sm resize-none"
+              className="text-sm resize-none overflow-hidden"
             />
           </Q>
         </Section>

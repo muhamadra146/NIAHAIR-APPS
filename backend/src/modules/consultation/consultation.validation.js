@@ -1,7 +1,8 @@
-const { object, string, array, optional, pipe, minLength } = require("valibot");
+const { object, string, array, optional, pipe, minLength, trim } = require("valibot");
 
-// Field wajib: kunci yang tidak dikirim diperlakukan sama dengan kosong agar pesan tetap Bahasa Indonesia
-const requiredString = (message) => pipe(optional(string(message), ""), minLength(1, message));
+// Field wajib: kunci yang tidak dikirim diperlakukan sama dengan kosong agar pesan tetap Bahasa Indonesia.
+// Di-trim dulu: isi spasi saja dianggap kosong.
+const requiredString = (message) => pipe(optional(string(message), ""), trim(), minLength(1, message));
 
 const noteFields = {
   profession:             optional(string()),
@@ -32,7 +33,7 @@ const createNoteSchema = object({
 const updateNoteSchema = object({
   ...noteFields,
   // Bila dikirim tidak boleh kosong — sama dengan saat dibuat (G1-26)
-  interestingNote: optional(pipe(string(), minLength(1, "Catatan wajib diisi"))),
+  interestingNote: optional(pipe(string(), trim(), minLength(1, "Catatan wajib diisi"))),
 });
 
 module.exports = { createNoteSchema, updateNoteSchema };

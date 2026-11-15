@@ -170,7 +170,7 @@ function NoteRow({ note, isViewOnly = false }: { note: ConsultationNote; isViewO
             <Button variant="outline" onClick={() => setConfirmOpen(false)}>Batal</Button>
             <Button
               variant="destructive"
-              onClick={async () => { await deleteMutation.mutateAsync(note.id); setConfirmOpen(false); }}
+              onClick={() => deleteMutation.mutate(note.id, { onSuccess: () => setConfirmOpen(false) })}
               disabled={deleteMutation.isPending}
             >
               {deleteMutation.isPending ? "Menghapus..." : "Hapus"}

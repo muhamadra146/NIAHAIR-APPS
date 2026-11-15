@@ -98,11 +98,17 @@ const listNotes = async ({ page, limit, customerId, branchId, filledByEmployeeId
 
 // ── Unfilled invoices (Tab "Isi Catatan") ─────────────────────────────────────
 
-const getUnfilledInvoiceList = async ({ page, limit, branchId, search }) => {
+const getUnfilledInvoiceList = async ({ page, limit, branchId, search }, user = null) => {
   const { skip, take, page: pageNum, limit: limitNum } = paginate(page, limit);
+  // Staf (selain pembuat bebas & view-only) hanya melihat invoice yang ia tangani — sama dengan
+  // syarat assertCanCreate (uji tombol 2026-11-15: staf melihat semua invoice lalu ditolak 403)
+  const onlyAssignedTo = user && !CREATE_ROLES.includes(user.roleCode) && !VIEW_ONLY_ROLES.includes(user.roleCode)
+    ? (user.employeeId ?? "__tidak_ada__")
+    : undefined;
   const { data, total } = await findUnfilledInvoices({
     branchId: branchId || undefined,
     search:   search   || undefined,
+    onlyAssignedTo,
     skip,
     take,
   });

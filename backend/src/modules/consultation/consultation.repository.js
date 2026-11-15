@@ -82,7 +82,22 @@ const findByInvoiceId = (invoiceId) =>
 
 // ── Unfilled invoices (Tab "Isi Catatan") ─────────────────────────────────────
 
-const findUnfilledInvoices = async ({ branchId, search, skip, take }) => {
+// Invoice yang ditangani karyawan — kondisi sama dengan isEmployeeAssignedToInvoice
+const assignedInvoiceWhere = (employeeId) => {
+  const staff = { some: { employeeId } };
+  return {
+    OR: [
+      { createdByEmployeeId: employeeId },
+      { appointment: { staffs: staff } },
+      { treatmentSessions: { some: { OR: [
+        { appointment: { staffs: staff } },
+        { treatmentItems: { some: { OR: [{ assignments: staff }, { jobAssignments: staff }] } } },
+      ] } } },
+    ],
+  };
+};
+
+const findUnfilledInvoices = async ({ branchId, search, skip, take, onlyAssignedTo }) => {
   // Kumpulkan invoice yg sudah ada catatannya
   const filled    = await prisma.clientConsultationNote.findMany({
     where:  branchId ? { branchId } : {},
@@ -101,6 +116,7 @@ const findUnfilledInvoices = async ({ branchId, search, skip, take }) => {
       { invoiceNo: { contains: search, mode: "insensitive" } },
     ];
   }
+  if (onlyAssignedTo) where.AND = [assignedInvoiceWhere(onlyAssignedTo)];
 
   const [invoices, total] = await Promise.all([
     prisma.invoice.findMany({
