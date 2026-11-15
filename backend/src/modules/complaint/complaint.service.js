@@ -236,31 +236,51 @@ const updateComplaint = async (id, body, userId) => {
   }
 
   // Pemotongan komisi — hanya saat RESOLVED
+  // Dihitung dari komisi SEBELUM potongan komplain ini: potongan lama dikembalikan dulu, sehingga
+  // menyimpan ulang tidak memotong lagi (temuan uji tombol 2026-11-15: 35.000 → 17.500 → 8.750).
   if (status === "RESOLVED" && correctedStrands != null && totalStrands != null && commissionId) {
-    const commission = await prisma.commission.findUnique({ where: { id: commissionId } });
-    if (!commission) throw new AppError("Data komisi tidak ditemukan", StatusCodes.NOT_FOUND);
+    const prevId        = complaint.commissionId ?? null;
+    const prevDeduction = D(complaint.commissionDeductionAmount ?? 0);
 
-    const total    = Number(totalStrands);
-    const fixed    = Number(correctedStrands);
-    const ratio    = total > 0 ? fixed / total : 0;
-    const deduction = D(commission.commissionAmount).mul(D(ratio)).toDecimalPlaces(2);
+    return prisma.$transaction(async (tx) => {
+      const commission = await tx.commission.findUnique({ where: { id: commissionId } });
+      if (!commission) throw new AppError("Data komisi tidak ditemukan", StatusCodes.NOT_FOUND);
 
-    data.correctedStrands          = fixed;
-    data.totalStrands              = total;
-    data.commissionId              = commissionId;
-    data.commissionDeductionAmount = deduction;
+      // Komisi lain yang dulu dipotong komplain ini → kembalikan utuh
+      if (prevId && prevId !== commissionId && prevDeduction.greaterThan(0)) {
+        const prev = await tx.commission.findUnique({ where: { id: prevId } });
+        if (prev) {
+          await tx.commission.update({
+            where: { id: prevId },
+            data:  { commissionAmount: D(prev.commissionAmount).add(prevDeduction) },
+          });
+        }
+      }
 
-    // Kurangi commissionAmount di Commission record
-    const newAmount = D(commission.commissionAmount).sub(deduction);
-    await prisma.commission.update({
-      where: { id: commissionId },
-      data: {
-        commissionAmount: newAmount.lessThan(0) ? 0 : newAmount,
-        isManualOverride: true,
-        overrideBy:       userId ?? null,
-        overrideAt:       new Date(),
-        overrideNotes:    `Potongan komplain ${complaint.complaintNo}: ${fixed} dari ${total} helaian diperbaiki`,
-      },
+      const base      = prevId === commissionId ? D(commission.commissionAmount).add(prevDeduction) : D(commission.commissionAmount);
+      const total     = Number(totalStrands);
+      const fixed     = Number(correctedStrands);
+      const ratio     = total > 0 ? fixed / total : 0;
+      const deduction = base.mul(D(ratio)).toDecimalPlaces(2);
+      const newAmount = base.sub(deduction);
+
+      data.correctedStrands          = fixed;
+      data.totalStrands              = total;
+      data.commissionId              = commissionId;
+      data.commissionDeductionAmount = deduction;
+
+      await tx.commission.update({
+        where: { id: commissionId },
+        data: {
+          commissionAmount: newAmount.lessThan(0) ? 0 : newAmount,
+          isManualOverride: true,
+          overrideBy:       userId ?? null,
+          overrideAt:       new Date(),
+          overrideNotes:    `Potongan komplain ${complaint.complaintNo}: ${fixed} dari ${total} helaian diperbaiki`,
+        },
+      });
+
+      return repo.update(id, data, tx);
     });
   }
 

@@ -77,7 +77,18 @@ const updateItem = async (id, body) => {
     if (!category) throw new AppError("Kategori komisi tidak ditemukan", StatusCodes.NOT_FOUND);
   }
 
-  return update(id, body);
+  const updated = await update(id, body);
+
+  // Perubahan data yang juga ada di Accurate ikut dikirim (temuan uji tombol 2026-11-15:
+  // perubahan item dulu tidak pernah sampai ke Accurate). Kolom khusus aplikasi
+  // (kategori komisi, diskon member) tidak memicu sinkron.
+  const ACCURATE_FIELDS = ["name", "itemCode", "itemType", "categoryId", "defaultUnitId"];
+  const changed = ACCURATE_FIELDS.some((f) => body[f] !== undefined && body[f] !== item[f]);
+  if (changed && item.accurateItemId) {
+    await createSyncJob({ entityType: "ITEM", entityId: id, direction: "APP_TO_ACCURATE" });
+  }
+
+  return updated;
 };
 
 const getServiceMaterials = async (serviceItemId) => {

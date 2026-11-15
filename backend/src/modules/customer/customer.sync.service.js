@@ -96,7 +96,9 @@ const syncCustomersFromAccurate = async ({ accurateBranchId } = {}) => {
           //   let an Accurate sync overwrite it to ACCURATE.
           // birthDate, gender, membershipId are absent from the mapper, so
           // updateData is already safe to apply in full.
-          const { accurateCustomerId, syncSource, ...updateData } = mapped;
+          // address/city/province TIDAK ada di list.do (selalu null di sini) → jangan ditimpa,
+          // agar alamat yang sudah ada tidak terhapus (temuan uji tombol 2026-11-15).
+          const { accurateCustomerId, syncSource, address, city, province, ...updateData } = mapped;
           logger.info("UPDATE:", accurateId, existing.id);
           await updateByAccurateId(accurateId, updateData);
           updated++;

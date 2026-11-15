@@ -15,10 +15,8 @@ const pushItemToAccurate = async (itemId) => {
 
   logger.info("START PUSH ITEM TO ACCURATE", item.id);
 
-  if (item.accurateItemId) {
-    return { alreadySynced: true, accurateItemId: item.accurateItemId };
-  }
-
+  // Item yang sudah ada di Accurate → save.do dengan id = perbarui (nama, kode, tipe, kategori, satuan)
+  const isUpdate = Boolean(item.accurateItemId);
   const payload = mapItemToAccurate(item);
   logger.info("ACCURATE ITEM PAYLOAD", payload);
 
@@ -41,6 +39,10 @@ const pushItemToAccurate = async (itemId) => {
         : response.message || "Accurate API rejected item push";
     logger.error("ACCURATE ITEM PUSH FAILED", { s: response.s, errMsg, full: response });
     throw new AppError(errMsg, StatusCodes.BAD_GATEWAY);
+  }
+
+  if (isUpdate) {
+    return { alreadySynced: true, updated: true, accurateItemId: item.accurateItemId };
   }
 
   const accurateId = response.r?.id;

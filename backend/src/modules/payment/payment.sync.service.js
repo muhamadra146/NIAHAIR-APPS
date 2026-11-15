@@ -1,12 +1,12 @@
 ﻿const logger = require('../../utils/logger');
 const { accurateRequest }                       = require("../accurate/accurate.client");
+const { deleteAccurateDocument }                = require("../accurate/accurate.document");
 const { getAccurateBranchId }                   = require("../branch/branch.repository");
 const prisma                                    = require("../../config/prisma");
 const { findPaymentForSync, markPaymentSynced } = require("./payment.sync.repository");
 const { mapPaymentToAccurate }                  = require("./payment.sync.mapper");
 
 const ACCURATE_RECEIPT_SAVE   = "/sales-receipt/save.do";
-const ACCURATE_RECEIPT_DELETE = "/sales-receipt/delete.do";
 
 const ACCURATE_INVOICE_DETAIL = "/sales-invoice/detail.do";
 const ROUNDING_TOLERANCE      = 1; // rupiah
@@ -112,21 +112,9 @@ const syncPaymentToAccurate = async (paymentId) => {
   return { synced: true, accurateReceiptId, accurateReceiptNumber };
 };
 
-const deletePaymentFromAccurate = async (accurateReceiptId) => {
-  logger.info(`[payment sync] delete from Accurate accurateReceiptId=${accurateReceiptId}`);
-  try {
-    const response = await accurateRequest(ACCURATE_RECEIPT_DELETE, {
-      method: "POST",
-      body:   { id: accurateReceiptId },
-    });
-    if (!response.s) {
-      logger.warn(`[payment sync] Accurate delete failed (ignored): ${JSON.stringify(response)}`);
-    } else {
-      logger.info(`[payment sync] deleted from Accurate accurateReceiptId=${accurateReceiptId}`);
-    }
-  } catch (err) {
-    logger.warn(`[payment sync] Accurate delete error (ignored): ${err.message}`);
-  }
-};
+// Hapus penerimaan di Accurate. Gagal = AppError → pembayaran di aplikasi TIDAK dihapus
+// (dulu penolakan diabaikan sehingga Accurate & aplikasi berbeda — temuan uji 2026-11-15)
+const deletePaymentFromAccurate = (accurateReceiptId) =>
+  deleteAccurateDocument({ resource: "sales-receipt", id: accurateReceiptId, label: "pembayaran" });
 
 module.exports = { syncPaymentToAccurate, deletePaymentFromAccurate };

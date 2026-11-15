@@ -1,12 +1,12 @@
 ﻿const logger = require('../../utils/logger');
 const { accurateRequest }                                     = require("../accurate/accurate.client");
+const { deleteAccurateDocument }                              = require("../accurate/accurate.document");
 const { getAccurateBranchId }                                 = require("../branch/branch.repository");
 const prisma                                                  = require("../../config/prisma");
 const { findDepositPaymentForSync, markDepositPaymentSynced } = require("./depositPayment.sync.repository");
 const { mapDepositPaymentToAccurate }                         = require("./depositPayment.sync.mapper");
 
 const ACCURATE_RECEIPT_SAVE   = "/sales-receipt/save.do";
-const ACCURATE_RECEIPT_DELETE = "/sales-receipt/delete.do";
 
 const syncDepositPaymentToAccurate = async (depositPaymentId) => {
   logger.info(`[deposit-payment sync] start id=${depositPaymentId}`);
@@ -76,21 +76,8 @@ const syncDepositPaymentToAccurate = async (depositPaymentId) => {
   return { synced: true, accurateReceiptId, accurateReceiptNumber };
 };
 
-const deleteDepositPaymentFromAccurate = async (accurateReceiptId) => {
-  logger.info(`[deposit-payment sync] delete from Accurate accurateReceiptId=${accurateReceiptId}`);
-  try {
-    const response = await accurateRequest(ACCURATE_RECEIPT_DELETE, {
-      method: "POST",
-      body:   { id: accurateReceiptId },
-    });
-    if (!response.s) {
-      logger.warn(`[deposit-payment sync] Accurate delete failed (ignored): ${JSON.stringify(response)}`);
-    } else {
-      logger.info(`[deposit-payment sync] deleted from Accurate accurateReceiptId=${accurateReceiptId}`);
-    }
-  } catch (err) {
-    logger.warn(`[deposit-payment sync] Accurate delete error (ignored): ${err.message}`);
-  }
-};
+// Gagal hapus di Accurate = AppError → pembayaran deposit di aplikasi tidak dihapus (uji 2026-11-15)
+const deleteDepositPaymentFromAccurate = (accurateReceiptId) =>
+  deleteAccurateDocument({ resource: "sales-receipt", id: accurateReceiptId, label: "pembayaran deposit" });
 
 module.exports = { syncDepositPaymentToAccurate, deleteDepositPaymentFromAccurate };

@@ -183,6 +183,21 @@ describe('deletePayment', () => {
     expect(repo.deleteWithTransaction).toHaveBeenCalledTimes(1);
   });
 
+  // Uji tombol 2026-11-15: Accurate menolak hapus → pembayaran di aplikasi TIDAK boleh ikut terhapus
+  test('should_keep_payment_when_accurate_rejects_delete', async () => {
+    const { deletePaymentFromAccurate } = require('./payment.sync.service');
+    const AppError = require('../../common/errors/AppError');
+    repo.findById.mockResolvedValue({ id: 'pay1', invoiceId: 'inv1', accurateReceiptId: 49402 });
+    repo.findInvoiceForDelete.mockResolvedValue({
+      id: 'inv1', status: 'PARTIAL', paidAmount: '100000', _count: { commissions: 0 },
+    });
+    deletePaymentFromAccurate.mockRejectedValueOnce(new AppError('Tidak bisa menghapus pembayaran di Accurate', 422));
+
+    await expect(deletePayment('pay1', 'u1')).rejects.toMatchObject({ statusCode: 422 });
+    expect(deletePaymentFromAccurate).toHaveBeenCalledWith(49402);
+    expect(repo.deleteWithTransaction).not.toHaveBeenCalled();
+  });
+
   test('should_throw_422_when_invoice_already_has_commissions', async () => {
     repo.findById.mockResolvedValue({ id: 'pay1', invoiceId: 'inv1', accurateReceiptId: null });
     repo.findInvoiceForDelete.mockResolvedValue({

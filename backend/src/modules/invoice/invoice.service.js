@@ -18,6 +18,7 @@ const ORDER_MAP = {
 const { createSyncJob }            = require("../syncQueue/syncQueue.service");
 const { generateSaleMovement, reverseInvoiceSaleMovements, reverseInvoiceServiceMovements } = require("../inventory/inventory.service");
 const { accurateRequest }          = require("../accurate/accurate.client");
+const { deleteAccurateDocument }   = require("../accurate/accurate.document");
 const { resolveInvoiceStatus }     = require("./invoice.status");
 const prisma                       = require("../../config/prisma");
 const notification = require("../notification/notification.service");
@@ -968,16 +969,17 @@ const deleteInvoice = async (id) => {
     );
   }
 
+  // Hapus dulu di Accurate — ditolak Accurate = error dan stok/data di aplikasi tidak diubah
+  // (dulu penolakan diabaikan & dihapus setelah stok dibalik; temuan uji 2026-11-15)
+  if (invoice.accurateInvoiceId) {
+    await deleteAccurateDocument({ resource: "sales-invoice", id: invoice.accurateInvoiceId, label: "invoice" });
+  }
+
   // Reverse SALE movements (invoice items) — restores inventory stock
   await reverseInvoiceSaleMovements(invoice.invoiceNo);
 
   // Reverse SERVICE_USAGE movements (treatment materials) — restores material stock
   await reverseInvoiceServiceMovements(id);
-
-  // Delete from Accurate first if it was synced
-  if (invoice.accurateInvoiceId) {
-    await deleteInvoiceFromAccurate(invoice.accurateInvoiceId, "invoice delete");
-  }
 
   // Lepas deposit & hitung ulang statusnya (G1-04)
   await deleteWithTransaction(id, { resolveDepositStatus: resolveReleasedDepositStatus });

@@ -1,12 +1,12 @@
 ﻿const logger = require('../../utils/logger');
 const { accurateRequest }                     = require("../accurate/accurate.client");
+const { deleteAccurateDocument }              = require("../accurate/accurate.document");
 const { getAccurateBranchId }                 = require("../branch/branch.repository");
 const prisma                                  = require("../../config/prisma");
 const { findDepositForSync, markDepositSynced } = require("./deposit.sync.repository");
 const { mapDepositToAccurate }                  = require("./deposit.sync.mapper");
 
 const ACCURATE_DEPOSIT_SAVE   = "/sales-invoice/save.do";
-const ACCURATE_DEPOSIT_DELETE = "/sales-invoice/delete.do";
 
 const syncDepositToAccurate = async (depositId) => {
   logger.info(`[deposit sync] start depositId=${depositId}`);
@@ -95,23 +95,8 @@ const updateDepositInAccurate = async (depositId) => {
   return { updated: true };
 };
 
-const deleteDepositFromAccurate = async (accurateDepositId) => {
-  logger.info(`[deposit sync] delete from Accurate accurateDepositId=${accurateDepositId}`);
-
-  try {
-    const response = await accurateRequest(ACCURATE_DEPOSIT_DELETE, {
-      method: "POST",
-      body:   { id: accurateDepositId },
-    });
-
-    if (!response.s) {
-      logger.warn(`[deposit sync] Accurate delete failed (ignored): ${JSON.stringify(response)}`);
-    } else {
-      logger.info(`[deposit sync] deleted from Accurate accurateDepositId=${accurateDepositId}`);
-    }
-  } catch (err) {
-    logger.warn(`[deposit sync] Accurate delete error (ignored): ${err.message}`);
-  }
-};
+// Faktur DP deposit di Accurate. Gagal hapus = AppError → deposit di aplikasi tidak dihapus (uji 2026-11-15)
+const deleteDepositFromAccurate = (accurateDepositId) =>
+  deleteAccurateDocument({ resource: "sales-invoice", id: accurateDepositId, label: "deposit" });
 
 module.exports = { syncDepositToAccurate, updateDepositInAccurate, deleteDepositFromAccurate };

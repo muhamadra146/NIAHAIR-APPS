@@ -154,7 +154,7 @@ const deleteDepositPayment = async (id) => {
     }
   }
 
-  // Best-effort: hapus dari Accurate jika sudah di-sync
+  // Hapus dulu di Accurate; ditolak Accurate = error, data di aplikasi tidak dihapus
   if (dp.accurateReceiptId) {
     await deleteDepositPaymentFromAccurate(dp.accurateReceiptId);
   }

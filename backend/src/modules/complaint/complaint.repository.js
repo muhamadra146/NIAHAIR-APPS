@@ -35,7 +35,7 @@ const findMaxSeqToday = async (prefix) => {
 
 const create = (data) => prisma.complaint.create({ data, include: INCLUDE });
 
-const update = (id, data) => prisma.complaint.update({ where: { id }, data, include: INCLUDE });
+const update = (id, data, db = prisma) => db.complaint.update({ where: { id }, data, include: INCLUDE });
 
 const remove = (id) => prisma.complaint.delete({ where: { id } });
 
