@@ -33,7 +33,7 @@ function LoadingState() {
 function EmptyState() {
   return (
     <div className="py-14 text-center text-sm text-muted-foreground">
-      No warehouses found. Sync from Accurate to populate.
+      Belum ada gudang. Tekan Sync dari Accurate untuk menarik data gudang.
     </div>
   );
 }
@@ -86,7 +86,7 @@ function MobileCardList({ warehouses, onEdit, onDelete }: Omit<Props, "isLoading
           <div className="mt-2 flex flex-wrap gap-1">
             {w.branch
               ? <Badge variant="secondary" className="text-xs">{w.branch.name}</Badge>
-              : <Badge variant="outline" className="text-xs text-muted-foreground">No branch</Badge>
+              : <Badge variant="outline" className="text-xs text-muted-foreground">Tanpa cabang</Badge>
             }
             <Badge variant={w.isActive ? "default" : "secondary"} className="text-xs">
               {w.isActive ? "Aktif" : "Nonaktif"}

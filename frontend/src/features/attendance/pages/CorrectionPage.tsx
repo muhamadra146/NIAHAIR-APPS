@@ -539,7 +539,9 @@ function AdminView() {
         onPrev={() => setPage((p) => Math.max(1, p - 1))}
         onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
       />
-      <ReviewDialog item={reviewItem} onClose={() => setReviewItem(null)} />
+      {/* key = item: dialog dipasang ulang per pengajuan agar pilihan & catatan review sebelumnya
+          tidak terbawa (uji tombol 2026-11-15) */}
+      <ReviewDialog key={reviewItem?.id ?? "none"} item={reviewItem} onClose={() => setReviewItem(null)} />
     </div>
   );
 }

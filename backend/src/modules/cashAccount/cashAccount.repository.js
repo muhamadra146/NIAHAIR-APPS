@@ -30,4 +30,8 @@ const update = (id, data) =>
 const remove = (id) =>
   prisma.cashAccount.delete({ where: { id } });
 
-module.exports = { findAll, count, findById, findByCode, findByAccurateAccountId, create, update, remove };
+// Semua metode bayar (aktif & nonaktif) yang memakai akun kas ini — penahan hapus
+const findPaymentMethodsUsing = (cashAccountId) =>
+  prisma.paymentMethod.findMany({ where: { cashAccountId }, select: { name: true, isActive: true } });
+
+module.exports = { findAll, count, findById, findByCode, findByAccurateAccountId, create, update, remove, findPaymentMethodsUsing };

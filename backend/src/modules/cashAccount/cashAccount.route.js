@@ -16,7 +16,7 @@ const {
 const router = Router();
 
 // Accurate sync — declared before /:id to avoid route shadowing
-router.post("/sync/accurate", authenticate, authorize(ROLES.SUPER_ADMIN), syncController);
+router.post("/sync/accurate", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), syncController);
 
 router.get("/",    authenticate, getAllController);
 router.get("/:id", authenticate, getByIdController);
@@ -24,7 +24,7 @@ router.get("/:id", authenticate, getByIdController);
 router.post(
   "/",
   authenticate,
-  authorize(ROLES.SUPER_ADMIN),
+  authorize(ROLES.SUPER_ADMIN, ROLES.OWNER),
   validate(createCashAccountSchema),
   createController
 );
@@ -32,7 +32,7 @@ router.post(
 router.put(
   "/:id",
   authenticate,
-  authorize(ROLES.SUPER_ADMIN),
+  authorize(ROLES.SUPER_ADMIN, ROLES.OWNER),
   validate(updateCashAccountSchema),
   updateController
 );
@@ -40,7 +40,7 @@ router.put(
 router.delete(
   "/:id",
   authenticate,
-  authorize(ROLES.SUPER_ADMIN),
+  authorize(ROLES.SUPER_ADMIN, ROLES.OWNER),
   deleteController
 );
 

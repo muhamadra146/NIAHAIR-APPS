@@ -31,11 +31,21 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
+// Tab yang datanya dibatasi peran di backend (uji tombol 2026-11-15: tab tampil lalu 403)
+//   bpjs       → payroll.route.js ALL_ADMIN
+//   attendance → attendance.route.js MONITOR_ROLES
+const TAB_ROLES: Partial<Record<Tab, string[]>> = {
+  bpjs:       ["SUPER_ADMIN", "OWNER", "FINANCE"],
+  attendance: ["SUPER_ADMIN", "OWNER", "MANAGER", "OFFICE", "FINANCE"],
+};
+
 // Default: current month
 const { start: firstDay, end: lastDay } = wibMonthRange();
 
 export function ReportsPage() {
-  const { branchId } = useAuthStore();
+  const { branchId, user } = useAuthStore();
+  const roleCode    = user?.roleCode ?? "";
+  const visibleTabs = TABS.filter((t) => !TAB_ROLES[t.key] || TAB_ROLES[t.key]!.includes(roleCode));
   const [activeTab, setActiveTab] = useState<Tab>("summary");
   const [startDate, setStart]     = useState(firstDay);
   const [endDate, setEnd]         = useState(lastDay);
@@ -75,7 +85,7 @@ export function ReportsPage() {
         {/* Tabs */}
         <div className="overflow-x-auto border-b border-border">
           <div className="flex gap-1 min-w-max">
-            {TABS.map((tab) => (
+            {visibleTabs.map((tab) => (
               <button key={tab.key} onClick={() => setActiveTab(tab.key)}
                 className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
                   activeTab === tab.key

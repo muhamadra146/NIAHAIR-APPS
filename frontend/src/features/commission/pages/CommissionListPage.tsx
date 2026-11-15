@@ -373,7 +373,10 @@ interface OverrideTarget { id: string; currentAmount: number; }
 export function CommissionListPage() {
   const { user, branchId } = useAuthStore();
   const isViewOnly   = useViewOnly();
-  const isSuperAdmin = user?.role?.code === "SUPER_ADMIN";
+  // Setujui / override / hapus / regenerate: sama dengan FINANCE_ROLES di commission.route.js
+  // (uji tombol 2026-11-15: dulu hanya SUPER_ADMIN, Finance & Owner tidak bisa)
+  const canManage = ["SUPER_ADMIN", "OWNER", "FINANCE"].includes(user?.roleCode ?? "");
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
 
   const [activeTab, setActiveTab] = useState<"commissions" | "approval" | "items" | "settings">("commissions");
 
@@ -558,13 +561,13 @@ export function CommissionListPage() {
                 placeholder="Filter invoice…"
                 className={`${filterInputCls} w-full sm:w-44 h-[38px]`}
               />
-              {isSuperAdmin && invoiceId && (
+              {canManage && invoiceId && (
                 <Button
                   size="sm"
                   variant="outline"
                   className="h-9 gap-1.5 text-xs self-end"
                   disabled={regenerateMutation.isPending}
-                  onClick={() => regenerateMutation.mutate(invoiceId)}
+                  onClick={() => setConfirmRegenerate(true)}
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${regenerateMutation.isPending ? "animate-spin" : ""}`} />
                   {regenerateMutation.isPending ? "…" : "Regenerate"}
@@ -612,7 +615,7 @@ export function CommissionListPage() {
                     group={group}
                     expanded={expandedInvoices.has(group.invoiceId)}
                     onToggle={() => toggleInvoice(group.invoiceId)}
-                    isSuperAdmin={isSuperAdmin}
+                    canManage={canManage}
                     approvingIds={approvingIds}
                     onGroupApprove={(ids) => void handleGroupApprove(ids)}
                     onApprove={(id) => approveMutation.mutate(id)}
@@ -718,6 +721,30 @@ export function CommissionListPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Konfirmasi Regenerate — menghapus komisi PENDING invoice (termasuk hasil kalkulator manual) lalu membuat ulang */}
+      <Dialog open={confirmRegenerate} onOpenChange={(o) => { if (!o) setConfirmRegenerate(false); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Regenerate komisi invoice ini?</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 text-sm text-slate-600">
+            <p>Semua komisi <strong>Menunggu</strong> untuk invoice ini akan dihapus lalu dihitung ulang dari aturan komisi.</p>
+            <p className="text-xs font-medium text-rose-600">⚠ Komisi yang diisi manual lewat Kalkulator ikut terhapus dan tidak dibuat ulang otomatis.</p>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setConfirmRegenerate(false)}>Batal</Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={regenerateMutation.isPending}
+              onClick={() => regenerateMutation.mutate(invoiceId, { onSuccess: () => setConfirmRegenerate(false) })}
+            >
+              {regenerateMutation.isPending ? "Memproses…" : "Ya, Regenerate"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageContainer>
   );
 }
@@ -754,7 +781,7 @@ interface InvoiceGroupRowProps {
   group:          InvoiceGroup;
   expanded:       boolean;
   onToggle:       () => void;
-  isSuperAdmin:   boolean;
+  canManage:   boolean;
   approvingIds:   Set<string>;
   onGroupApprove: (ids: string[]) => void;
   onApprove:      (id: string) => void;
@@ -789,7 +816,7 @@ function GroupStatusBadge({ items }: { items: Commission[] }) {
 }
 
 function InvoiceGroupRow({
-  group, expanded, onToggle, isSuperAdmin,
+  group, expanded, onToggle, canManage,
   approvingIds, onGroupApprove,
   onApprove, onOverride, onDelete,
   approving,
@@ -827,7 +854,7 @@ function InvoiceGroupRow({
           <span className="shrink-0 text-sm font-bold tabular-nums">{formatCurrency(group.totalCommission)}</span>
         </button>
 
-        {isSuperAdmin && pendingItems.length > 0 && (
+        {canManage && pendingItems.length > 0 && (
           <Button
             size="sm"
             variant="outline"
@@ -884,7 +911,7 @@ function InvoiceGroupRow({
               <CommissionStatusBadges commission={c} />
 
               {/* Actions */}
-              {isSuperAdmin && (
+              {canManage && (
                 <ActionButtons
                   status={c.status}
                   onApprove={() => onApprove(c.id)}

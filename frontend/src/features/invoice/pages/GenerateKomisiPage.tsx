@@ -151,6 +151,10 @@ function JobAssignmentModal({
     ? presentEmployees
     : (session.appointment ? uniqueStaffEmployees(session.appointment.staffs) : allEmployees);
 
+  // Simpan pengerjaan hanya untuk peran yang diizinkan backend (DAILY_ASSIGN_ROLES di invoice.route.js);
+  // Finance hanya melihat (uji tombol 2026-11-15: tombol tampil tapi 403)
+  const canSubmit = ["SUPER_ADMIN", "OWNER", "MANAGER", "STAFF_OPERASIONAL"].includes(useAuthStore((s) => s.user?.roleCode) ?? "");
+
   // ── Submit ──────────────────────────────────────────────────────────
   const submitMut = useMutation({
     mutationFn: async () => {
@@ -477,18 +481,20 @@ function JobAssignmentModal({
             </p>
             <div className="flex items-center gap-2 shrink-0">
               <Button variant="outline" size="sm" onClick={onClose} disabled={submitMut.isPending}>
-                Batal
+                {canSubmit ? "Batal" : "Tutup"}
               </Button>
-              <Button
-                size="sm"
-                disabled={!hasAnyChecked || hasQtyViolation || submitMut.isPending}
-                onClick={() => submitMut.mutate()}
-              >
-                {submitMut.isPending
-                  ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />Menyimpan...</>
-                  : "Simpan Pengerjaan"
-                }
-              </Button>
+              {canSubmit && (
+                <Button
+                  size="sm"
+                  disabled={!hasAnyChecked || hasQtyViolation || submitMut.isPending}
+                  onClick={() => submitMut.mutate()}
+                >
+                  {submitMut.isPending
+                    ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />Menyimpan...</>
+                    : "Simpan Pengerjaan"
+                  }
+                </Button>
+              )}
             </div>
           </div>
         )}

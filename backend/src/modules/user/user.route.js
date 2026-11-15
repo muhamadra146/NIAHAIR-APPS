@@ -11,16 +11,16 @@ const { createUserSchema, updateUserSchema, resetPasswordSchema, changeOwnPasswo
 
 const router = Router();
 
-router.get("/",    authenticate, authorize(ROLES.SUPER_ADMIN), getAllController);
-router.post("/",   authenticate, authorize(ROLES.SUPER_ADMIN), validate(createUserSchema), createController);
+router.get("/",    authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), getAllController);
+router.post("/",   authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), validate(createUserSchema), createController);
 router.get("/:id", authenticate, getByIdController);
-router.put("/:id", authenticate, authorize(ROLES.SUPER_ADMIN), validate(updateUserSchema), updateController);
+router.put("/:id", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), validate(updateUserSchema), updateController);
 
 // Self-service: change own password (any authenticated user)
 router.patch("/me/password", authenticate, validate(changeOwnPasswordSchema), changeOwnPasswordController);
 
 // Static sub-resource routes before /:id catch-all
-router.patch("/:id/password", authenticate, authorize(ROLES.SUPER_ADMIN), validate(resetPasswordSchema), resetPasswordController);
-router.delete("/:id",         authenticate, authorize(ROLES.SUPER_ADMIN), deleteController);
+router.patch("/:id/password", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), validate(resetPasswordSchema), resetPasswordController);
+router.delete("/:id",         authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), deleteController);
 
 module.exports = router;

@@ -18,9 +18,9 @@ const { getNotesController, createNoteController, updateNoteController, deleteNo
 const router = Router();
 
 // Sync — must be declared before /:id routes to prevent "sync" matching as an id param
-router.post("/sync/accurate",        authenticate, authorize(ROLES.SUPER_ADMIN), syncFromAccurateController);
+router.post("/sync/accurate",        authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), syncFromAccurateController);
 router.post("/repair/customer-no",   authenticate, authorize(ROLES.SUPER_ADMIN), repairCustomerNoController);
-router.post("/retry/accurate-sync",  authenticate, authorize(ROLES.SUPER_ADMIN), retryCustomerSyncController);
+router.post("/retry/accurate-sync",  authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), retryCustomerSyncController);
 
 // Read — POS_ROLES + OFFICE + FINANCE
 const READ_ROLES  = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASHIER, ROLES.OFFICE, ROLES.FINANCE];

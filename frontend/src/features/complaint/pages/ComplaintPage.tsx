@@ -55,6 +55,8 @@ const CATEGORY_LABELS: Record<ComplaintCategory, string> = {
 export function ComplaintPage() {
   const { branchId } = useAuthStore();
   const isViewOnly = useViewOnly();
+  // Hapus komplain hanya Super Admin / Owner / Manager (sama dengan complaint.route.js) — uji tombol 2026-11-15
+  const canDelete  = ["SUPER_ADMIN", "OWNER", "MANAGER"].includes(useAuthStore((st) => st.user?.roleCode) ?? "");
 
   const [page,        setPage]        = useState(1);
   const [search,      setSearch]      = useState("");
@@ -235,7 +237,7 @@ export function ComplaintPage() {
                               Update
                             </Button>
                           )}
-                          {!isViewOnly && (
+                          {canDelete && (
                             <Button size="sm" variant="ghost"
                               className="h-7 w-7 p-0 text-red-400 hover:text-red-600 hover:bg-red-50"
                               onClick={() => setDeleteTarget(c)}>
@@ -259,7 +261,7 @@ export function ComplaintPage() {
       {selected     && <UpdateComplaintDialog complaint={selected} onClose={() => setSelected(null)} />}
       {detailTarget && <ComplaintDetailDialog complaint={detailTarget} onClose={() => setDetailTarget(null)}
           onUpdate={!isViewOnly ? () => { setSelected(detailTarget); setDetailTarget(null); } : undefined}
-          onDelete={!isViewOnly ? () => { setDeleteTarget(detailTarget); setDetailTarget(null); } : undefined}
+          onDelete={canDelete ? () => { setDeleteTarget(detailTarget); setDetailTarget(null); } : undefined}
         />}
 
       {/* Confirm delete dialog */}

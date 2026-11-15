@@ -213,6 +213,8 @@ export function DepositPaymentListPage() {
                             {canDelete && (
                               <button
                                 type="button"
+                                aria-label="Hapus pembayaran deposit"
+                                title="Hapus pembayaran deposit"
                                 onClick={() => setDeleteTarget(p)}
                                 className="ml-2 inline-flex items-center justify-center rounded-md p-1 text-slate-400 hover:bg-destructive/10 hover:text-destructive transition-colors"
                               >

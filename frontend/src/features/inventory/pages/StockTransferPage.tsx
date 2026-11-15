@@ -99,29 +99,32 @@ export function StockTransferPage() {
   const undoReceiveMut  = useUndoTransferReceive();
 
   const isSuperUser = user?.roleCode === "SUPER_ADMIN" || user?.roleCode === "OWNER";
+  // Gudang tanpa cabang (mis. REMI) hanya untuk Owner/SA/Inventory — sama dengan NO_BRANCH_ROLES di
+  // stockTransfer.service.js (uji tombol 2026-11-15: Manager melihat tombol lalu 403)
+  const canNoBranch = isSuperUser || user?.roleCode === "INVENTORY";
 
   function canKirim(t: typeof transfers[number]) {
     if (t.status !== "PENDING") return false;
     if (isSuperUser) return true;
-    return !t.sourceWarehouse.branchId || t.sourceWarehouse.branchId === branchId;
+    return t.sourceWarehouse.branchId ? t.sourceWarehouse.branchId === branchId : canNoBranch;
   }
 
   function canTerima(t: typeof transfers[number]) {
     if (t.status !== "IN_TRANSIT") return false;
     if (isSuperUser) return true;
-    return !t.destinationWarehouse.branchId || t.destinationWarehouse.branchId === branchId;
+    return t.destinationWarehouse.branchId ? t.destinationWarehouse.branchId === branchId : canNoBranch;
   }
 
   function canDelete(t: typeof transfers[number]) {
     if (t.status !== "PENDING" && t.status !== "IN_TRANSIT") return false;
     if (isSuperUser) return true;
-    return !t.sourceWarehouse.branchId || t.sourceWarehouse.branchId === branchId;
+    return t.sourceWarehouse.branchId ? t.sourceWarehouse.branchId === branchId : canNoBranch;
   }
 
   function canUndoReceive(t: typeof transfers[number]) {
     if (t.status !== "RECEIVED") return false;
     if (isSuperUser) return true;
-    return !t.destinationWarehouse.branchId || t.destinationWarehouse.branchId === branchId;
+    return t.destinationWarehouse.branchId ? t.destinationWarehouse.branchId === branchId : canNoBranch;
   }
 
   const [expandedId, setExpandedId]      = useState<string | null>(null);

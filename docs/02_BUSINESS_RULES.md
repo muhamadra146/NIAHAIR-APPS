@@ -4946,6 +4946,17 @@ Email login (akun user) **sama dengan** email di data karyawan (keputusan user 2
 
 ---
 
+# EMP-035
+## Pengelola User, Pembayaran, GL Akun & Accurate
+
+(Keputusan owner 2026-11-15.)
+
+- **Super Admin dan Owner** dapat mengelola: User (buat, ubah, reset password, nonaktifkan, hapus), Metode Pembayaran & Akun Kas, GL Akun (sinkron & penggunaan), Antrian Sync, serta tombol Sync master dari Accurate (pelanggan, item, satuan, stok).
+- **Akun Super Admin hanya dikelola Super Admin**: Owner tidak bisa membuat akun Super Admin, menaikkan user menjadi Super Admin, atau mengubah / mereset / menonaktifkan / menghapus akun Super Admin.
+- Tetap khusus Super Admin: perbaikan nomor pelanggan, debug item Accurate, tutup / buka periode stok.
+
+---
+
 # CHAPTER 8 SUMMARY
 
 Employee merupakan pusat seluruh Human Resource pada NIAHAIR ERP.
@@ -5978,7 +5989,7 @@ Staf (STAFF_OPERASIONAL) hanya mengisi pengerjaan di Input Job dan tidak boleh m
 Rincian perhitungan setiap komisi wajib dapat dilihat oleh:
 
 - Admin (Kalkulator Komisi dan daftar Komisi).
-- Staf pemilik komisi (Komisi Saya).
+- Staf pemilik komisi (Komisi Saya) — Kasir & Staf Operasional. Manager tidak mendapat komisi (mendapat bonus omset), sehingga tidak membuka Komisi Saya (keputusan owner 2026-11-15).
 
 Rincian menampilkan: cara bagi, base, porsi, rate, potongan helper, dan hasil akhir.
 
@@ -8231,6 +8242,25 @@ Sync dianggap berhasil apabila.
 ✓ Retry = 0 (atau selesai).
 
 ✓ Data konsisten.
+
+---
+
+# INT-031
+## Konsistensi Aplikasi ↔ Accurate saat Hapus & Sinkron
+
+(Temuan uji tekan semua tombol 2026-11-15.)
+
+**Hapus dokumen yang sudah ada di Accurate** — pembayaran invoice, pembayaran deposit, deposit (faktur DP), invoice:
+- Dokumen dihapus di Accurate **lebih dulu**. Bila Accurate menolak dan dokumen masih ada, penghapusan di aplikasi **dibatalkan** dengan pesan alasan Accurate ("Data di aplikasi tidak diubah — coba lagi"). Tidak boleh lagi terhapus di aplikasi tetapi tertinggal di Accurate.
+- Penolakan karena batas Accurate (8 request/detik per token) dicoba ulang otomatis.
+- Bila Accurate menolak karena dokumen sudah tidak ada, dianggap sudah terhapus.
+- Hapus invoice: Accurate dihapus sebelum stok dikembalikan.
+
+**Sync pelanggan dari Accurate** (`list.do`) tidak membawa alamat, kota, dan provinsi — kolom itu **tidak ditimpa** saat memperbarui pelanggan yang sudah ada.
+
+**Item dari aplikasi ke Accurate** mengirim nama, kode, tipe, **kategori**, dan **satuan utama**. Perubahan nama/kode/tipe/kategori/satuan item yang sudah ada di Accurate ikut dikirim (memperbarui item, bukan membuat baru). Kategori komisi dan diskon member hanya ada di aplikasi.
+
+**Potongan komisi dari komplain** (CRM komplain, status Diselesaikan) dihitung dari komisi **sebelum** potongan komplain itu. Menyimpan ulang komplain tidak memotong lagi; mengganti komisi yang dipilih mengembalikan komisi lama secara utuh.
 
 ---
 

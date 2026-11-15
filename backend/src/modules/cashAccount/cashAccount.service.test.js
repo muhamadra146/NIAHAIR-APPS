@@ -87,12 +87,22 @@ describe('deleteCashAccount', () => {
 
   test('throws 409 when account is used by payment methods', async () => {
     repo.findById.mockResolvedValue({ ...ACCOUNT, paymentMethods: [{ name: 'Tunai' }, { name: 'QRIS' }] });
+    repo.findPaymentMethodsUsing.mockResolvedValue([{ name: 'Tunai', isActive: true }, { name: 'QRIS', isActive: true }]);
     await expect(svc.deleteCashAccount('ca1')).rejects.toMatchObject({ statusCode: 409 });
+    expect(repo.remove).not.toHaveBeenCalled();
+  });
+
+  // Uji tombol 2026-11-15: metode nonaktif dulu tidak dicek → akun kas terhapus diam-diam
+  test('throws 409 when only an INACTIVE payment method uses the account', async () => {
+    repo.findById.mockResolvedValue({ ...ACCOUNT, paymentMethods: [] });
+    repo.findPaymentMethodsUsing.mockResolvedValue([{ name: 'Transfer Lama', isActive: false }]);
+    await expect(svc.deleteCashAccount('ca1')).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('Transfer Lama (nonaktif)') });
     expect(repo.remove).not.toHaveBeenCalled();
   });
 
   test('removes account when not used by any payment method', async () => {
     repo.findById.mockResolvedValue({ ...ACCOUNT, paymentMethods: [] });
+    repo.findPaymentMethodsUsing.mockResolvedValue([]);
     repo.remove.mockResolvedValue(ACCOUNT);
 
     const result = await svc.deleteCashAccount('ca1');

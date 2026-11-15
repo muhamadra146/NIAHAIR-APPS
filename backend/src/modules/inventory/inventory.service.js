@@ -93,7 +93,12 @@ const listInventories = async ({ page, limit, warehouseId, branchId, itemId, sea
       { itemCode: { contains: search, mode: "insensitive" } },
     ];
     if (categoryId)       where.item.categoryId = categoryId;
-    if (parentCategoryId) where.item.category   = { parentId: parentCategoryId };
+    // Kategori induk: barang di sub-kategorinya DAN barang yang langsung berada di kategori itu
+    // (uji tombol 2026-11-15: kategori tanpa sub-kategori, mis. PERALATAN DAN PERLENGKAPAN, tampil kosong)
+    if (parentCategoryId) where.item.AND = [{ OR: [
+      { categoryId: parentCategoryId },
+      { category: { parentId: parentCategoryId } },
+    ] }];
   }
 
   const [data, total] = await Promise.all([

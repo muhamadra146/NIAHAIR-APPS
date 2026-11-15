@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { CheckCircle, XCircle, AlertTriangle, Thermometer, X, Paperclip, FileImage } from "lucide-react";
 import { EmptyState }    from "@/components/common/EmptyState";
 import { Button }        from "@/components/ui/button";
@@ -73,11 +73,25 @@ const FILTER_OPTIONS = [
 // ── Photo lightbox ────────────────────────────────────────────────────────────
 
 function PhotoLightbox({ url, onClose }: { url: string; onClose: () => void }) {
+  // Tutup dengan Esc atau klik di luar gambar (uji tombol 2026-11-15: hanya tombol X yang berfungsi)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
-      <div className="relative">
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Foto dokumen"
+      onClick={onClose}
+    >
+      <div className="relative" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
+          aria-label="Tutup"
           onClick={onClose}
           className="absolute -right-3 -top-3 z-10 rounded-full bg-gray-800 p-1 text-white hover:bg-gray-700"
         >

@@ -1,4 +1,9 @@
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { useAuthStore }      from "@/stores/authStore";
+import { toast }             from "@/lib/toast";
+import { FORBIDDEN_MESSAGE } from "@/components/ProtectedRoute";
+import { payrollCardLink }   from "../dateRange";
 import { ArrowLeft, Loader2, AlertTriangle } from "lucide-react";
 import { PageContainer }     from "@/components/layout/PageContainer";
 import { Card, CardContent } from "@/components/ui/card";
@@ -155,8 +160,17 @@ const TITLE: Record<FinanceDetails["type"], string> = {
 export function FinanceDetailsPage() {
   const [sp] = useSearchParams();
   const kind = KIND_BY_PARAM[sp.get("jenis") ?? ""] ?? "revenue";
+  const roleCode = useAuthStore((s) => s.user?.roleCode);
+  // Rincian gaji hanya untuk peran yang boleh melihat gaji per karyawan (sama dengan kartu Gaji Dibayar);
+  // dibuka lewat URL oleh peran lain → kembali ke dashboard, tanpa memanggil API (uji tombol 2026-11-15)
+  const forbidden = sp.get("jenis") === "gaji" && !payrollCardLink(roleCode, "");
   const { startDate, endDate, apiParams, query, rangeError } = useFinanceFilters();
-  const { data, isLoading, isError, error, refetch } = useFinanceDetails(kind, apiParams, !rangeError);
+  const { data, isLoading, isError, error, refetch } = useFinanceDetails(kind, apiParams, !rangeError && !forbidden);
+
+  useEffect(() => {
+    if (forbidden) toast.error(FORBIDDEN_MESSAGE, { id: "forbidden-route" });
+  }, [forbidden]);
+  if (forbidden) return <Navigate to={`/finance?${query}`} replace />;
 
   const title = TITLE[kind];
 

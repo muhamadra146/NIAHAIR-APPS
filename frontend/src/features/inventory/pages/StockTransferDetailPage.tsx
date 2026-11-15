@@ -389,6 +389,9 @@ export function StockTransferDetailPage() {
   const { branchId, user } = useAuthStore();
 
   const isSuperUser = user?.roleCode === "SUPER_ADMIN" || user?.roleCode === "OWNER";
+  // Gudang tanpa cabang (mis. REMI) hanya untuk Owner/SA/Inventory — sama dengan NO_BRANCH_ROLES di
+  // stockTransfer.service.js (uji tombol 2026-11-15: Manager melihat tombol lalu 403)
+  const canNoBranch = isSuperUser || user?.roleCode === "INVENTORY";
 
   // Inject print styles (show only print area when printing)
   useEffect(() => {
@@ -447,22 +450,22 @@ export function StockTransferDetailPage() {
   const canKirim = () => {
     if (transfer.status !== "PENDING") return false;
     if (isSuperUser) return true;
-    return !transfer.sourceWarehouse.branchId || transfer.sourceWarehouse.branchId === branchId;
+    return transfer.sourceWarehouse.branchId ? transfer.sourceWarehouse.branchId === branchId : canNoBranch;
   };
   const canTerima = () => {
     if (transfer.status !== "IN_TRANSIT") return false;
     if (isSuperUser) return true;
-    return !transfer.destinationWarehouse.branchId || transfer.destinationWarehouse.branchId === branchId;
+    return transfer.destinationWarehouse.branchId ? transfer.destinationWarehouse.branchId === branchId : canNoBranch;
   };
   const canDelete = () => {
     if (transfer.status !== "PENDING" && transfer.status !== "IN_TRANSIT") return false;
     if (isSuperUser) return true;
-    return !transfer.sourceWarehouse.branchId || transfer.sourceWarehouse.branchId === branchId;
+    return transfer.sourceWarehouse.branchId ? transfer.sourceWarehouse.branchId === branchId : canNoBranch;
   };
   const canUndoReceive = () => {
     if (transfer.status !== "RECEIVED") return false;
     if (isSuperUser) return true;
-    return !transfer.destinationWarehouse.branchId || transfer.destinationWarehouse.branchId === branchId;
+    return transfer.destinationWarehouse.branchId ? transfer.destinationWarehouse.branchId === branchId : canNoBranch;
   };
   const canSync = () => transfer.status === "IN_TRANSIT" || transfer.status === "RECEIVED";
 

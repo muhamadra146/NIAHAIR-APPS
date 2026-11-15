@@ -152,13 +152,16 @@ export const useUpdateUser = (id: string) => {
 };
 
 export const useResetUserPassword = (id: string) =>
-  useMutation({ mutationFn: (input: ResetPasswordInput) => resetUserPassword(id, input) });
+  useMutation({
+    mutationFn: (input: ResetPasswordInput) => resetUserPassword(id, input),
+    onSuccess:  () => toast.success("Password berhasil direset"),
+  });
 
 export const useDeleteUser = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteUser(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["users"] }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["users"] }); toast.success("User dihapus"); },
   });
 };
 
@@ -293,7 +296,7 @@ export const useDeleteCashAccount = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteCashAccount(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["cashAccounts"] }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["cashAccounts"] }); toast.success("Akun kas dihapus"); },
   });
 };
 

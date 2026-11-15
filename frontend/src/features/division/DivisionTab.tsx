@@ -91,7 +91,12 @@ function DivisionDialog({ division, onClose }: { division: Division | null; onCl
     e.preventDefault();
     if (!code.trim() || !name.trim()) { setError("Kode dan nama divisi wajib diisi"); return; }
     setError(null);
-    await save.mutateAsync({ id: division?.id, input: { code: code.trim(), name: name.trim(), isActive } });
+    // Gagal (mis. kode sudah dipakai) → toast dari hook, dialog tetap terbuka (uji tombol 2026-11-15)
+    try {
+      await save.mutateAsync({ id: division?.id, input: { code: code.trim(), name: name.trim(), isActive } });
+    } catch {
+      return;
+    }
     onClose();
   }
 

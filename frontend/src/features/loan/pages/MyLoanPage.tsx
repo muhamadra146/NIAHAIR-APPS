@@ -3,9 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Banknote, CheckCircle2, Clock } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency, formatDate, wibDateParts, dateStrFromParts, WIB_TZ } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { fetchMyLoans } from "../api";
 import type { Loan } from "../types";
+import { loanEstCompletion } from "../estCompletion";
 
 const STATUS_LABEL: Record<string, string> = {
   ACTIVE:    "Aktif",
@@ -110,17 +111,6 @@ export function MyLoanPage() {
   );
 }
 
-function calcEstCompletion(loan: Loan): string | null {
-  if (loan.status !== "ACTIVE") return null;
-  const remaining = Number(loan.remainingAmount);
-  const monthly   = Number(loan.monthlyDeduction);
-  if (monthly <= 0 || remaining <= 0) return null;
-  const monthsLeft = Math.ceil(remaining / monthly);
-  const now    = wibDateParts();
-  const estEnd = new Date(dateStrFromParts(now.year, now.month + monthsLeft, 1));
-  const label  = estEnd.toLocaleDateString("id-ID", { month: "short", year: "numeric", timeZone: WIB_TZ });
-  return `~${monthsLeft} bulan lagi · Est. selesai ${label}`;
-}
 
 function LoanCard({ loan, onClick }: { loan: Loan; onClick: () => void }) {
   const paid     = Number(loan.totalAmount) - Number(loan.remainingAmount);
@@ -128,7 +118,7 @@ function LoanCard({ loan, onClick }: { loan: Loan; onClick: () => void }) {
     ? Math.round((paid / Number(loan.totalAmount)) * 100)
     : 0;
   const isActive   = loan.status === "ACTIVE";
-  const estLabel   = calcEstCompletion(loan);
+  const estLabel   = loanEstCompletion(loan);
 
   return (
     <div

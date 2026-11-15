@@ -1,7 +1,7 @@
 const { StatusCodes } = require("http-status-codes");
 const AppError = require("../../common/errors/AppError");
 const { paginate, paginationMeta } = require("../../utils/pagination");
-const { findAll, count, findById, findByCode, create, update, remove } = require("./cashAccount.repository");
+const { findAll, count, findById, findByCode, create, update, remove, findPaymentMethodsUsing } = require("./cashAccount.repository");
 
 const listCashAccounts = async ({ page, limit, isActive }) => {
   const { skip, take, page: pageNum, limit: limitNum } = paginate(page, limit);
@@ -61,8 +61,11 @@ const deleteCashAccount = async (id) => {
   const account = await findById(id);
   if (!account) throw new AppError("Akun kas tidak ditemukan", StatusCodes.NOT_FOUND);
 
-  if (account.paymentMethods && account.paymentMethods.length > 0) {
-    const names = account.paymentMethods.map((m) => m.name).join(", ");
+  // Termasuk metode nonaktif — dulu hanya yang aktif dicek, sehingga metode nonaktif diam-diam
+  // kehilangan akun kasnya (uji tombol 2026-11-15)
+  const usedBy = await findPaymentMethodsUsing(id);
+  if (usedBy.length > 0) {
+    const names = usedBy.map((m) => (m.isActive ? m.name : `${m.name} (nonaktif)`)).join(", ");
     throw new AppError(
       `Tidak dapat dihapus — akun ini digunakan oleh metode pembayaran: ${names}`,
       StatusCodes.CONFLICT

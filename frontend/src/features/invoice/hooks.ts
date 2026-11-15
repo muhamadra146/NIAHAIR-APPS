@@ -95,6 +95,9 @@ export function useDeleteInvoice(id: string) {
   return useMutation({
     mutationFn: () => deleteInvoice(id),
     onSuccess: () => {
+      // Detail invoice yang sudah terhapus dibuang dulu — jangan di-refetch (GET /invoices/:id → 404,
+      // temuan uji tombol 2026-11-15)
+      qc.removeQueries({ queryKey: ["invoices", id], exact: true });
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["inventories"] });
       qc.invalidateQueries({ queryKey: ["stock-movements"] });

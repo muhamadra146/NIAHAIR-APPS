@@ -30,7 +30,7 @@ const {
 const router = Router();
 
 // Accurate sync — SUPER_ADMIN only, declared before /:id-style routes
-router.post("/sync/accurate", authenticate, authorize(ROLES.SUPER_ADMIN), syncController);
+router.post("/sync/accurate", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), syncController);
 
 // Period management — SUPER_ADMIN only
 router.get("/periods",          authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), getPeriodsController);

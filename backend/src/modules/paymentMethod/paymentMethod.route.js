@@ -20,7 +20,7 @@ router.get("/:id", authenticate, getByIdController);
 router.post(
   "/",
   authenticate,
-  authorize(ROLES.SUPER_ADMIN),
+  authorize(ROLES.SUPER_ADMIN, ROLES.OWNER),
   validate(createPaymentMethodSchema),
   createController
 );
@@ -28,7 +28,7 @@ router.post(
 router.put(
   "/:id",
   authenticate,
-  authorize(ROLES.SUPER_ADMIN),
+  authorize(ROLES.SUPER_ADMIN, ROLES.OWNER),
   validate(updatePaymentMethodSchema),
   updateController
 );
@@ -36,7 +36,7 @@ router.put(
 router.delete(
   "/:id",
   authenticate,
-  authorize(ROLES.SUPER_ADMIN),
+  authorize(ROLES.SUPER_ADMIN, ROLES.OWNER),
   deleteController
 );
 

@@ -20,31 +20,31 @@ const getByIdController = async (req, res, next) => {
 
 const createController = async (req, res, next) => {
   try {
-    return created(res, await createUser(req.body), "User created");
+    return created(res, await createUser(req.body, req.user.roleCode), "User created");
   } catch (err) { next(err); }
 };
 
 const updateController = async (req, res, next) => {
   try {
-    return success(res, await updateUser(req.params.id, req.body), "User updated");
+    return success(res, await updateUser(req.params.id, req.body, req.user.roleCode), "User updated");
   } catch (err) { next(err); }
 };
 
 const resetPasswordController = async (req, res, next) => {
   try {
-    return success(res, await resetPassword(req.params.id, req.body), "Password updated");
+    return success(res, await resetPassword(req.params.id, req.body, req.user.roleCode), "Password updated");
   } catch (err) { next(err); }
 };
 
 const deactivateController = async (req, res, next) => {
   try {
-    return success(res, await deactivateUser(req.params.id), "User deactivated");
+    return success(res, await deactivateUser(req.params.id, req.user.roleCode), "User deactivated");
   } catch (err) { next(err); }
 };
 
 const deleteController = async (req, res, next) => {
   try {
-    return success(res, await deleteUser(req.params.id, req.user.id), "User berhasil dihapus");
+    return success(res, await deleteUser(req.params.id, req.user.id, req.user.roleCode), "User berhasil dihapus");
   } catch (err) { next(err); }
 };
 

@@ -19,8 +19,9 @@ export async function fetchCustomer(id: string): Promise<Customer> {
 }
 
 export async function createCustomer(input: CreateCustomerInput): Promise<Customer> {
-  const { data } = await api.post<ApiResponse<{ customer: Customer; message: string }>>("/customers", input);
-  return data.data.customer;
+  // Backend mengirim pelanggan langsung di `data` (created(res, customer, message))
+  const { data } = await api.post<ApiResponse<Customer>>("/customers", input);
+  return data.data;
 }
 
 export async function updateCustomer(id: string, input: UpdateCustomerInput): Promise<Customer> {

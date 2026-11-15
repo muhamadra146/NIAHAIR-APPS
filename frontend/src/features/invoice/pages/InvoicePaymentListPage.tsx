@@ -210,6 +210,8 @@ export function InvoicePaymentListPage() {
                             {canDelete && (
                               <button
                                 type="button"
+                                aria-label="Hapus pembayaran"
+                                title="Hapus pembayaran"
                                 onClick={() => setDeleteTarget(p)}
                                 className="inline-flex items-center justify-center rounded-md p-1 text-slate-400 hover:bg-destructive/10 hover:text-destructive transition-colors"
                               >

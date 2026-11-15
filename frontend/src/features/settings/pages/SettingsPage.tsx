@@ -926,9 +926,9 @@ function WarehouseTab() {
   async function handleSync() {
     try {
       const result = await syncMut.mutateAsync();
-      alert(`Sync complete: ${result.created} created, ${result.updated} updated.`);
+      toast.success(`Sinkron gudang selesai: ${result.created} baru, ${result.updated} diperbarui`);
     } catch {
-      alert("Sync failed. Please try again.");
+      toast.error("Sinkron gudang gagal. Coba lagi.");
     }
   }
 
@@ -965,7 +965,7 @@ function WarehouseTab() {
           onClick={handleSync}
           disabled={syncMut.isPending}
         >
-          {syncMut.isPending ? "Syncingâ€¦" : "Sync dari Accurate"}
+          {syncMut.isPending ? "Menyinkronkan…" : "Sync dari Accurate"}
         </Button>
       </div>
 

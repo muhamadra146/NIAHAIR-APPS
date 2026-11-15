@@ -59,7 +59,7 @@ export function WarehouseForm({ open, onOpenChange, onSubmit, isPending, warehou
         )}
       >
         <DialogHeader className="shrink-0 border-b border-border px-4 py-4 sm:px-6">
-          <DialogTitle>Edit Warehouse Mapping</DialogTitle>
+          <DialogTitle>Ubah Pemetaan Gudang</DialogTitle>
           {warehouse && (
             <p className="text-sm text-muted-foreground">{warehouse.name}</p>
           )}
@@ -91,7 +91,7 @@ export function WarehouseForm({ open, onOpenChange, onSubmit, isPending, warehou
 
               {/* Accurate mapping */}
               <div className="space-y-1.5">
-                <Label>Accurate Warehouse ID</Label>
+                <Label>ID Gudang Accurate</Label>
                 <Input
                   {...register("accurateWarehouseId")}
                   inputMode="numeric"

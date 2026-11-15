@@ -9,12 +9,12 @@ const { syncGlAccountsController, getGlAccountsController, updateUsageController
 const router = Router();
 
 // Sync from Accurate — SUPER_ADMIN only
-router.post("/sync/accurate", authenticate, authorize(ROLES.SUPER_ADMIN), syncGlAccountsController);
+router.post("/sync/accurate", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), syncGlAccountsController);
 
 // List all active GL accounts
 router.get("/", authenticate, getGlAccountsController);
 
 // Update usage tag per account — SUPER_ADMIN only
-router.patch("/:id/usage", authenticate, authorize(ROLES.SUPER_ADMIN), validate(updateUsageSchema), updateUsageController);
+router.patch("/:id/usage", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), validate(updateUsageSchema), updateUsageController);
 
 module.exports = router;

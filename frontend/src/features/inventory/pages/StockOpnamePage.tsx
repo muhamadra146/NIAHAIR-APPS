@@ -418,7 +418,8 @@ function OpnameDetailDialog({ opnameId, onClose }: { opnameId: string; onClose: 
 
   const isDirty   = Object.keys(editedItems).length > 0;
   const isActive  = opname?.status === "DRAFT" || opname?.status === "IN_PROGRESS";
-  const canEdit   = isActive;
+  // Isi qty aktual: MANAGEMENT + INVENTORY (stockOpname.route.js); Finance hanya lihat (uji tombol 2026-11-15)
+  const canEdit   = isActive && (canManage || user?.roleCode === "INVENTORY");
   const canPost   = isActive && canManage;   // hanya MANAGEMENT yang bisa posting
   const canCancel = isActive && canManage;   // hanya MANAGEMENT yang bisa cancel
 
@@ -443,8 +444,12 @@ function OpnameDetailDialog({ opnameId, onClose }: { opnameId: string; onClose: 
     return matchCat && matchSearch;
   });
 
+  // Selama konfirmasi (Posting / Batalkan / Sync) terbuka, detail tidak ikut tertutup saat
+  // konfirmasi ditutup dengan Batal (uji tombol 2026-11-15)
+  const confirmOpen = showConfirmPost || showConfirmCancel || showSync;
+
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog open onOpenChange={(o) => { if (!o && !confirmOpen) onClose(); }}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">

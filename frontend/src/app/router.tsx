@@ -103,7 +103,8 @@ export const router = createBrowserRouter([
 
           // ── STAFF_OPERASIONAL + CASHIER (self-service komisi) ─────
           {
-            element: <ProtectedRoute allowedRoles={["SUPER_ADMIN","OWNER","MANAGER","CASHIER","STAFF_OPERASIONAL"]} />,
+            // Manager tidak mendapat komisi — dapat bonus omset (keputusan owner 2026-11-15)
+            element: <ProtectedRoute allowedRoles={["SUPER_ADMIN","OWNER","CASHIER","STAFF_OPERASIONAL"]} />,
             children: [
               { path: "/my-commission", element: <MyCommissionPage /> },
             ],

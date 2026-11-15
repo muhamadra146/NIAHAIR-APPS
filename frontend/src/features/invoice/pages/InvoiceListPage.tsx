@@ -498,6 +498,8 @@ function ManagementView() {
                             {canDelete && inv.status !== "PAID" && (
                               <button
                                 type="button"
+                                aria-label="Hapus invoice"
+                                title="Hapus invoice"
                                 onClick={() => setDeleteTarget(inv)}
                                 className="inline-flex items-center justify-center rounded-md p-1 text-slate-400 hover:bg-destructive/10 hover:text-destructive transition-colors"
                               >

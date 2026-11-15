@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatCurrency, formatDate, WIB_TZ, wibDateParts, dateStrFromParts } from "@/lib/utils";
+import { formatCurrency, formatDate, WIB_TZ } from "@/lib/utils";
+import { loanEstCompletion } from "../estCompletion";
 import { fetchMyLoan } from "../api";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -56,17 +57,8 @@ export function MyLoanDetailPage() {
   const pct         = Number(loan.totalAmount) > 0
     ? Math.round((paid / Number(loan.totalAmount)) * 100)
     : 0;
-  const remaining   = Number(loan.remainingAmount);
-  const monthly     = Number(loan.monthlyDeduction);
-  const monthsLeft  = loan.status === "ACTIVE" && monthly > 0 && remaining > 0
-    ? Math.ceil(remaining / monthly)
-    : null;
-  const estFinish   = monthsLeft != null
-    ? (() => { const { year, month, day } = wibDateParts(); return new Date(dateStrFromParts(year, month + monthsLeft, day)); })()
-    : null;
-  const estLabel    = estFinish
-    ? `~${monthsLeft} bulan lagi · Est. selesai ${estFinish.toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: WIB_TZ })}`
-    : null;
+  // Kasbon yang belum mulai dihitung dari bulan mulai (uji tombol 2026-11-15)
+  const estLabel    = loanEstCompletion(loan, "long");
 
   return (
     <PageContainer>

@@ -11,6 +11,15 @@ const {
 
 const SALT_ROUNDS = 12;
 
+// Owner boleh mengelola user (keputusan owner 2026-11-15), tetapi hanya Super Admin yang boleh
+// membuat / mengubah / mereset / menonaktifkan / menghapus akun SUPER_ADMIN (cegah menaikkan hak akses).
+// actorRoleCode kosong = panggilan internal, tidak dibatasi.
+const assertCanManageRole = (actorRoleCode, targetRoleCode) => {
+  if (actorRoleCode && actorRoleCode !== ROLES.SUPER_ADMIN && targetRoleCode === ROLES.SUPER_ADMIN) {
+    throw new AppError("Hanya Super Admin yang dapat mengelola akun Super Admin", StatusCodes.FORBIDDEN);
+  }
+};
+
 /** Email login disimpan & dibandingkan tanpa beda huruf besar/kecil */
 const normalizeEmail = (email) => (typeof email === "string" ? email.trim().toLowerCase() : email);
 
@@ -43,7 +52,8 @@ const getAll = async ({ page, limit, search, isActive, branchId }) => {
 // ── Single — SUPER_ADMIN sees all; others only their own ──────────────
 
 const getById = async (id, requestingUserId, requestingRoleCode) => {
-  if (requestingRoleCode !== ROLES.SUPER_ADMIN && requestingUserId !== id) {
+  // Super Admin & Owner (pengelola user, keputusan owner 2026-11-15) melihat semua; lainnya hanya diri sendiri
+  if (![ROLES.SUPER_ADMIN, ROLES.OWNER].includes(requestingRoleCode) && requestingUserId !== id) {
     throw new AppError("Forbidden", StatusCodes.FORBIDDEN);
   }
   const user = await findById(id);
@@ -53,7 +63,7 @@ const getById = async (id, requestingUserId, requestingRoleCode) => {
 
 // ── Create ────────────────────────────────────────────────────────────
 
-const createUser = async ({ username, email: rawEmail, password, userRoleId, employeeId }) => {
+const createUser = async ({ username, email: rawEmail, password, userRoleId, employeeId }, actorRoleCode = null) => {
   const email = normalizeEmail(rawEmail);
   const existingUsername = await findByUsername(username);
   if (existingUsername) throw new AppError("Username sudah digunakan", StatusCodes.CONFLICT);
@@ -64,6 +74,7 @@ const createUser = async ({ username, email: rawEmail, password, userRoleId, emp
   const role = await findUserRoleById(userRoleId);
   if (!role) throw new AppError("Role user tidak ditemukan", StatusCodes.NOT_FOUND);
   if (role.isActive === false) throw new AppError("Role user sudah nonaktif", StatusCodes.UNPROCESSABLE_ENTITY);
+  assertCanManageRole(actorRoleCode, role.code);
 
   const employee = await findEmployeeById(employeeId);
   if (!employee) throw new AppError("Karyawan tidak ditemukan", StatusCodes.NOT_FOUND);
@@ -81,9 +92,10 @@ const createUser = async ({ username, email: rawEmail, password, userRoleId, emp
 
 // ── Update ────────────────────────────────────────────────────────────
 
-const updateUser = async (id, body) => {
+const updateUser = async (id, body, actorRoleCode = null) => {
   const user = await findById(id);
   if (!user) throw new AppError("User tidak ditemukan", StatusCodes.NOT_FOUND);
+  assertCanManageRole(actorRoleCode, user.role?.code);
 
   if (body.username !== undefined && body.username !== user.username) {
     const taken = await findByUsername(body.username);
@@ -93,6 +105,7 @@ const updateUser = async (id, body) => {
   if (body.roleId) {
     const role = await findUserRoleById(body.roleId);
     if (!role) throw new AppError("Role user tidak ditemukan", StatusCodes.NOT_FOUND);
+    assertCanManageRole(actorRoleCode, role.code);
     if (role.isActive === false && body.roleId !== user.role?.id) {
       throw new AppError("Role user sudah nonaktif", StatusCodes.UNPROCESSABLE_ENTITY);
     }
@@ -125,9 +138,10 @@ const updateUser = async (id, body) => {
 
 // ── Reset password (admin) ────────────────────────────────────────────
 
-const resetPassword = async (id, { password }) => {
+const resetPassword = async (id, { password }, actorRoleCode = null) => {
   const user = await findById(id);
   if (!user) throw new AppError("User tidak ditemukan", StatusCodes.NOT_FOUND);
+  assertCanManageRole(actorRoleCode, user.role?.code);
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
   await updatePassword(id, passwordHash);
@@ -150,9 +164,10 @@ const changeOwnPassword = async (id, { currentPassword, newPassword }) => {
 
 // ── Soft deactivate ───────────────────────────────────────────────────
 
-const deactivateUser = async (id) => {
+const deactivateUser = async (id, actorRoleCode = null) => {
   const user = await findById(id);
   if (!user) throw new AppError("User tidak ditemukan", StatusCodes.NOT_FOUND);
+  assertCanManageRole(actorRoleCode, user.role?.code);
 
   if (!user.isActive) throw new AppError("User sudah nonaktif", StatusCodes.UNPROCESSABLE_ENTITY);
 
@@ -161,13 +176,14 @@ const deactivateUser = async (id) => {
 
 // ── Hard delete ───────────────────────────────────────────────────────
 
-const deleteUser = async (id, requestingUserId) => {
+const deleteUser = async (id, requestingUserId, actorRoleCode = null) => {
   if (id === requestingUserId) {
     throw new AppError("Tidak bisa menghapus akun sendiri", StatusCodes.UNPROCESSABLE_ENTITY);
   }
 
   const user = await findById(id);
   if (!user) throw new AppError("User tidak ditemukan", StatusCodes.NOT_FOUND);
+  assertCanManageRole(actorRoleCode, user.role?.code);
 
   await deleteById(id);
   return { id, message: "User berhasil dihapus" };
