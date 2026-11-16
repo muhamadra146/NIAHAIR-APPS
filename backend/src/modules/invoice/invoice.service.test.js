@@ -337,6 +337,14 @@ describe('submitJobAssignments', () => {
     expect(upsertMany).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ assigned: 1 });
   });
+
+  test('should_reject_when_commission_skipped (COM-019)', async () => {
+    consultationRepo.findByInvoiceId.mockResolvedValue({ id: 'note1' });
+    tx.invoice.findUnique.mockResolvedValue({ id: 'inv1', status: 'PAID', commissionSkipped: true });
+    await expect(submitJobAssignments('inv1', sessions))
+      .rejects.toMatchObject({ statusCode: 422, message: expect.stringContaining('di-skip') });
+    expect(upsertMany).not.toHaveBeenCalled();
+  });
 });
 
 describe('submitJobAssignments — COM-015 batas qty', () => {

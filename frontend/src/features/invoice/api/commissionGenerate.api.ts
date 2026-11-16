@@ -73,6 +73,8 @@ export interface JobAssignmentInvoice {
   treatmentSessions: JobAssignmentSession[];
   commissions: { id: string; status: string }[];
   _count:      { commissions: number };
+  /** COM-019: invoice ditandai tanpa komisi (tidak muncul di Belum Diisi) */
+  commissionSkipped: boolean;
   /** COM-014: Catatan Klien wajib ada sebelum Input Job */
   consultationNote: { id: string } | null;
   /** Invoice pertama pelanggan → form Catatan Klien lengkap; selain itu form ringkas */

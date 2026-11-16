@@ -26,12 +26,13 @@ import { uniqueStaffEmployees } from "@/features/appointment/staff";
 
 // ── Types ─────────────────────────────────────────────────────────────
 
-type InvoiceStatus = "belum" | "terisi" | "pending" | "approved" | "paid";
+type InvoiceStatus = "belum" | "terisi" | "pending" | "approved" | "paid" | "skip";
 
 function getInvoiceStatus(inv: JobAssignmentInvoice): InvoiceStatus {
   if (inv.commissions.some((c) => c.status === "PAID"))     return "paid";
   if (inv.commissions.some((c) => c.status === "APPROVED")) return "approved";
   if (inv._count.commissions > 0)                           return "pending";
+  if (inv.commissionSkipped)                                return "skip"; // COM-019
   // Cek apakah ada job assignment yang sudah diisi (pengerjaan sudah disimpan)
   const hasAssignments = inv.treatmentSessions.some((s) =>
     s.treatmentItems.some((ti) =>
@@ -50,6 +51,7 @@ const STATUS_CFG: Record<InvoiceStatus, { label: string; icon: React.ReactNode; 
   pending:  { label: "Menunggu Approval", icon: <Clock className="h-3 w-3" />,        badge: "bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800" },
   approved: { label: "Disetujui",         icon: <Lock className="h-3 w-3" />,         badge: "bg-green-100 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800" },
   paid:     { label: "Dibayar",           icon: <CheckCircle2 className="h-3 w-3" />, badge: "bg-green-100 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800" },
+  skip:     { label: "Di-skip",           icon: <Ban className="h-3 w-3" />,          badge: "bg-muted text-muted-foreground border-border" },
 };
 
 // key: `invoiceId::treatmentItemId::employeeId::commissionJobId`
@@ -615,7 +617,9 @@ export function GenerateKomisiPage() {
   function InvoiceTableRow({ inv, showIsiButton = false }: { inv: JobAssignmentInvoice; showIsiButton?: boolean }) {
     const status = getInvoiceStatus(inv);
     const cfg    = STATUS_CFG[status];
-    const canFill = hasJobItems(inv);
+    // COM-019: invoice yang di-skip Finance/Owner (di halaman Komisi) hanya ditampilkan, tidak diisi
+    const isSkipped = status === "skip";
+    const canFill = hasJobItems(inv) && !isSkipped;
     // COM-014: Catatan Klien wajib diisi sebelum Input Job (selama komisi belum disetujui)
     const isLockedStatus = status === "approved" || status === "paid";
     const needsNote      = canFill && !inv.consultationNote && !isLockedStatus;
@@ -654,7 +658,9 @@ export function GenerateKomisiPage() {
           </span>
         </td>
         <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-          {!canFill ? (
+          {isSkipped ? (
+            <span className="text-xs text-muted-foreground">Tanpa komisi</span>
+          ) : !canFill ? (
             showIsiButton && <span className="text-xs text-muted-foreground">Tidak ada job</span>
           ) : needsNote ? (
             // Catatan Klien belum ada → harus diisi dulu sebelum pengerjaan

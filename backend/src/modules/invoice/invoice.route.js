@@ -63,7 +63,9 @@ router.post("/:id/submit-job-assignments",   authenticate, authorize(...DAILY_AS
 router.get( "/:id/commission-worksheet",     authenticate, authorize(...COMMISSION_CALC_ROLES), commissionWorksheetController);
 router.post("/:id/commission-worksheet/calculate", authenticate, authorize(...COMMISSION_CALC_ROLES), validate(calculateCommissionSchema), calculateCommissionController);
 router.post("/:id/finalize-commission",      authenticate, authorize(...COMMISSION_CALC_ROLES), validate(finalizeCommissionSchema), finalizeCommissionController);
-router.post("/:id/skip-commission",     authenticate, authorize(...MANAGER_ROLES), skipCommissionController);
-router.post("/:id/reset-commission-skip", authenticate, authorize(...MANAGER_ROLES), resetCommissionSkipController);
+// COM-019: skip / batalkan skip = keputusan komisi → peran yang menghitung komisi (halaman Komisi),
+// bukan tim yang mengisi Input Pekerjaan; Manager tidak mengurus komisi (keputusan owner 2026-11-16)
+router.post("/:id/skip-commission",     authenticate, authorize(...KOMISI_GEN_ROLES), skipCommissionController);
+router.post("/:id/reset-commission-skip", authenticate, authorize(...KOMISI_GEN_ROLES), resetCommissionSkipController);
 
 module.exports = router;

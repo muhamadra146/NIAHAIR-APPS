@@ -1127,10 +1127,14 @@ const submitJobAssignments = async (invoiceId, sessionsPayload) => {
   await prisma.$transaction(async (tx) => {
     const invoice = await tx.invoice.findUnique({
       where:  { id: invoiceId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, commissionSkipped: true },
     });
     if (!invoice)              throw new AppError("Invoice tidak ditemukan",   StatusCodes.NOT_FOUND);
     if (invoice.status !== "PAID") throw new AppError("Invoice harus berstatus PAID untuk generate komisi", StatusCodes.UNPROCESSABLE_ENTITY);
+    // COM-019: invoice yang di-skip komisinya tidak diisi pengerjaan — batalkan skip dulu
+    if (invoice.commissionSkipped) {
+      throw new AppError("Komisi invoice ini sudah di-skip. Batalkan skip dulu untuk mengisi pengerjaan", StatusCodes.UNPROCESSABLE_ENTITY);
+    }
 
     // COM-014: Catatan Klien wajib diisi sebelum Input Job
     const note = await findConsultationNoteByInvoiceId(invoiceId);

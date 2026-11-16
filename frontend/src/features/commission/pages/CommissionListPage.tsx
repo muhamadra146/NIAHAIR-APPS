@@ -1,11 +1,13 @@
 import { useState, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   fetchJobAssignmentInvoices,
+  skipCommission,
+  resetCommissionSkip,
   type JobAssignmentInvoice,
 } from "@/features/invoice/api/commissionGenerate.api";
-import { RefreshCw, Edit2, Trash2, Loader2, CheckSquare, Calculator, CheckCircle2, ChevronDown, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { RefreshCw, Edit2, Trash2, Loader2, CheckSquare, Calculator, CheckCircle2, ChevronDown, ChevronsDownUp, ChevronsUpDown, Ban, Clock } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -62,14 +64,29 @@ const STATUS_BADGE: Record<string, string> = {
 // ── Approval Tab ──────────────────────────────────────────────────────
 
 // Helper: apakah invoice sudah ada job assignment tapi belum ada komisi
-function isReadyToCalculate(inv: JobAssignmentInvoice): boolean {
-  if (inv._count.commissions > 0) return false;
+function hasAssignments(inv: JobAssignmentInvoice): boolean {
   return inv.treatmentSessions.some((s) =>
     s.treatmentItems.some((ti) =>
       ti.jobAssignments.some(
         (ja) => ja.commissionJobId !== null && ja.employeeId !== null,
       ),
     ),
+  );
+}
+
+function isReadyToCalculate(inv: JobAssignmentInvoice): boolean {
+  if (inv._count.commissions > 0 || inv.commissionSkipped) return false;
+  return hasAssignments(inv);
+}
+
+// COM-019: belum ada komisi, belum diisi tim, belum di-skip → kandidat Skip komisi
+function isNotFilled(inv: JobAssignmentInvoice): boolean {
+  return inv._count.commissions === 0 && !inv.commissionSkipped && !hasAssignments(inv);
+}
+
+function hasJobItems(inv: JobAssignmentInvoice): boolean {
+  return inv.treatmentSessions.some((s) =>
+    s.treatmentItems.some((ti) => (ti.item.commissionCategory?.jobs?.length ?? 0) > 0),
   );
 }
 
@@ -94,12 +111,13 @@ function ApprovalTab() {
     endDate:   endDate   || undefined,
   });
 
-  // Fetch job-assignment invoices (untuk deteksi "Siap Kalkulasi")
+  // Fetch job-assignment invoices (untuk deteksi "Siap Kalkulasi", "Belum Diisi", "Di-skip")
   const { data: jaInvoices = [], isLoading: jaLoading } = useQuery({
     queryKey: ["job-assignment-invoices", startDate, endDate, branchId],
     queryFn:  () => fetchJobAssignmentInvoices({
       startDate: startDate || undefined,
       endDate:   endDate   || undefined,
+      branchId:  branchId  || undefined,
     }),
     staleTime: 0,
   });
@@ -109,6 +127,29 @@ function ApprovalTab() {
     () => jaInvoices.filter(isReadyToCalculate),
     [jaInvoices],
   );
+
+  // COM-019: Skip komisi — keputusan Finance/Owner di halaman ini (bukan di Input Pekerjaan)
+  const notFilled = useMemo(() => jaInvoices.filter(isNotFilled), [jaInvoices]);
+  const skipped   = useMemo(
+    () => jaInvoices.filter((i) => i.commissionSkipped && i._count.commissions === 0),
+    [jaInvoices],
+  );
+  const [showNotFilled, setShowNotFilled] = useState(false);
+  const [showSkipped,   setShowSkipped]   = useState(false);
+  const [skipTarget,    setSkipTarget]    = useState<JobAssignmentInvoice | null>(null);
+  const errMsg = (err: unknown, fallback: string) =>
+    (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback;
+  const refreshJa = () => void qc.invalidateQueries({ queryKey: ["job-assignment-invoices"] });
+  const skipMut = useMutation({
+    mutationFn: (id: string) => skipCommission(id),
+    onSuccess: () => { toast.success("Invoice ditandai tanpa komisi"); setSkipTarget(null); refreshJa(); },
+    onError:   (err) => toast.error(errMsg(err, "Gagal skip komisi")),
+  });
+  const unskipMut = useMutation({
+    mutationFn: (id: string) => resetCommissionSkip(id),
+    onSuccess: () => { toast.success("Skip komisi dibatalkan"); refreshJa(); },
+    onError:   (err) => toast.error(errMsg(err, "Gagal membatalkan skip")),
+  });
 
   const allCommissions = data?.data ?? [];
 
@@ -277,7 +318,7 @@ function ApprovalTab() {
         <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
           <CheckCircle2 className="h-10 w-10 text-green-500" />
           <p className="font-medium">Semua bersih</p>
-          <p className="text-sm">Tidak ada invoice yang perlu diproses</p>
+          <p className="text-sm">Tidak ada invoice yang perlu dikalkulasi atau disetujui</p>
         </div>
       )}
 
@@ -362,6 +403,119 @@ function ApprovalTab() {
           </div>
         );
       })}
+
+      {/* ── COM-019: Belum Diisi Pengerjaan → bisa di-skip ─────── */}
+      {!anyLoading && notFilled.length > 0 && (
+        <div className="rounded-xl border border-border overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowNotFilled((v) => !v)}
+            className="flex w-full items-center justify-between gap-3 px-5 py-3 bg-muted/30 text-left hover:bg-muted/50 transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-amber-600" />
+              <span className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                Belum Diisi Pengerjaan
+              </span>
+              <span className="rounded-full border border-amber-200 bg-amber-100 px-1.5 py-0 text-[11px] font-semibold text-amber-700">
+                {notFilled.length}
+              </span>
+              <span className="hidden sm:inline text-xs text-muted-foreground">
+                Invoice tanpa komisi (mis. hanya beli produk) bisa di-skip
+              </span>
+            </span>
+            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${showNotFilled ? "rotate-180" : ""}`} />
+          </button>
+          {showNotFilled && (
+            <div className="divide-y divide-border">
+              {notFilled.map((inv) => (
+                <div key={inv.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm">{inv.invoiceNo}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {inv.customer.name} · {formatDate(inv.invoiceDate)} · {formatCurrency(inv.grandTotal)}
+                    </p>
+                    <p className="text-xs mt-0.5 text-muted-foreground">
+                      {hasJobItems(inv) ? "Menunggu tim mengisi pengerjaan" : "Tidak ada job komisi di invoice ini"}
+                    </p>
+                  </div>
+                  {canCalculate && (
+                    <Button size="sm" variant="outline" className="shrink-0 gap-1.5" onClick={() => setSkipTarget(inv)}>
+                      <Ban className="h-3.5 w-3.5" />
+                      Skip
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── COM-019: Di-skip → bisa dibatalkan ─────────────────── */}
+      {!anyLoading && skipped.length > 0 && (
+        <div className="rounded-xl border border-border overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowSkipped((v) => !v)}
+            className="flex w-full items-center justify-between gap-3 px-5 py-3 bg-muted/30 text-left hover:bg-muted/50 transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <Ban className="h-4 w-4 text-muted-foreground" />
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Di-skip</span>
+              <span className="rounded-full border border-border bg-muted px-1.5 py-0 text-[11px] font-semibold text-muted-foreground">
+                {skipped.length}
+              </span>
+            </span>
+            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${showSkipped ? "rotate-180" : ""}`} />
+          </button>
+          {showSkipped && (
+            <div className="divide-y divide-border">
+              {skipped.map((inv) => (
+                <div key={inv.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm">{inv.invoiceNo}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {inv.customer.name} · {formatDate(inv.invoiceDate)} · {formatCurrency(inv.grandTotal)}
+                    </p>
+                  </div>
+                  {canCalculate && (
+                    <Button
+                      size="sm" variant="outline" className="shrink-0"
+                      disabled={unskipMut.isPending}
+                      onClick={() => unskipMut.mutate(inv.id)}
+                    >
+                      Batalkan skip
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Konfirmasi Skip komisi ─────────────────────────────── */}
+      <Dialog open={!!skipTarget} onOpenChange={(o) => { if (!o && !skipMut.isPending) setSkipTarget(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Skip komisi invoice ini?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {skipTarget?.invoiceNo} · {skipTarget?.customer.name} ditandai <b>tanpa komisi</b>. Invoice hilang dari
+            daftar Belum Diisi di Input Pekerjaan dan tim tidak bisa mengisi pengerjaannya. Bisa dibatalkan lewat
+            bagian Di-skip.
+          </p>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setSkipTarget(null)} disabled={skipMut.isPending}>
+              Batal
+            </Button>
+            <Button size="sm" disabled={skipMut.isPending} onClick={() => skipTarget && skipMut.mutate(skipTarget.id)}>
+              {skipMut.isPending ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />Menyimpan...</> : "Ya, skip"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

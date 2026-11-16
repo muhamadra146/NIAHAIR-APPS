@@ -6154,6 +6154,20 @@ Hanya Owner / Super Admin yang mengubah pengaturan ini (menu Komisi → Pengatur
 
 ---
 
+# COM-019
+## Skip Commission
+
+### Rule
+
+Invoice PAID yang tidak menghasilkan komisi (contoh: hanya beli produk, pengerjaan tidak perlu dicatat) dapat ditandai **Skip komisi** (keputusan owner 2026-11-16).
+
+- Skip adalah keputusan komisi, bukan pengisian pengerjaan. Tombol ada di **Komisi → tab Approval**, bagian **Belum Diisi Pengerjaan** (invoice tanpa komisi, belum diisi tim, belum di-skip). Pembatalan di bagian **Di-skip** (tombol **Batalkan skip**).
+- Hanya **Super Admin, Owner, Finance** (sama dengan yang menghitung komisi). Input Pekerjaan tetap hanya untuk tim yang mengerjakan dan tidak punya tombol Skip. Invoice yang sudah punya komisi tidak bisa di-skip (422).
+- Invoice yang di-skip tidak muncul di tab **Belum Diisi** Input Pekerjaan; di tab **Per Tanggal** tampil berstatus "Di-skip" (tanpa aksi), dan tidak masuk "Siap Kalkulasi".
+- Pengerjaan tidak dapat disimpan untuk invoice yang di-skip (422) sampai skip dibatalkan.
+
+---
+
 # CHAPTER 9 SUMMARY
 
 Payroll & Commission merupakan modul Compensation Management.
