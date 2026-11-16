@@ -111,13 +111,16 @@ export async function linkDepositToAppointment(depositId: string, appointmentId:
   return data.data;
 }
 
-export async function refundDeposit(id: string): Promise<Deposit> {
-  const { data } = await api.patch<ApiResponse<Deposit>>(`/deposits/${id}/refund`);
+/** FIN-040: alasan wajib; cara pengembalian wajib bila ada uang yang dikembalikan */
+export interface DepositRefundInput { reason: string; paymentMethodId?: string | null }
+
+export async function refundDeposit(id: string, input: DepositRefundInput): Promise<Deposit> {
+  const { data } = await api.patch<ApiResponse<Deposit>>(`/deposits/${id}/refund`, input);
   return data.data;
 }
 
-export async function cancelDeposit(id: string): Promise<Deposit> {
-  const { data } = await api.patch<ApiResponse<Deposit>>(`/deposits/${id}/cancel`);
+export async function cancelDeposit(id: string, input: DepositRefundInput): Promise<Deposit> {
+  const { data } = await api.patch<ApiResponse<Deposit>>(`/deposits/${id}/cancel`, input);
   return data.data;
 }
 

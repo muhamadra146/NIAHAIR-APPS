@@ -69,7 +69,7 @@ const deleteController = async (req, res, next) => {
 
 const refundController = async (req, res, next) => {
   try {
-    const result = await refundDeposit(req.params.id);
+    const result = await refundDeposit(req.params.id, req.body);
     return success(res, result, "Deposit refunded");
   } catch (err) {
     next(err);
@@ -78,7 +78,7 @@ const refundController = async (req, res, next) => {
 
 const cancelController = async (req, res, next) => {
   try {
-    const result = await cancelDeposit(req.params.id);
+    const result = await cancelDeposit(req.params.id, req.body);
     return success(res, result, "Deposit cancelled");
   } catch (err) {
     next(err);

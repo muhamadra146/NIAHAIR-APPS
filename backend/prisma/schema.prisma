@@ -1449,6 +1449,16 @@ model Deposit {
   refundedAt     DateTime?
   refundedAmount Decimal?  @db.Decimal(18, 2)
 
+  // FIN-040: refund / batal setelah dibayar — alasan & cara uang dikembalikan (dipilih kasir)
+  refundReason          String?
+  refundPaymentMethodId String?
+
+  // FIN-040: dokumen refund di Accurate (Retur Penjualan dari Faktur Uang Muka + Penerimaan minus)
+  accurateReturnId              Int?    @unique
+  accurateReturnNumber          String?
+  accurateRefundReceiptId       Int?    @unique
+  accurateRefundReceiptNumber   String?
+
   accurateDepositId     Int?      @unique
   accurateDepositNumber String?
   lastSyncAt            DateTime?
@@ -1462,6 +1472,7 @@ model Deposit {
   appointment       Appointment? @relation(fields: [appointmentId], references: [id])
   branch            Branch       @relation(fields: [branchId], references: [id])
   createdByEmployee Employee?    @relation("DepositCreatedBy", fields: [createdByEmployeeId], references: [id])
+  refundPaymentMethod PaymentMethod? @relation("DepositRefundPaymentMethod", fields: [refundPaymentMethodId], references: [id])
 
   invoiceDeposits InvoiceDeposit[]
   depositPayments DepositPayment[]
@@ -1567,6 +1578,8 @@ model PaymentMethod {
   payments Payment[]
 
   depositPayments DepositPayment[]
+
+  depositRefunds Deposit[] @relation("DepositRefundPaymentMethod")
 
   @@index([cashAccountId])
   @@map("payment_methods")

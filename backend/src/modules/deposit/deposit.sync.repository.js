@@ -5,6 +5,7 @@ const findDepositForSync = (id) =>
     where: { id },
     select: {
       id:                    true,
+      status:                true,
       amount:                true,
       paidAt:                true,
       createdAt:             true,

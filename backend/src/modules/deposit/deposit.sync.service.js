@@ -20,6 +20,11 @@ const syncDepositToAccurate = async (depositId) => {
     return { skipped: true, reason: "Already synced" };
   }
 
+  // FIN-040: deposit dibatalkan sebelum terkirim → faktur DP tidak perlu dibuat di Accurate
+  if (deposit.status === "CANCELLED") {
+    return { skipped: true, reason: "Deposit dibatalkan" };
+  }
+
   const customer = deposit.customer;
   // accurateCustomerId confirms the customer record exists in Accurate;
   // customerNo is required for the payload. If either is missing the CUSTOMER

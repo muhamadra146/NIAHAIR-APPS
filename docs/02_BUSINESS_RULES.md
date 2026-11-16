@@ -4280,6 +4280,30 @@ Faktur pembelian berstatus **diposting**, menurut tanggal faktur, untuk **gudang
 
 ---
 
+# FIN-040
+## Refund & Batal DP di Accurate
+
+(Keputusan owner 2026-11-16 — mengikuti cara manual tim di Accurate, contoh SRT.2026.08.00001 + 1109.2026.08.00339.)
+
+Accurate tidak punya "batal" atau "refund uang muka". Aplikasi mengirim dokumen yang sama dengan yang selama ini dibuat tim secara manual:
+
+| Kejadian | Dikirim ke Accurate |
+|---|---|
+| **Batal, DP belum dibayar** | Faktur DP **dihapus** |
+| **Batal, DP sudah dibayar** | **Retur Penjualan** "dari Faktur Uang Muka" sebesar DP + **Penerimaan Penjualan minus** sebesar uang yang sudah dibayar |
+| **Refund** (DP Aktif / Sebagian Terpakai) | **Retur Penjualan** uang muka sebesar DP yang belum terpakai + **Penerimaan Penjualan minus** sebesar uang yang dikembalikan (dibayar − terpakai) |
+
+- Retur: jurnal Debit Uang Muka Penjualan (210102) / Kredit Piutang. Penerimaan minus: uang keluar dari kas/bank; faktur DP kembali **Lunas, sisa 0**.
+- **Alasan wajib diisi** kasir; menjadi keterangan Retur & Penerimaan di Accurate apa adanya (`refundReason`).
+- Penerimaan minus memakai cara bayar **Tunai/Lainnya**, sama persis dengan penerimaan minus manual tim.
+- **Dikembalikan lewat** dipilih kasir; awalnya terisi cara bayar DP terakhir (`refundPaymentMethodId`). Metode harus punya akun kas/bank Accurate.
+- **Accurate dulu, status kemudian:** bila Accurate menolak, status deposit tidak berubah dan muncul pesan untuk mencoba lagi. Bila penerimaan minus ditolak, retur yang baru dibuat dihapus lagi. Nomor dokumen disimpan setelah tiap langkah (`accurateReturnId/Number`, `accurateRefundReceiptId/Number`) sehingga percobaan ulang tidak membuat dokumen ganda.
+- Faktur DP dan semua pembayaran DP harus sudah terkirim ke Accurate; bila belum, refund/batal ditolak sampai sinkron selesai.
+- Deposit yang dibatalkan sebelum faktur DP terkirim tidak dikirim lagi ke Accurate.
+- Hak akses tetap: Super Admin, Owner, Manager, Kasir.
+
+---
+
 # CHAPTER 7 SUMMARY
 
 Finance Module merupakan pusat transaksi operasional.

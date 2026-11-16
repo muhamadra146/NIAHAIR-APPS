@@ -16,6 +16,8 @@ const ORDER_MAP = {
 const prisma          = require("../../config/prisma");
 const { createSyncJob }                                       = require("../syncQueue/syncQueue.service");
 const { updateDepositInAccurate, deleteDepositFromAccurate }  = require("./deposit.sync.service");
+const { pushDepositRefundToAccurate }                         = require("./deposit.refund.sync.service");
+const { getAccurateBranchId }                                 = require("../branch/branch.repository");
 const {
   findAll,
   count,
@@ -25,6 +27,8 @@ const {
   create,
   updateStatus,
   sumPaid,
+  findPaymentsForRefund,
+  findPaymentMethodForRefund,
   updateDeposit,
   removeDeposit,
   updateAppointmentLink,
@@ -137,7 +141,41 @@ const createDeposit = async ({ customerId, appointmentId, amount, notes, paidAt,
 
 // ── Refund ────────────────────────────────────────────────────────────
 
-const refundDeposit = async (id) => {
+// FIN-040: uang DP dikembalikan → kirim ke Accurate dulu (Retur uang muka + Penerimaan minus),
+// baru status diubah. Accurate menolak = status tetap.
+const sendRefundToAccurate = async (deposit, { returnAmount, refundAmount, reason, paymentMethodId }) => {
+  let bankId = null;
+  if (refundAmount.gt(0)) {
+    if (!paymentMethodId) {
+      throw new AppError("Pilih cara uang dikembalikan", StatusCodes.UNPROCESSABLE_ENTITY);
+    }
+    const method = await findPaymentMethodForRefund(paymentMethodId);
+    if (!method || method.isActive === false) {
+      throw new AppError("Cara pengembalian tidak ditemukan atau nonaktif", StatusCodes.UNPROCESSABLE_ENTITY);
+    }
+    bankId = method.cashAccount?.accurateAccountId ?? null;
+    if (!bankId) {
+      throw new AppError(`Metode ${method.name} belum punya akun kas/bank Accurate — atur di Pengaturan → Metode Pembayaran`, StatusCodes.UNPROCESSABLE_ENTITY);
+    }
+  }
+
+  // Faktur DP & semua pembayarannya harus sudah ada di Accurate agar retur & penerimaan minus bisa dibuat
+  const payments = await findPaymentsForRefund(deposit.id);
+  if (!deposit.accurateDepositId || payments.some((p) => !p.accurateReceiptId)) {
+    throw new AppError(
+      "Deposit atau pembayarannya belum terkirim ke Accurate. Tunggu sinkron selesai (atau tekan Sinkron ulang), lalu coba lagi.",
+      StatusCodes.UNPROCESSABLE_ENTITY,
+    );
+  }
+  if (!deposit.customer?.customerNo) {
+    throw new AppError("Pelanggan belum terkirim ke Accurate", StatusCodes.UNPROCESSABLE_ENTITY);
+  }
+
+  const accurateBranchId = await getAccurateBranchId(deposit.branchId);
+  await pushDepositRefundToAccurate({ deposit, returnAmount, refundAmount, bankId, reason, accurateBranchId });
+};
+
+const refundDeposit = async (id, { reason, paymentMethodId } = {}) => {
   const deposit = await findById(id);
   if (!deposit) throw new AppError("Deposit tidak ditemukan", StatusCodes.NOT_FOUND);
 
@@ -153,14 +191,24 @@ const refundDeposit = async (id) => {
   const used           = withComputed(deposit).usedAmount;
   const paid           = D(await sumPaid(id));
   const refundedAmount = paid.gt(used) ? paid.sub(used) : D("0");
+  // DP yang belum terpakai keluar dari Uang Muka Penjualan di Accurate (FIN-040)
+  const unused         = D(deposit.amount).sub(used);
+  const returnAmount   = unused.gt(0) ? unused : D("0");
 
-  const updated = await updateStatus(id, "REFUNDED", { refundedAt: new Date(), refundedAmount });
+  await sendRefundToAccurate(deposit, { returnAmount, refundAmount: refundedAmount, reason, paymentMethodId });
+
+  const updated = await updateStatus(id, "REFUNDED", {
+    refundedAt: new Date(),
+    refundedAmount,
+    refundReason: reason,
+    refundPaymentMethodId: refundedAmount.gt(0) ? paymentMethodId : null,
+  });
   return withComputed(updated);
 };
 
 // ── Cancel ────────────────────────────────────────────────────────────
 
-const cancelDeposit = async (id) => {
+const cancelDeposit = async (id, { reason, paymentMethodId } = {}) => {
   const deposit = await findById(id);
   if (!deposit) throw new AppError("Deposit tidak ditemukan", StatusCodes.NOT_FOUND);
 
@@ -180,10 +228,28 @@ const cancelDeposit = async (id) => {
   }
 
   // Batal setelah dibayar = uang DP dikembalikan, diperlakukan sama dengan refund (keputusan user 2026-10-14)
-  const paid  = D(await sumPaid(id));
-  const extra = paid.gt(0) ? { refundedAt: new Date(), refundedAmount: paid } : {};
+  const paid = D(await sumPaid(id));
 
-  const updated = await updateStatus(id, "CANCELLED", extra);
+  if (paid.gt(0)) {
+    // FIN-040: retur seluruh DP + penerimaan minus sebesar uang yang sudah dibayar
+    await sendRefundToAccurate(deposit, { returnAmount: D(deposit.amount), refundAmount: paid, reason, paymentMethodId });
+    const updated = await updateStatus(id, "CANCELLED", {
+      refundedAt: new Date(),
+      refundedAmount: paid,
+      refundReason: reason,
+      refundPaymentMethodId: paymentMethodId,
+    });
+    return withComputed(updated);
+  }
+
+  // Belum ada uang masuk → faktur DP cukup dihapus di Accurate (gagal hapus = status tetap)
+  if (deposit.accurateDepositId) {
+    await deleteDepositFromAccurate(deposit.accurateDepositId);
+  }
+  const updated = await updateStatus(id, "CANCELLED", {
+    refundReason: reason,
+    ...(deposit.accurateDepositId ? { accurateDepositId: null, accurateDepositNumber: null } : {}),
+  });
   return withComputed(updated);
 };
 
@@ -308,6 +374,11 @@ const resyncDeposit = async (id) => {
   if (deposit.accurateDepositId) {
     await updateDepositInAccurate(id);
     return { updated: true };
+  }
+
+  // FIN-040: deposit batal yang faktur DP-nya sudah dihapus / belum pernah terkirim — tidak dikirim lagi
+  if (deposit.status === "CANCELLED") {
+    throw new AppError("Deposit sudah dibatalkan — tidak perlu dikirim ke Accurate", StatusCodes.UNPROCESSABLE_ENTITY);
   }
 
   await createSyncJob({ entityType: "DEPOSIT", entityId: id, direction: "APP_TO_ACCURATE" });

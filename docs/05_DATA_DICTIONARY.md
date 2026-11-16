@@ -6927,6 +6927,16 @@ receivedDate
 
 expiredAt
 
+refundedAt, refundedAmount — uang DP yang dikembalikan (FIN-039)
+
+refundReason — alasan refund / batal, wajib (FIN-040)
+
+refundPaymentMethodId — cara uang dikembalikan, dipilih kasir (FIN-040)
+
+accurateReturnId, accurateReturnNumber — Retur Penjualan dari Faktur Uang Muka di Accurate (FIN-040)
+
+accurateRefundReceiptId, accurateRefundReceiptNumber — Penerimaan Penjualan minus (uang keluar) di Accurate (FIN-040)
+
 Relationships
 
 Customer

@@ -9,6 +9,7 @@ const INCLUDE = {
   },
   branch:            { select: { id: true, code: true, name: true } },
   createdByEmployee: { select: { id: true, employeeCode: true, name: true } },
+  refundPaymentMethod: { select: { id: true, name: true } },
   invoiceDeposits: {
     include: {
       invoice: { select: { id: true, invoiceNo: true, status: true, grandTotal: true } },
@@ -49,6 +50,28 @@ const sumPaid = async (depositId) => {
   return agg._sum.amount ?? 0;
 };
 
+// ── FIN-040: refund ke Accurate ───────────────────────────────────────
+
+/** Pembayaran DP (cara bayar + status kirim ke Accurate), terbaru dulu */
+const findPaymentsForRefund = (depositId) =>
+  prisma.depositPayment.findMany({
+    where:   { depositId },
+    select:  { id: true, paymentNo: true, paymentMethodId: true, accurateReceiptId: true, paidAt: true },
+    orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
+  });
+
+const findPaymentMethodForRefund = (id) =>
+  prisma.paymentMethod.findUnique({
+    where:  { id },
+    select: { id: true, name: true, isActive: true, cashAccount: { select: { accurateAccountId: true } } },
+  });
+
+const saveRefundReturn = (id, { accurateReturnId, accurateReturnNumber }) =>
+  prisma.deposit.update({ where: { id }, data: { accurateReturnId, accurateReturnNumber } });
+
+const saveRefundReceipt = (id, { accurateRefundReceiptId, accurateRefundReceiptNumber }) =>
+  prisma.deposit.update({ where: { id }, data: { accurateRefundReceiptId, accurateRefundReceiptNumber } });
+
 const updateDeposit = (id, data) =>
   prisma.deposit.update({ where: { id }, data, include: INCLUDE });
 
@@ -67,6 +90,10 @@ module.exports = {
   create,
   updateStatus,
   sumPaid,
+  findPaymentsForRefund,
+  findPaymentMethodForRefund,
+  saveRefundReturn,
+  saveRefundReceipt,
   updateDeposit,
   removeDeposit,
   updateAppointmentLink,

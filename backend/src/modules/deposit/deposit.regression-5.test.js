@@ -10,6 +10,8 @@
 jest.mock('./deposit.repository');
 jest.mock('../syncQueue/syncQueue.service', () => ({ createSyncJob: jest.fn() }));
 jest.mock('./deposit.sync.service', () => ({ updateDepositInAccurate: jest.fn(), deleteDepositFromAccurate: jest.fn() }));
+jest.mock('./deposit.refund.sync.service', () => ({ pushDepositRefundToAccurate: jest.fn() }));
+jest.mock('../branch/branch.repository', () => ({ getAccurateBranchId: jest.fn() }));
 jest.mock('../../config/prisma', () => ({}));
 
 const repo = require('./deposit.repository');
@@ -72,10 +74,12 @@ describe('B4 — sisa deposit REFUNDED / CANCELLED = 0', () => {
   });
 
   test('response refund & batal langsung sisa 0', async () => {
-    repo.findById.mockResolvedValue({ ...base, status: 'PAID' });
+    repo.findById.mockResolvedValue({ ...base, status: 'PAID', accurateDepositId: 77 });
     repo.sumPaid.mockResolvedValue('100000');
+    repo.findPaymentsForRefund.mockResolvedValue([{ accurateReceiptId: 9 }]);
+    repo.findPaymentMethodForRefund.mockResolvedValue({ id: 'pm1', name: 'BCA', isActive: true, cashAccount: { accurateAccountId: 550 } });
     repo.updateStatus.mockImplementation((id, status) => Promise.resolve({ ...base, status }));
-    expect(String((await refundDeposit('d1')).remainingAmount)).toBe('0');
-    expect(String((await cancelDeposit('d1')).remainingAmount)).toBe('0');
+    expect(String((await refundDeposit('d1', { reason: 'x', paymentMethodId: 'pm1' })).remainingAmount)).toBe('0');
+    expect(String((await cancelDeposit('d1', { reason: 'x', paymentMethodId: 'pm1' })).remainingAmount)).toBe('0');
   });
 });

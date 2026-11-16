@@ -17,6 +17,8 @@ jest.mock('./deposit.repository', () => ({
   create:               jest.fn(),
   updateStatus:         jest.fn(),
   sumPaid:              jest.fn().mockResolvedValue(0),
+  findPaymentsForRefund:      jest.fn().mockResolvedValue([{ accurateReceiptId: 9 }]),
+  findPaymentMethodForRefund: jest.fn().mockResolvedValue({ id: 'pm1', name: 'BCA', isActive: true, cashAccount: { accurateAccountId: 550 } }),
   updateDeposit:        jest.fn(),
   removeDeposit:        jest.fn(),
   updateAppointmentLink: jest.fn(),
@@ -30,6 +32,12 @@ jest.mock('./deposit.sync.service', () => ({
   updateDepositInAccurate:  jest.fn().mockResolvedValue({}),
   deleteDepositFromAccurate: jest.fn().mockResolvedValue({}),
 }));
+
+jest.mock('./deposit.refund.sync.service', () => ({
+  pushDepositRefundToAccurate: jest.fn().mockResolvedValue({}),
+}));
+
+jest.mock('../branch/branch.repository', () => ({ getAccurateBranchId: jest.fn().mockResolvedValue(50) }));
 
 jest.mock('../../config/prisma', () => ({
   deposit:        { aggregate: jest.fn() },
@@ -45,6 +53,8 @@ const AppError = require('../../common/errors/AppError');
 
 beforeEach(() => jest.clearAllMocks());
 
+const BODY = { reason: 'Klien batal', paymentMethodId: 'pm1' };
+
 // shared minimal deposit shape (withComputed needs invoiceDeposits + amount)
 const makeDeposit = (overrides = {}) => ({
   id:             'dep1',
@@ -53,6 +63,7 @@ const makeDeposit = (overrides = {}) => ({
   amount:         '500000',
   invoiceDeposits: [],
   accurateDepositId: null,
+  customer:       { customerNo: 'C-1' },
   ...overrides,
 });
 
@@ -160,11 +171,11 @@ describe('refundDeposit', () => {
   });
 
   test('should_refund_when_status_is_PAID_and_record_full_paid_amount', async () => {
-    repo.findById.mockResolvedValue(makeDeposit({ status: 'PAID' }));
+    repo.findById.mockResolvedValue(makeDeposit({ status: 'PAID', accurateDepositId: 77 }));
     repo.sumPaid.mockResolvedValueOnce('500000');
     repo.updateStatus.mockResolvedValue(makeDeposit({ status: 'REFUNDED' }));
 
-    await refundDeposit('dep1');
+    await refundDeposit('dep1', BODY);
 
     const [, status, extra] = repo.updateStatus.mock.calls[0];
     expect(status).toBe('REFUNDED');
@@ -173,11 +184,11 @@ describe('refundDeposit', () => {
   });
 
   test('should_refund_only_unused_part_when_status_is_PARTIAL_USED', async () => {
-    repo.findById.mockResolvedValue(makeDeposit({ status: 'PARTIAL_USED', invoiceDeposits: [{ amountApplied: '200000' }] }));
+    repo.findById.mockResolvedValue(makeDeposit({ status: 'PARTIAL_USED', accurateDepositId: 77, invoiceDeposits: [{ amountApplied: '200000' }] }));
     repo.sumPaid.mockResolvedValueOnce('500000');
     repo.updateStatus.mockResolvedValue(makeDeposit({ status: 'REFUNDED' }));
 
-    await refundDeposit('dep1');
+    await refundDeposit('dep1', BODY);
 
     const [, status, extra] = repo.updateStatus.mock.calls[0];
     expect(status).toBe('REFUNDED');
@@ -207,11 +218,11 @@ describe('cancelDeposit', () => {
   });
 
   test('should_cancel_PAID_deposit_as_refund_of_paid_amount', async () => {
-    repo.findById.mockResolvedValue(makeDeposit({ status: 'PAID' }));
+    repo.findById.mockResolvedValue(makeDeposit({ status: 'PAID', accurateDepositId: 77 }));
     repo.sumPaid.mockResolvedValueOnce('500000');
     repo.updateStatus.mockResolvedValue(makeDeposit({ status: 'CANCELLED' }));
 
-    await cancelDeposit('dep1');
+    await cancelDeposit('dep1', BODY);
 
     const [, status, extra] = repo.updateStatus.mock.calls[0];
     expect(status).toBe('CANCELLED');
@@ -224,7 +235,7 @@ describe('cancelDeposit', () => {
 
     await cancelDeposit('dep1');
 
-    expect(repo.updateStatus).toHaveBeenCalledWith('dep1', 'CANCELLED', {});
+    expect(repo.updateStatus).toHaveBeenCalledWith('dep1', 'CANCELLED', { refundReason: undefined });
   });
 });
 

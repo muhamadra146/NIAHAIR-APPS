@@ -142,6 +142,13 @@ export interface Deposit {
   remainingAmount:       string;
   accurateDepositId:     string | null | undefined;
   accurateDepositNumber: string | null | undefined;
+  /** FIN-040: refund / batal setelah dibayar */
+  refundedAmount?:              string | null;
+  refundedAt?:                  string | null;
+  refundReason?:                string | null;
+  refundPaymentMethod?:         { id: string; name: string } | null;
+  accurateReturnNumber?:        string | null;
+  accurateRefundReceiptNumber?: string | null;
   customer?:             InvoiceCustomer;
   invoiceDeposits?:      { invoiceId: string; amountApplied: string }[];
 }

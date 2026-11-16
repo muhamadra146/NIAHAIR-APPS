@@ -39,7 +39,7 @@ import type {
   UpdateDepositInput,
   CreateDepositPaymentInput,
 } from "./types";
-import type { DepositPaymentListParams, InvoicePaymentListParams } from "./api";
+import type { DepositPaymentListParams, InvoicePaymentListParams, DepositRefundInput } from "./api";
 
 // ── Invoices ──────────────────────────────────────────────────────────────────
 
@@ -248,7 +248,7 @@ export function useDeleteDeposit() {
 export function useRefundDeposit(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => refundDeposit(id),
+    mutationFn: (input: DepositRefundInput) => refundDeposit(id, input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["deposits"] });
       qc.invalidateQueries({ queryKey: ["appointments"] });
@@ -261,7 +261,7 @@ export function useRefundDeposit(id: string) {
 export function useCancelDeposit(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => cancelDeposit(id),
+    mutationFn: (input: DepositRefundInput) => cancelDeposit(id, input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["deposits"] });
       qc.invalidateQueries({ queryKey: ["appointments"] });

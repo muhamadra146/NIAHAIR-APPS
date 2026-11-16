@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { fetchPaymentMethods } from "@/features/settings/api/paymentMethod.api";
 import { Ban, ChevronLeft, CreditCard, Pencil, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
@@ -64,6 +66,14 @@ export function DepositDetailPage() {
   const cancelMutation          = useCancelDeposit(id!);
   const refundMutation          = useRefundDeposit(id!);
   const [confirmAction, setConfirmAction] = useState<"cancel" | "refund" | null>(null);
+  const [reason, setReason]                 = useState("");
+  const [refundMethodId, setRefundMethodId] = useState("");
+  const [actionError, setActionError]       = useState<string | null>(null);
+  const { data: paymentMethods = [] } = useQuery({
+    queryKey: ["payment-methods"],
+    queryFn:  () => fetchPaymentMethods({ isActive: true, limit: 50 }).then((r) => r.data),
+    enabled:  !!confirmAction,
+  });
   const canCancelRefund = !isViewOnly && (user ? CAN_CANCEL_REFUND.includes(user.roleCode) : false);
 
   if (isLoading) {
@@ -100,13 +110,33 @@ export function DepositDetailPage() {
   const hasPaid       = payments.length > 0;
   const actionPending = cancelMutation.isPending || refundMutation.isPending;
 
+  // FIN-040: uang yang dikembalikan — batal: semua yang sudah dibayar; refund: dibayar − terpakai
+  const paidTotal    = payments.reduce((s, p) => s + Number(p.amount), 0);
+  const refundAmount = confirmAction === "refund"
+    ? Math.max(0, paidTotal - Number(deposit.usedAmount))
+    : paidTotal;
+  const needsMethod  = refundAmount > 0;
+
+  function openAction(action: "cancel" | "refund") {
+    setReason("");
+    // Default cara pengembalian = cara bayar DP terakhir (kasir boleh mengganti)
+    setRefundMethodId(payments[0]?.paymentMethod?.id ?? payments[0]?.paymentMethodId ?? "");
+    setActionError(null);
+    setConfirmAction(action);
+  }
+
   async function handleConfirm() {
+    if (!reason.trim())               { setActionError("Alasan wajib diisi"); return; }
+    if (needsMethod && !refundMethodId) { setActionError("Pilih cara uang dikembalikan"); return; }
+    setActionError(null);
+    const input = { reason: reason.trim(), paymentMethodId: needsMethod ? refundMethodId : null };
     try {
-      if (confirmAction === "cancel") await cancelMutation.mutateAsync();
-      if (confirmAction === "refund") await refundMutation.mutateAsync();
+      if (confirmAction === "cancel") await cancelMutation.mutateAsync(input);
+      if (confirmAction === "refund") await refundMutation.mutateAsync(input);
       setConfirmAction(null);
-    } catch {
-      // pesan error sudah ditampilkan lewat toast di hook
+    } catch (err) {
+      // toast juga tampil lewat hook; pesan tetap di dialog agar kasir tahu kenapa gagal
+      setActionError(err instanceof Error ? err.message : "Gagal memproses");
     }
   }
 
@@ -185,6 +215,33 @@ export function DepositDetailPage() {
                 )}
               </Row>
             </div>
+            {/* FIN-040: info pengembalian uang DP */}
+            {(deposit.status === "REFUNDED" || deposit.status === "CANCELLED") && (deposit.refundReason || deposit.refundedAmount) && (
+              <div className="border-t border-border/50 pt-3 space-y-3">
+                {Number(deposit.refundedAmount ?? 0) > 0 && (
+                  <Row label="Dikembalikan">
+                    <span className="text-sm font-medium text-purple-700">
+                      {formatCurrency(deposit.refundedAmount!)}
+                      {deposit.refundPaymentMethod?.name ? ` · ${deposit.refundPaymentMethod.name}` : ""}
+                    </span>
+                  </Row>
+                )}
+                {deposit.refundedAt && <Row label="Tanggal kembali" value={formatDate(deposit.refundedAt)} />}
+                {(deposit.accurateReturnNumber || deposit.accurateRefundReceiptNumber) && (
+                  <Row label="Accurate">
+                    <span className="text-xs font-medium text-green-700 text-right">
+                      {[deposit.accurateReturnNumber, deposit.accurateRefundReceiptNumber].filter(Boolean).join(" · ")}
+                    </span>
+                  </Row>
+                )}
+                {deposit.refundReason && (
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Alasan</p>
+                    <p className="text-sm">{deposit.refundReason}</p>
+                  </div>
+                )}
+              </div>
+            )}
             {deposit.notes && (
               <div className="border-t border-border/50 pt-3">
                 <p className="text-xs text-muted-foreground mb-1">Catatan</p>
@@ -286,7 +343,7 @@ export function DepositDetailPage() {
         {(showCancel || showRefund) && (
           <div className="flex gap-2">
             {showRefund && (
-              <Button variant="outline" className="flex-1 h-10" onClick={() => setConfirmAction("refund")}>
+              <Button variant="outline" className="flex-1 h-10" onClick={() => openAction("refund")}>
                 <Undo2 className="h-4 w-4 mr-1.5" />
                 Refund
               </Button>
@@ -295,7 +352,7 @@ export function DepositDetailPage() {
               <Button
                 variant="outline"
                 className="flex-1 h-10 text-destructive border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => setConfirmAction("cancel")}
+                onClick={() => openAction("cancel")}
               >
                 <Ban className="h-4 w-4 mr-1.5" />
                 Batalkan
@@ -311,24 +368,56 @@ export function DepositDetailPage() {
           <DialogHeader>
             <DialogTitle>{confirmAction === "refund" ? "Refund Deposit" : "Batalkan Deposit"}</DialogTitle>
           </DialogHeader>
-          <div className="text-sm text-muted-foreground py-2 space-y-2">
-            {confirmAction === "refund" ? (
+          <div className="text-sm text-muted-foreground py-2 space-y-3">
+            {needsMethod ? (
               <p>
-                Sisa DP sebesar{" "}
-                <span className="font-medium text-foreground">{formatCurrency(deposit.remainingAmount)}</span>{" "}
-                akan dikembalikan ke{" "}
-                <span className="font-medium text-foreground">{deposit.customer?.name ?? "customer"}</span>{" "}
-                dan deposit tidak bisa dipakai lagi.
+                Uang sebesar{" "}
+                <span className="font-medium text-foreground">{formatCurrency(refundAmount)}</span>{" "}
+                dikembalikan ke{" "}
+                <span className="font-medium text-foreground">{deposit.customer?.name ?? "customer"}</span>.
+                Di Accurate dibuat <b>Retur Penjualan</b> uang muka dan <b>Penerimaan minus</b> (uang keluar).
               </p>
             ) : hasPaid ? (
-              <p>
-                Deposit akan dibatalkan dan uang DP sebesar{" "}
-                <span className="font-medium text-foreground">{formatCurrency(deposit.amount)}</span>{" "}
-                dianggap dikembalikan ke customer.
-              </p>
+              <p>Tidak ada uang yang dikembalikan (DP sudah terpakai seluruhnya).</p>
             ) : (
-              <p>Deposit akan dibatalkan dan tidak bisa dibayar atau dipakai lagi.</p>
+              <p>
+                Deposit dibatalkan dan tidak bisa dibayar atau dipakai lagi.
+                {deposit.accurateDepositId && " Faktur DP di Accurate ikut dihapus."}
+              </p>
             )}
+
+            {needsMethod && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="refund-method" className="text-foreground">Dikembalikan lewat *</Label>
+                <select
+                  id="refund-method"
+                  value={refundMethodId}
+                  onChange={(e) => setRefundMethodId(e.target.value)}
+                  disabled={actionPending}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="">Pilih cara pengembalian</option>
+                  {paymentMethods.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="refund-reason" className="text-foreground">Alasan *</Label>
+              <textarea
+                id="refund-reason"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                disabled={actionPending}
+                rows={2}
+                placeholder={confirmAction === "refund" ? "Contoh: Refund sisa DP, klien pindah kota" : "Contoh: Klien batal booking"}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </div>
+
+            {actionError && <p className="text-sm text-destructive">{actionError}</p>}
             <p>Tindakan ini tidak dapat dibatalkan.</p>
           </div>
           <DialogFooter className="gap-2">
