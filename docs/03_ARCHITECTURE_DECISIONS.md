@@ -216,7 +216,7 @@ ACCEPTED
 
 Terdapat banyak sistem eksternal.
 
-Cloudinary.
+Cloudflare R2.
 
 Accurate.
 
@@ -238,7 +238,7 @@ Media.
 
 ↓
 
-Cloudinary.
+Cloudflare R2.
 
 Accounting.
 
@@ -712,7 +712,7 @@ ERP terintegrasi dengan.
 
 Accurate.
 
-Cloudinary.
+Cloudflare R2.
 
 Notification.
 
@@ -784,7 +784,7 @@ WhatsApp.
 
 Telegram.
 
-Cloudinary Cleanup.
+Cloudflare R2 Cleanup.
 
 ### Future
 
@@ -2076,7 +2076,7 @@ Nilai konfigurasi tidak boleh Hardcoded.
 
 Contoh.
 
-Cloudinary.
+Cloudflare R2.
 
 JWT.
 
@@ -3115,7 +3115,7 @@ Prisma Accelerate bila diperlukan.
 
 ### Status
 
-ACCEPTED
+SUPERSEDED oleh ADR-101 (2026-11-29)
 
 ### Context
 
@@ -3495,7 +3495,7 @@ API Key.
 
 JWT Secret.
 
-Cloudinary.
+Cloudflare R2.
 
 Accurate.
 
@@ -3815,7 +3815,7 @@ ACCEPTED
 
 ### Context
 
-Cloudinary.
+Cloudflare R2.
 
 Accurate.
 
@@ -4185,3 +4185,74 @@ ADR.
 
 Tidak boleh langsung mengubah Implementasi.
 
+---
+
+# ADR-101
+
+## Cloudflare R2 sebagai Media Storage
+
+### Status
+
+ACCEPTED (keputusan owner 2026-11-29). Menggantikan ADR-058.
+
+### Context
+
+Cloudinary gratis memakai kuota bersama (25 kredit/bulan untuk simpan, bandwidth, dan olah gambar). Bila habis, akun dapat dinonaktifkan: upload gagal dan foto lama tidak tampil.
+
+File disimpan sebagai link publik. Siapa pun yang memegang link KTP, kontrak, atau bukti transfer dapat membukanya tanpa login.
+
+Owner memilih pindah karena biaya, kuota, dan keamanan data.
+
+### Decision
+
+Semua file disimpan di Cloudflare R2 (S3 compatible), satu bucket privat.
+
+Database menyimpan.
+
+Kolom URL: referensi "r2://<key>".
+
+Kolom PublicId: <key>.
+
+Format key: <folder>/<tahun>/<bulan>/<uuid>.<jpg|pdf>.
+
+Folder: appointments, consultation-notes, deposits, employees, sick-leave-documents.
+
+Respons API mengganti referensi pada field berakhiran "url" dengan link sementara (AWS Signature V4, bawaan 1 jam; R2_URL_TTL_SECONDS).
+
+Link disejajarkan ke jendela 15 menit agar cache browser tetap bekerja.
+
+Foto dikecilkan sebelum disimpan (sharp; 1200 px untuk booking, catatan klien, bukti transfer; 1600 px untuk dokumen karyawan & surat sakit), arah foto diluruskan, dan metadata (termasuk lokasi GPS) dibuang. HEIC diubah ke JPG.
+
+PDF disimpan apa adanya setelah dicek benar PDF.
+
+Kode: backend/src/config/r2.js, backend/src/common/utils/fileStorage.js, backend/src/middlewares/fileUrl.middleware.js.
+
+File lama dipindah ke R2 dengan skrip sekali pakai (2026-11-30: 11 dari 12 file; 1 PDF surat sakit uji yang dibatalkan tidak dapat diunduh dari Cloudinary, link matinya dikosongkan atas persetujuan owner). Setelah itu skrip dan seluruh kode Cloudinary dihapus, begitu juga package-lock.json lama (proyek memakai pnpm).
+
+### Alternatives
+
+Tetap di Cloudinary dengan file privat.
+
+Ditolak: masalah kuota tetap ada.
+
+Local Storage.
+
+Ditolak (sama seperti ADR-058): risiko hilang dan sulit pindah server.
+
+Amazon S3.
+
+Ditolak: biaya bandwidth; R2 tanpa biaya bandwidth dan kompatibel S3.
+
+### Consequences
+
+Gratis sampai 10 GB penyimpanan per bulan; foto dibuka tidak memakan kuota.
+
+File tidak dapat dibuka tanpa link sementara dari aplikasi.
+
+Tidak ada olah gambar otomatis; pengecilan foto dilakukan backend saat upload.
+
+### Trade-Off
+
+Bergantung pada layanan eksternal (Cloudflare).
+
+Link yang sudah diberikan tetap berlaku sampai kedaluwarsa.

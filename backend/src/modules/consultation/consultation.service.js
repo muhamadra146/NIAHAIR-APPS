@@ -2,7 +2,7 @@ const { StatusCodes } = require("http-status-codes");
 const AppError        = require("../../common/errors/AppError");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const prisma     = require("../../config/prisma");
-const cloudinary = require("../../config/cloudinary");
+const fileStorage = require("../../common/utils/fileStorage");
 const { wibDayStart, wibDayEnd } = require("../../utils/date");
 const {
   findAll,
@@ -212,7 +212,7 @@ const uploadNotePhoto = async (id, { url, publicId, type }, user) => {
   const pidField = isBefore ? "beforePhotoPublicId" : "afterPhotoPublicId";
 
   if (note[pidField]) {
-    await cloudinary.uploader.destroy(note[pidField]).catch(() => {});
+    await fileStorage.remove(note[pidField]).catch(() => {});
   }
 
   return update(id, { [urlField]: url, [pidField]: publicId });

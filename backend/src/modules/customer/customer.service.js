@@ -24,6 +24,7 @@ const {
 } = require("./customer.repository");
 const { createSyncJob } = require("../syncQueue/syncQueue.service");
 const { canonicalPhone, escapeLike } = require("./customer.fields");
+const { canSeeCustomerContact, omitCustomerContact } = require("./customer.privacy");
 
 // ── Auto generate customer number: CUS-000001 ─────────────────────────
 const buildCustomerNo = async () => {
@@ -31,24 +32,32 @@ const buildCustomerNo = async () => {
   return `CUS-${String(maxSeq + 1).padStart(6, "0")}`;
 };
 
-const getAll = async ({ page, limit, search, isActive, syncStatus, sortBy, membershipId, hasDeposit }) => {
+// viewer = user yang meminta (req.user). Peran tanpa akses kontak (CRM-026) hanya bisa mencari
+// nama & nomor pelanggan, tidak bisa memfilter deposit, dan menerima data tanpa kolom kontak.
+const getAll = async ({ page, limit, search, isActive, syncStatus, sortBy, membershipId, hasDeposit }, viewer = null) => {
   const { skip, take, page: pageNum, limit: limitNum } = paginate(page, limit);
   const orderBy = resolveOrderBy(sortBy, ORDER_MAP);
+  const showContact = !viewer || canSeeCustomerContact(viewer.roleCode);
 
   const where = {};
 
   if (search) {
     // "%" / "_" dibaca harfiah, bukan wildcard LIKE
     const term = escapeLike(search);
-    where.OR = [
-      { name:       { contains: term, mode: "insensitive" } },
-      { email:      { contains: term, mode: "insensitive" } },
-      { mobilePhone: { contains: term, mode: "insensitive" } },
-      { customerNo:  { contains: term, mode: "insensitive" } },
-    ];
+    where.OR = showContact
+      ? [
+          { name:       { contains: term, mode: "insensitive" } },
+          { email:      { contains: term, mode: "insensitive" } },
+          { mobilePhone: { contains: term, mode: "insensitive" } },
+          { customerNo:  { contains: term, mode: "insensitive" } },
+        ]
+      : [
+          { name:       { contains: term, mode: "insensitive" } },
+          { customerNo: { contains: term, mode: "insensitive" } },
+        ];
     // Cari nomor "0812…" juga menemukan data tersimpan "62812…"
     const phone = canonicalPhone(search);
-    if (/^\d{4,}$/.test(phone) && phone !== search) {
+    if (showContact && /^\d{4,}$/.test(phone) && phone !== search) {
       where.OR.push({ mobilePhone: { contains: phone } });
     }
   }
@@ -66,10 +75,11 @@ const getAll = async ({ page, limit, search, isActive, syncStatus, sortBy, membe
     where.membershipId = membershipId;
   }
 
-  // Filter deposit: "true" = ada sisa deposit (PAID / PARTIAL_USED), "false" = tidak ada sisa
-  if (hasDeposit === "true") {
+  // Filter deposit: "true" = ada sisa deposit (PAID / PARTIAL_USED), "false" = tidak ada sisa.
+  // Diabaikan untuk peran tanpa akses kontak — data deposit tidak ditampilkan untuk mereka (CRM-026).
+  if (showContact && hasDeposit === "true") {
     where.deposits = { some: { status: { in: ["PAID", "PARTIAL_USED"] } } };
-  } else if (hasDeposit === "false") {
+  } else if (showContact && hasDeposit === "false") {
     where.deposits = { none: { status: { in: ["PAID", "PARTIAL_USED"] } } };
   }
 
@@ -79,15 +89,15 @@ const getAll = async ({ page, limit, search, isActive, syncStatus, sortBy, membe
   ]);
 
   return {
-    data: customers,
+    data: showContact ? customers : customers.map(omitCustomerContact),
     meta: paginationMeta(total, pageNum, limitNum),
   };
 };
 
-const getById = async (id) => {
+const getById = async (id, viewer = null) => {
   const customer = await findById(id);
   if (!customer) throw new AppError("Customer tidak ditemukan", StatusCodes.NOT_FOUND);
-  return customer;
+  return !viewer || canSeeCustomerContact(viewer.roleCode) ? customer : omitCustomerContact(customer);
 };
 
 const createCustomer = async (body) => {

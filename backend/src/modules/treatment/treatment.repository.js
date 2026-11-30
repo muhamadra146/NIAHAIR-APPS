@@ -19,6 +19,16 @@ const INCLUDE = {
           employee: { select: { id: true, name: true, employeeCode: true } },
         },
       },
+      // Siapa mengerjakan apa (Input Pekerjaan) — untuk Riwayat Treatment di detail pelanggan.
+      // Hanya nama staf & nama pekerjaan; nominal komisi tidak ikut dikirim.
+      jobAssignments: {
+        where:  { employeeId: { not: null } },
+        select: {
+          id:            true,
+          employee:      { select: { id: true, name: true } },
+          commissionJob: { select: { id: true, name: true } },
+        },
+      },
     },
   },
 };

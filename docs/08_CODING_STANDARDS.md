@@ -678,7 +678,7 @@ config/
 ├── env.ts
 ├── logger.ts
 ├── queue.ts
-├── cloudinary.ts
+├── r2.ts
 └── accurate.ts
 ```
 
@@ -694,7 +694,7 @@ Setiap provider memiliki folder sendiri.
 integrations/
 
 ├── accurate/
-├── cloudinary/
+├── r2/
 ├── email/
 ├── whatsapp/
 ├── telegram/
@@ -1432,7 +1432,7 @@ DATABASE_URL
 
 JWT_SECRET
 
-CLOUDINARY_API_KEY
+R2_ACCESS_KEY_ID
 
 ACCURATE_CLIENT_ID
 
@@ -3965,7 +3965,7 @@ Seluruh komunikasi eksternal wajib dicatat.
 Contoh.
 
 - Accurate API
-- Cloudinary
+- Cloudflare R2
 - Email
 - WhatsApp
 - Telegram
@@ -4706,7 +4706,7 @@ Contoh.
 
 ✅ WhatsApp
 
-✅ Cloudinary
+✅ Cloudflare R2
 
 ✅ Accurate API
 

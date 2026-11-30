@@ -1574,7 +1574,7 @@ Jangan.
 Integrasi eksternal.
 
 - Accurate
-- Cloudinary
+- Cloudflare R2
 - WhatsApp
 - Email
 - Telegram
@@ -2957,7 +2957,7 @@ AI dilarang.
 Mock hanya digunakan untuk.
 
 - Accurate API
-- Cloudinary
+- Cloudflare R2
 - WhatsApp
 - Email
 - Telegram

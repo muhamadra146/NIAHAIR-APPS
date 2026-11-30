@@ -2199,7 +2199,7 @@ Contoh.
 - Accurate
 - WhatsApp
 - Email
-- Cloudinary
+- Cloudflare R2
 - AI Service
 
 Repository tidak boleh melakukan integrasi eksternal.
@@ -5554,7 +5554,7 @@ Contoh.
 
 ☑ Accurate.
 
-☑ Cloudinary.
+☑ Cloudflare R2.
 
 ☑ WhatsApp.
 
@@ -6171,7 +6171,7 @@ Module dapat berintegrasi dengan.
 
 ☑ Accurate Online
 
-☑ Cloudinary
+☑ Cloudflare R2
 
 ☑ Email
 
@@ -6201,7 +6201,7 @@ Contoh.
 integrations/
 
 ├── accurate/
-├── cloudinary/
+├── r2/
 ├── whatsapp/
 ├── email/
 ├── ai/
@@ -6247,7 +6247,7 @@ Contoh.
 ```text
 Accurate Client
 
-Cloudinary Client
+Cloudflare R2 Client
 
 WhatsApp Client
 
@@ -6349,7 +6349,7 @@ ACCURATE_API_URL
 
 ACCURATE_TOKEN
 
-CLOUDINARY_URL
+R2_ACCESS_KEY_ID
 
 SMTP_HOST
 
@@ -6497,7 +6497,7 @@ Seluruh integrasi mengikuti lifecycle ini.
 | Integration | Required |
 |------------|----------|
 | Accurate | ✓ |
-| Cloudinary | ✓ |
+| Cloudflare R2 | ✓ |
 | Email | ✓ |
 | WhatsApp | ✓ |
 | AI Service | ✓ |
@@ -7946,7 +7946,7 @@ Gunakan struktur yang konsisten untuk seluruh module.
 
 ☑ Accurate.
 
-☑ Cloudinary.
+☑ Cloudflare R2.
 
 ☑ WhatsApp.
 

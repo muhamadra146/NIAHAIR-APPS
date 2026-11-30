@@ -577,7 +577,7 @@ PostgreSQL
 External Services
 
 * Accurate
-* Cloudinary
+* Cloudflare R2
 * Queue Worker
 * Email
 * WhatsApp
@@ -719,7 +719,7 @@ Raw SQL hanya digunakan apabila benar-benar diperlukan.
 
 Infrastructure terdiri dari.
 
-Cloudinary.
+Cloudflare R2.
 
 Accurate.
 
@@ -743,7 +743,7 @@ Integrasi eksternal dipisahkan.
 
 Accurate Service.
 
-Cloudinary Service.
+Cloudflare R2 Service.
 
 Notification Service.
 
@@ -995,7 +995,7 @@ JWT Secret.
 
 Accurate Key.
 
-Cloudinary.
+Cloudflare R2.
 
 SMTP.
 
@@ -2022,7 +2022,7 @@ GET /integrations/accurate/status
 
 POST /integrations/accurate/retry
 
-POST /integrations/cloudinary/upload
+POST /integrations/r2/upload
 ```
 
 ---
@@ -5432,7 +5432,7 @@ Accurate.
 
 SMTP.
 
-Cloudinary.
+Cloudflare R2.
 
 Validation Error tidak boleh di-Retry otomatis.
 
@@ -5581,7 +5581,7 @@ Media Service
 
 ↓
 
-Cloudinary
+Cloudflare R2
 
 ↓
 
@@ -5826,7 +5826,7 @@ Nama asli tetap disimpan sebagai Metadata.
 
 # 11.15 Folder Structure
 
-Cloudinary menggunakan Folder.
+Cloudflare R2 menggunakan Folder.
 
 ```
 customers/
@@ -5920,7 +5920,7 @@ Metadata.
 
 ↓
 
-Cloudinary.
+Cloudflare R2.
 
 Apabila Media masih digunakan Resource lain.
 
@@ -6019,7 +6019,7 @@ Optimization.
 
 ↓
 
-Cloudinary.
+Cloudflare R2.
 
 ↓
 
@@ -6123,7 +6123,7 @@ MEDIA_IN_USE.
 
 Media Service terintegrasi dengan.
 
-Cloudinary.
+Cloudflare R2.
 
 Customer.
 
@@ -6151,7 +6151,7 @@ Seluruh Media pada NIAHAIR ERP mengikuti standar.
 
 ✓ UUID File Name
 
-✓ Cloudinary
+✓ Cloudflare R2
 
 ✓ Thumbnail
 
@@ -6209,7 +6209,7 @@ Saat ini sistem mendukung integrasi dengan.
 
 Accurate Online.
 
-Cloudinary.
+Cloudflare R2.
 
 SMTP.
 
@@ -6273,7 +6273,7 @@ Contoh.
 
 AccurateService.
 
-CloudinaryService.
+R2Service.
 
 WhatsappService.
 
@@ -7589,7 +7589,7 @@ Integrasi eksternal.
 
 Accurate.
 
-Cloudinary.
+Cloudflare R2.
 
 Webhook.
 
@@ -8323,7 +8323,7 @@ Dokumen ini menjadi dasar implementasi.
 
 ✓ JWT Authentication
 
-✓ Cloudinary
+✓ Cloudflare R2
 
 ✓ Accurate Integration
 

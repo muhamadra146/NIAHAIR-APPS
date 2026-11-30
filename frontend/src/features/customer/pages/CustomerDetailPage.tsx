@@ -1,22 +1,27 @@
 import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import {
   ChevronLeft, Pencil,
-  CalendarCheck, TrendingUp, Wallet, AlertCircle,
-  CheckCircle2, Clock, Ban,
+  CalendarCheck, CalendarDays, TrendingUp, Wallet, AlertCircle,
+  Clock, Ban,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useCustomer } from "../hooks/useCustomer";
 import { useUpdateCustomer } from "../hooks/useUpdateCustomer";
 import { CustomerDetailTabs } from "../components/CustomerDetailTabs";
 import { CustomerForm } from "../components/CustomerForm";
-import { useInvoices, useDeposits } from "@/features/invoice/hooks";
-import { useAppointments } from "@/features/appointment/hooks";
+import { useInvoices, useDeposits, useCreateDeposit } from "@/features/invoice/hooks";
+import { CreateInvoiceDialog } from "@/features/invoice/components/CreateInvoiceDialog";
+import { CreateDepositDialog, DepositCreatedDialog, type CreatedDeposit } from "@/features/invoice/components/CreateDepositDialog";
+import { AppointmentCreateForm, type PendingPhoto } from "@/features/appointment/components/AppointmentForm";
+import { useSubmitNewAppointment } from "@/features/appointment/hooks";
+import type { CreateAppointmentFormValues } from "@/features/appointment/schemas/appointment.schema";
+import type { Deposit } from "@/features/invoice/types";
 import type { CustomerFormValues } from "../schemas/customer.schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/authStore";
@@ -24,6 +29,7 @@ import { toast } from "@/lib/toast";
 import { syncCustomerToAccurate } from "../api/customer.api";
 import { toUpdateCustomerInput } from "../customerInput";
 import { customerPermissions } from "../permissions";
+import { customerStats } from "../customerStats";
 import { customerSyncView, SYNC_LABEL } from "../syncStatus";
 
 function getInitials(name: string): string {
@@ -34,37 +40,31 @@ function getInitials(name: string): string {
 
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { data: customer, isLoading, isError } = useCustomer(id!);
   const updateMutation = useUpdateCustomer(id!);
   const queryClient = useQueryClient();
   const roleCode = useAuthStore((s) => s.user?.roleCode);
+  const branchId = useAuthStore((s) => s.branchId);
   const perm = customerPermissions(roleCode);
   const [formOpen, setFormOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Prefetch with limit:200 — tabs that use the same params share this cache
-  const { data: invData,  isLoading: loadingInv } = useInvoices({ customerId: id!, limit: 200 });
-  const { data: depData,  isLoading: loadingDep } = useDeposits({ customerId: id!, limit: 200 });
-  const { data: aptData,  isLoading: loadingApt } = useAppointments({ customerId: id!, limit: 200 });
+  // "+ Booking / + Invoice / + Deposit" membuka form langsung dengan pelanggan ini terisi
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [depositOpen, setDepositOpen] = useState(false);
+  const [createdDeposit, setCreatedDeposit] = useState<CreatedDeposit | null>(null);
+  const newAppointment = useSubmitNewAppointment();
+  const createDeposit  = useCreateDeposit();
 
-  const statsLoading    = loadingInv || loadingDep || loadingApt;
-  const allInvoices     = invData?.data ?? [];
-  const allDeposits     = depData?.data ?? [];
-  const allAppointments = aptData?.appointments ?? [];
+  // Prefetch with limit:200 — tab Riwayat Treatment & Deposit memakai cache yang sama.
+  // Deposit tidak diambil untuk peran tanpa akses keuangan (Staff Operasional — CRM-026).
+  const { data: invData, isLoading: loadingInv } = useInvoices({ customerId: id!, limit: 200 });
+  const { data: depData, isLoading: loadingDep } = useDeposits({ customerId: id!, limit: 200 }, { enabled: perm.canSeeFinance });
 
-  const completedVisits = allAppointments.filter(a => a.status === "COMPLETED").length;
-
-  const lifetimeSpending = allInvoices
-    .filter(i => i.status === "PAID")
-    .reduce((s, i) => s + Number(i.grandTotal), 0);
-
-  const currentDeposit = allDeposits
-    .filter(d => d.status === "PAID" || d.status === "PARTIAL_USED")
-    .reduce((s, d) => s + Number(d.remainingAmount), 0);
-
-  const outstanding = allInvoices
-    .filter(i => i.status === "UNPAID" || i.status === "PARTIAL")
-    .reduce((s, i) => s + Number(i.outstandingAmount), 0);
+  const statsLoading = loadingInv || (perm.canSeeFinance && loadingDep);
+  const stats = customerStats(invData?.data ?? [], depData?.data ?? []);
 
   async function handleUpdate(values: CustomerFormValues) {
     if (!customer) return;
@@ -82,6 +82,24 @@ export function CustomerDetailPage() {
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : "Gagal memperbarui pelanggan");
     }
+  }
+
+  async function handleCreateBooking(values: CreateAppointmentFormValues, photos: PendingPhoto[], depositId: string | null) {
+    if (await newAppointment.submit(values, photos, depositId)) {
+      setBookingOpen(false);
+      toast.success("Booking berhasil dibuat");
+    }
+  }
+
+  async function handleCreateDeposit(customerId: string, customerName: string, amount: number, notes: string, payDate: string) {
+    const result = await createDeposit.mutateAsync({
+      customerId,
+      amount,
+      notes:  notes   || undefined,
+      paidAt: payDate || undefined,
+    });
+    setDepositOpen(false);
+    setCreatedDeposit({ id: (result as Deposit).id, name: customerName, amount: String(amount), date: payDate });
   }
 
   const retrySync = useMutation({
@@ -124,32 +142,48 @@ export function CustomerDetailPage() {
 
   const syncView = customerSyncView(customer);
 
-  const statCards = [
+  // Kunjungan dihitung dari invoice (walk-in tanpa booking ikut terhitung)
+  const visitCards = [
     {
       icon:  CalendarCheck,
       label: "Kunjungan",
-      value: `${completedVisits}x`,
+      value: `${stats.visits}x`,
       accent: "bg-emerald-100 text-emerald-700",
     },
     {
+      icon:  CalendarDays,
+      label: "Kunjungan Terakhir",
+      value: stats.lastVisit ? formatDate(stats.lastVisit) : "—",
+      accent: "bg-violet-100 text-violet-700",
+    },
+  ];
+  // Staff Operasional: tanpa angka keuangan (CRM-026)
+  const statCards = perm.canSeeFinance ? [
+    ...visitCards,
+    {
       icon:  TrendingUp,
       label: "Total Belanja",
-      value: formatCurrency(lifetimeSpending),
+      value: formatCurrency(stats.lifetimeSpending),
       accent: "bg-blue-100 text-blue-700",
     },
     {
       icon:  Wallet,
       label: "Saldo Deposit",
-      value: formatCurrency(currentDeposit),
+      value: formatCurrency(stats.depositBalance),
       accent: "bg-sky-100 text-sky-700",
     },
     {
       icon:  AlertCircle,
       label: "Tagihan Terbuka",
-      value: outstanding > 0 ? formatCurrency(outstanding) : "Lunas",
-      accent: outstanding > 0 ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-500",
+      value: stats.outstanding > 0 ? formatCurrency(stats.outstanding) : "Lunas",
+      accent: stats.outstanding > 0 ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-500",
     },
-  ] as const;
+  ] : visitCards;
+
+  const pickedCustomer = {
+    id: customer.id, name: customer.name, customerNo: customer.customerNo,
+    mobilePhone: customer.mobilePhone ?? null, address: customer.address ?? null,
+  };
 
   return (
     <PageContainer>
@@ -200,15 +234,8 @@ export function CustomerDetailPage() {
                         {customer.membership.name}
                       </Badge>
                     )}
-                    {syncView === "SYNCED" ? (
-                      <Badge
-                        variant="outline"
-                        className="border-emerald-200 bg-emerald-50 text-emerald-700"
-                      >
-                        <CheckCircle2 className="mr-1 h-3 w-3" />
-                        {SYNC_LABEL.SYNCED}
-                      </Badge>
-                    ) : syncView === "FAILED" ? (
+                    {/* Status Accurate hanya tampil bila belum beres */}
+                    {syncView === "FAILED" ? (
                       <Badge
                         variant="outline"
                         className="border-red-200 bg-red-50 text-red-700"
@@ -216,7 +243,7 @@ export function CustomerDetailPage() {
                         <Ban className="mr-1 h-3 w-3" />
                         {SYNC_LABEL.FAILED}
                       </Badge>
-                    ) : (
+                    ) : syncView === "PENDING" ? (
                       <Badge
                         variant="outline"
                         className="border-amber-200 bg-amber-50 text-amber-700"
@@ -224,7 +251,7 @@ export function CustomerDetailPage() {
                         <Clock className="mr-1 h-3 w-3" />
                         {SYNC_LABEL.PENDING}
                       </Badge>
-                    )}
+                    ) : null}
                     {!customer.isActive && (
                       <Badge variant="secondary">Nonaktif</Badge>
                     )}
@@ -249,8 +276,7 @@ export function CustomerDetailPage() {
                 </div>
               </div>
 
-              {/* Right: quick actions */}
-              {/* Tombol hanya untuk peran yang diizinkan backend (B6) */}
+              {/* Right: quick actions — hanya untuk peran yang diizinkan backend (B6) */}
               <div className="flex flex-wrap items-center gap-2">
                 {perm.canEdit && (
                   <Button
@@ -263,24 +289,18 @@ export function CustomerDetailPage() {
                   </Button>
                 )}
                 {perm.canCreateBooking && (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link to={`/appointments?customerId=${customer.id}`}>
-                      + Booking
-                    </Link>
+                  <Button variant="outline" size="sm" onClick={() => { newAppointment.clearError(); setBookingOpen(true); }}>
+                    + Booking
                   </Button>
                 )}
                 {perm.canCreateInvoice && (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link to={`/invoices?customerId=${customer.id}`}>
-                      + Invoice
-                    </Link>
+                  <Button variant="outline" size="sm" onClick={() => setInvoiceOpen(true)} disabled={!branchId}>
+                    + Invoice
                   </Button>
                 )}
                 {perm.canCreateDeposit && (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link to={`/deposits?customerId=${customer.id}`}>
-                      + Deposit
-                    </Link>
+                  <Button variant="outline" size="sm" onClick={() => setDepositOpen(true)} disabled={!branchId}>
+                    + Deposit
                   </Button>
                 )}
               </div>
@@ -289,7 +309,7 @@ export function CustomerDetailPage() {
         </Card>
 
         {/* ── Summary stat cards ──────────────────────────────────── */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className={cn("grid grid-cols-2 gap-3", statCards.length > 2 && "sm:grid-cols-3 lg:grid-cols-5")}>
           {statCards.map(({ icon: Icon, label, value, accent }) => (
             <Card key={label}>
               <CardContent className="p-4">
@@ -329,6 +349,44 @@ export function CustomerDetailPage() {
         title="Edit Pelanggan"
         error={formError}
       />
+
+      {perm.canCreateBooking && (
+        <AppointmentCreateForm
+          open={bookingOpen}
+          onOpenChange={setBookingOpen}
+          onSubmit={handleCreateBooking}
+          isPending={newAppointment.isPending}
+          error={newAppointment.error}
+          preselectedCustomer={pickedCustomer}
+        />
+      )}
+
+      {perm.canCreateInvoice && (
+        <CreateInvoiceDialog
+          open={invoiceOpen}
+          onOpenChange={setInvoiceOpen}
+          branchId={branchId ?? ""}
+          preselectedCustomer={customer}
+          onSuccess={(invoiceId) => navigate(`/invoices/${invoiceId}`)}
+        />
+      )}
+
+      {perm.canCreateDeposit && (
+        <>
+          <CreateDepositDialog
+            open={depositOpen}
+            onOpenChange={setDepositOpen}
+            onSubmit={handleCreateDeposit}
+            isPending={createDeposit.isPending}
+            preselectedCustomer={pickedCustomer}
+          />
+          <DepositCreatedDialog
+            deposit={createdDeposit}
+            onClose={() => setCreatedDeposit(null)}
+            onPay={(d) => { setCreatedDeposit(null); navigate(`/deposits/${d.id}/pay?date=${d.date}`); }}
+          />
+        </>
+      )}
     </PageContainer>
   );
 }

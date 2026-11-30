@@ -5,7 +5,7 @@
 // B15 (cabang Utama mengikuti Home Branch), pesan email wajib untuk karyawan berakun.
 
 jest.mock('./employee.repository');
-jest.mock('../../config/cloudinary', () => ({ uploader: { destroy: jest.fn() } }));
+jest.mock('../../common/utils/fileStorage', () => ({ ...jest.requireActual('../../common/utils/fileStorage'), remove: jest.fn().mockResolvedValue() }));
 jest.mock('../division/division.repository', () => ({ findById: jest.fn() }));
 
 const v = require('valibot');

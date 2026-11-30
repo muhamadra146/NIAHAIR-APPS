@@ -41,6 +41,13 @@ export interface TreatmentAssignment {
   employee?:        TreatmentEmployeeRef;
 }
 
+/** Siapa mengerjakan pekerjaan apa (Input Pekerjaan) — tanpa nominal komisi */
+export interface TreatmentJobAssignmentRef {
+  id:            string;
+  employee:      { id: string; name: string } | null;
+  commissionJob: { id: string; name: string } | null;
+}
+
 export interface TreatmentItem {
   id:                   string;
   treatmentSessionId:   string;
@@ -55,6 +62,7 @@ export interface TreatmentItem {
   item?:                TreatmentItemRef;
   unit?:                TreatmentUnitRef;
   assignments?:         TreatmentAssignment[];
+  jobAssignments?:      TreatmentJobAssignmentRef[];
   _count?:              { assignments: number };
 }
 
@@ -70,6 +78,7 @@ export interface TreatmentSession {
   customerId:    string;
   branchId:      string;
   appointmentId: string | null;
+  invoiceId?:    string | null;
   startedAt:     string | null;
   completedAt:   string | null;
   notes:         string | null;

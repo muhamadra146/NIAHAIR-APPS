@@ -10,7 +10,7 @@
 
 jest.mock('./consultation.repository');
 jest.mock('../../config/prisma', () => ({ invoice: { findUnique: jest.fn() } }));
-jest.mock('../../config/cloudinary', () => ({ uploader: { destroy: jest.fn().mockResolvedValue() } }));
+jest.mock('../../common/utils/fileStorage', () => ({ ...jest.requireActual('../../common/utils/fileStorage'), remove: jest.fn().mockResolvedValue() }));
 jest.mock('../../middlewares/role.middleware', () => jest.fn((...roles) => {
   const mw = (req, res, next) => next();
   mw.roles = roles;

@@ -1,25 +1,12 @@
 const multer = require("multer");
 const AppError = require("../common/errors/AppError");
-const { CloudinaryStorage } = require("multer-storage-cloudinary");
-const cloudinary = require("../config/cloudinary");
+const { multerStorage, IMAGE_MIMES, PDF_MIME } = require("../common/utils/fileStorage");
 
-const ALLOWED_EMPLOYEE_MIMES = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
+const ALLOWED_EMPLOYEE_MIMES = [...IMAGE_MIMES, PDF_MIME];
 
-const storage = new CloudinaryStorage({
-  cloudinary,
-  params: async (_req, file) => {
-    const isPdf = file.mimetype === "application/pdf";
-    return {
-      folder:          "niahair/employees",
-      allowed_formats: ["jpg", "jpeg", "png", "webp", "heic", "pdf"],
-      resource_type:   isPdf ? "raw" : "image",
-      ...(isPdf ? {} : { transformation: [{ width: 1600, height: 1600, crop: "limit", quality: "auto" }] }),
-    };
-  },
-});
-
+// KTP & kontrak karyawan → R2 privat (ADR-101). Foto dikecilkan maks. 1600 px, PDF apa adanya.
 const uploadEmployee = multer({
-  storage,
+  storage:    multerStorage({ folder: "employees", maxSize: 1600, allowPdf: true }),
   limits:     { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (ALLOWED_EMPLOYEE_MIMES.includes(file.mimetype)) {

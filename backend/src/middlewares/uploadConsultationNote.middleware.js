@@ -1,19 +1,10 @@
 const multer = require("multer");
-const { CloudinaryStorage } = require("multer-storage-cloudinary");
-const cloudinary = require("../config/cloudinary");
+const { multerStorage } = require("../common/utils/fileStorage");
 
-const storage = new CloudinaryStorage({
-  cloudinary,
-  params: {
-    folder:           "niahair/consultation-notes",
-    allowed_formats:  ["jpg", "jpeg", "png", "webp", "heic"],
-    transformation:   [{ width: 1200, height: 1200, crop: "limit", quality: "auto" }],
-  },
-});
-
+// Foto sebelum/sesudah Catatan Klien → R2 (ADR-101), dikecilkan maks. 1200 px
 const uploadConsultationNote = multer({
-  storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+  storage: multerStorage({ folder: "consultation-notes", maxSize: 1200 }),
+  limits:  { fileSize: 10 * 1024 * 1024 }, // 10 MB
 });
 
 module.exports = uploadConsultationNote;

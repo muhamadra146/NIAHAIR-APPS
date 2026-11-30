@@ -22,8 +22,8 @@ router.post("/sync/accurate",        authenticate, authorize(ROLES.SUPER_ADMIN, 
 router.post("/repair/customer-no",   authenticate, authorize(ROLES.SUPER_ADMIN), repairCustomerNoController);
 router.post("/retry/accurate-sync",  authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), retryCustomerSyncController);
 
-// Read — POS_ROLES + OFFICE + FINANCE
-const READ_ROLES  = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASHIER, ROLES.OFFICE, ROLES.FINANCE];
+// Read — POS_ROLES + OFFICE + FINANCE + STAFF_OPERASIONAL (tanpa kontak pelanggan — CRM-026)
+const READ_ROLES  = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASHIER, ROLES.OFFICE, ROLES.FINANCE, ROLES.STAFF_OPERASIONAL];
 // Write — POS_ROLES + OFFICE (FINANCE = view-only)
 const WRITE_ROLES = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASHIER, ROLES.OFFICE];
 

@@ -216,8 +216,8 @@ export const sidebarNav: NavItem[] = [
     label:         "Pelanggan",
     href:          "/customers",
     icon:          Users,
-    roles:         [...POS_ROLES, "OFFICE", "FINANCE"],
-    viewOnlyRoles: ["FINANCE"],
+    roles:         [...POS_ROLES, "OFFICE", "FINANCE", "STAFF_OPERASIONAL"],
+    viewOnlyRoles: ["FINANCE", "STAFF_OPERASIONAL"],
     group:         "Data",
   },
 

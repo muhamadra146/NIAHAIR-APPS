@@ -6,7 +6,7 @@
 
 jest.mock('./appointment.repository');
 jest.mock('../../config/prisma', () => ({}));
-jest.mock('../../config/cloudinary', () => ({ uploader: { destroy: jest.fn() } }));
+jest.mock('../../common/utils/fileStorage', () => ({ ...jest.requireActual('../../common/utils/fileStorage'), remove: jest.fn().mockResolvedValue() }));
 
 const repo = require('./appointment.repository');
 const svc  = require('./appointment.service');

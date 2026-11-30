@@ -56,9 +56,15 @@ describe("B4 — body ubah pelanggan", () => {
   });
 });
 
+const ACTIONS = [
+  "canEdit", "canAddNote", "canCreateBooking", "canCreateInvoice", "canCreateDeposit", "canManageMembership", "canRetrySync",
+] as const;
+
 describe("B6 — tombol per peran", () => {
-  test("Finance hanya lihat", () => {
-    expect(Object.values(customerPermissions("FINANCE")).some(Boolean)).toBe(false);
+  test("Finance hanya lihat (kontak & keuangan tetap terlihat)", () => {
+    const p = customerPermissions("FINANCE");
+    expect(ACTIONS.some((k) => p[k])).toBe(false);
+    expect(p).toMatchObject({ canSeeContact: true, canSeeFinance: true });
   });
 
   test("Kasir: edit, catatan, booking/invoice/deposit — tanpa membership", () => {

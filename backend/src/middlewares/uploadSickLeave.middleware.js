@@ -1,19 +1,10 @@
 const multer = require("multer");
-const { CloudinaryStorage } = require("multer-storage-cloudinary");
-const cloudinary = require("../config/cloudinary");
+const { multerStorage } = require("../common/utils/fileStorage");
 
-const storage = new CloudinaryStorage({
-  cloudinary,
-  params: {
-    folder:           "niahair/sick-leave-documents",
-    allowed_formats:  ["jpg", "jpeg", "png", "webp", "heic", "pdf"],
-    transformation:   [{ width: 1600, height: 1600, crop: "limit", quality: "auto" }],
-  },
-});
-
+// Surat sakit → R2 privat (ADR-101). Foto dikecilkan maks. 1600 px, PDF apa adanya.
 const uploadSickLeave = multer({
-  storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+  storage: multerStorage({ folder: "sick-leave-documents", maxSize: 1600, allowPdf: true }),
+  limits:  { fileSize: 10 * 1024 * 1024 }, // 10 MB
 });
 
 module.exports = uploadSickLeave;

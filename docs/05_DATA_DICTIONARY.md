@@ -1116,7 +1116,7 @@ accurateSyncStatus
 
 accurateLastSync
 
-cloudinaryPublicId
+r2Key
 
 ---
 
@@ -8164,7 +8164,7 @@ Contoh.
 
 Accurate.
 
-Cloudinary.
+Cloudflare R2.
 
 SMTP.
 
@@ -8316,7 +8316,7 @@ SMS.
 
 Storage resmi.
 
-Cloudinary.
+Cloudflare R2 (bucket privat, link sementara — ADR-101).
 
 Future.
 
@@ -8334,7 +8334,7 @@ Integrasi resmi.
 
 Accurate.
 
-Cloudinary.
+Cloudflare R2.
 
 WhatsApp.
 

@@ -25,6 +25,12 @@ const INCLUDE = {
                   slotKey:  true,
                 },
               },
+              // Tim yang mengerjakan menurut Input Pekerjaan — hanya nama (tanpa nominal komisi),
+              // untuk baris nama di kepala formulir Catatan Klien
+              jobAssignments: {
+                where:  { employeeId: { not: null } },
+                select: { employee: { select: { id: true, name: true } } },
+              },
             },
           },
         },

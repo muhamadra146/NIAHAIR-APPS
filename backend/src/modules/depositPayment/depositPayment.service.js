@@ -2,7 +2,7 @@ const { Prisma }      = require("@prisma/client");
 const { dailyPrefix, nextDailyNumber } = require("../../utils/dailyNumber");
 const { StatusCodes } = require("http-status-codes");
 const AppError        = require("../../common/errors/AppError");
-const cloudinary      = require("../../config/cloudinary");
+const fileStorage     = require("../../common/utils/fileStorage");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const { wibDayStart, wibDayEnd, wibDateStr } = require("../../utils/date");
 const prisma                                                       = require("../../config/prisma");
@@ -159,15 +159,12 @@ const deleteDepositPayment = async (id) => {
     await deleteDepositPaymentFromAccurate(dp.accurateReceiptId);
   }
 
-  // Best-effort: hapus bukti transfer dari Cloudinary jika ada
+  // Best-effort: hapus bukti transfer dari R2 jika ada
   if (dp.transferProofPublicId) {
     try {
-      await cloudinary.uploader.destroy(dp.transferProofPublicId, {
-        resource_type: "image",
-        invalidate:    true,
-      });
+      await fileStorage.remove(dp.transferProofPublicId);
     } catch {
-      // Non-critical — lanjut hapus DB walaupun Cloudinary gagal
+      // Non-critical — lanjut hapus DB walaupun R2 gagal
     }
   }
 

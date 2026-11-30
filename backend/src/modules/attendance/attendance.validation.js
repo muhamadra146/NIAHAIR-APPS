@@ -7,12 +7,18 @@ const DATE_TIME = pipe(
 );
 const SCHEDULE_ID = pipe(string("Jadwal wajib dipilih"), minLength(1, "Jadwal wajib dipilih"));
 const COORD       = optional(number("Koordinat lokasi harus berupa angka"));
+// Referensi file R2 ("r2://…") hanya boleh dibuat server saat upload — jika diterima dari isian,
+// respons akan membuatkan link sementara untuk file milik orang lain (ADR-101)
+const PHOTO_URL   = optional(pipe(
+  string("Foto tidak valid"),
+  check((v) => !v.trim().toLowerCase().startsWith("r2://"), "Foto tidak valid"),
+));
 
 const checkInSchema = object({
   staffScheduleId: SCHEDULE_ID,
   latitude:        COORD,
   longitude:       COORD,
-  photoUrl:        optional(string("Foto tidak valid")),
+  photoUrl:        PHOTO_URL,
   notes:           optional(string("Catatan harus berupa teks")),
 }, "Data absen tidak valid");
 
@@ -20,7 +26,7 @@ const checkOutSchema = object({
   staffScheduleId: SCHEDULE_ID,
   latitude:        COORD,
   longitude:       COORD,
-  photoUrl:        optional(string("Foto tidak valid")),
+  photoUrl:        PHOTO_URL,
   notes:           optional(string("Catatan harus berupa teks")),
 }, "Data absen tidak valid");
 

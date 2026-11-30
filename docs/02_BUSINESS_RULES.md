@@ -764,6 +764,19 @@ Semua berasal dari data transaksi.
 
 Tidak boleh disimpan secara duplikat.
 
+### Susunan halaman detail pelanggan (keputusan owner 2026-11-24)
+
+Informasi di atas ditampilkan dalam **5 tab** agar mudah dipakai, tanpa ada data yang hilang:
+
+- **Kartu ringkasan di atas:** Kunjungan, Kunjungan Terakhir, Total Belanja, Saldo Deposit, Tagihan Terbuka. **Kunjungan dihitung dari invoice yang tidak dibatalkan** (bukan booking selesai) supaya pelanggan walk-in tanpa booking ikut terhitung; dua invoice di hari yang sama (WIB) = satu kunjungan.
+- **Ringkasan:** data pelanggan yang terisi (termasuk kolom **Catatan** dari kartu pelanggan Accurate) + satu baris "Belum diisi: …", dan kartu **Membership** (tetapkan / ganti / batalkan untuk peran yang berwenang).
+- **Riwayat Treatment** (Treatment + Invoice + Payment): satu kartu per invoice — tanggal, cabang, treatment beserta jumlah & satuan, staf yang mengerjakan (dari Input Pekerjaan), total & status bayar; bahan baku tidak ditampilkan.
+- **Booking** (Appointment + Photos): booking beserta layanan, staf yang dijadwalkan, alamat home service, dan foto booking.
+- **Catatan** (Notes): Catatan Klien (konsultasi + foto before/after) dan catatan umum dalam satu tab.
+- **Deposit**.
+
+Tab **Timeline**, **Treatment** (sesi internal tanpa nama treatment), **Foto**, dan **Membership** dihapus/digabung karena isinya dobel; kartu **Preferensi** dihapus karena tidak pernah diisi. Tombol **+ Booking / + Invoice / + Deposit** membuka formulir dengan pelanggan ini sudah terisi.
+
 ---
 
 # CRM-008
@@ -806,7 +819,7 @@ Before
 
 After
 
-Semua media disimpan di Cloudinary.
+Semua media disimpan di Cloudflare R2.
 
 ---
 
@@ -1097,6 +1110,17 @@ Manager.
 Owner.
 
 Salary dan Payroll tidak boleh terlihat dari Customer Module.
+
+### Staff Operasional — lihat data pelanggan tanpa data penting (keputusan owner 2026-11-24)
+
+Tujuan: staf perlu tahu riwayat klien (treatment sebelumnya) sebelum mengerjakan.
+
+- STAFF_OPERASIONAL dapat membuka menu **Pelanggan** (daftar & detail) **hanya lihat**: tidak bisa menambah, mengubah, atau menambah catatan.
+- Yang terlihat: nama, nomor pelanggan (C.xxxxx), jenis kelamin, **Catatan pelanggan** (kolom Catatan di tab Lain-lain kartu pelanggan Accurate), membership (tanpa harga paket), riwayat booking, riwayat treatment, foto, Catatan Klien, catatan umum (baca saja), dan **invoice tanpa harga** — nomor, tanggal, cabang, serta treatment/barang beserta jumlah & satuannya (bahan baku tidak ditampilkan).
+- Yang tidak terlihat: No. HP, email, alamat, kota, provinsi, tanggal lahir, pesan gagal sinkron Accurate; harga, diskon, total, status bayar, dan pembayaran invoice; Total Belanja; harga paket membership; deposit (tab Deposit, saldo, dan filter deposit).
+- Data kontak pelanggan **dibuang dari respons server** untuk STAFF_OPERASIONAL di **semua halaman** yang memuat pelanggan (Booking Harian, detail booking, Catatan Klien, Input Pekerjaan, dll.), bukan sekadar disembunyikan di layar.
+- **Pengecualian — alamat home service tetap terlihat** (keputusan owner 2026-11-24): tim perlu tahu alamat tujuan. Yang terlihat adalah **Alamat HS di booking** home service (diisi otomatis dari alamat pelanggan saat booking dibuat, bisa diubah kasir), di Booking Harian dan detail booking. Alamat di data pelanggan tetap tersembunyi.
+- Pencarian pelanggan oleh STAFF_OPERASIONAL hanya lewat **nama dan nomor pelanggan** (bukan nomor HP/email), agar nomor HP tidak bisa ditebak pemiliknya. Peran lain tetap bisa mencari lewat HP & email (CRM-017).
 
 ---
 
@@ -1540,7 +1564,7 @@ REFERENCE
 
 HAIR_CURRENT
 
-Foto disimpan di Cloudinary.
+Foto disimpan di Cloudflare R2.
 
 ---
 
@@ -2588,7 +2612,7 @@ REFERENCE
 
 DETAIL
 
-Semua foto disimpan di Cloudinary.
+Semua foto disimpan di Cloudflare R2.
 
 ---
 
@@ -4666,7 +4690,7 @@ Tidak boleh hilang.
 
 Employee memiliki satu Photo Profile.
 
-Disimpan pada Cloudinary.
+Disimpan pada Cloudflare R2.
 
 ---
 
@@ -7686,7 +7710,7 @@ Queue.
 
 Database.
 
-Cloudinary.
+Cloudflare R2.
 
 Accurate.
 
@@ -7770,7 +7794,7 @@ ERP merupakan Source of Truth untuk seluruh transaksi operasional.
 
 Accurate merupakan Source of Truth untuk Accounting.
 
-Cloudinary merupakan Source of Truth untuk media.
+Cloudflare R2 merupakan Source of Truth untuk media.
 
 Tidak boleh ada dua sistem yang menjadi sumber utama data yang sama.
 
@@ -7972,17 +7996,23 @@ Payment Customer tidak boleh menunggu Accurate.
 ---
 
 # INT-013
-## Cloudinary
+## Media Storage (Cloudflare R2)
 
-Semua media disimpan pada Cloudinary.
+Semua media disimpan pada Cloudflare R2 (keputusan owner 2026-11-29, menggantikan Cloudinary — ADR-101).
 
 Database hanya menyimpan.
 
-Public ID.
+Public ID (kunci file).
 
-URL.
+URL (referensi file).
 
 Metadata.
+
+Penyimpanan media bersifat privat.
+
+File hanya dapat dibuka melalui link sementara yang dibuat sistem untuk pengguna yang berhak melihat data tersebut.
+
+Link sementara kedaluwarsa (bawaan 1 jam).
 
 ---
 
@@ -7991,7 +8021,7 @@ Metadata.
 
 Menghapus media harus.
 
-Delete Cloudinary.
+Delete Cloudflare R2.
 
 ↓
 
@@ -8001,7 +8031,7 @@ Delete Database.
 
 Create Audit.
 
-Jika Cloudinary gagal.
+Jika Cloudflare R2 gagal.
 
 Database tidak boleh dihapus.
 
@@ -8131,9 +8161,9 @@ Retry otomatis.
 ---
 
 # INT-022
-## Cloudinary Availability
+## Media Storage Availability
 
-Cloudinary gagal.
+Cloudflare R2 gagal.
 
 ↓
 
@@ -8440,7 +8470,7 @@ Jika.
 
 Accurate.
 
-Cloudinary.
+Cloudflare R2.
 
 WhatsApp.
 
@@ -8642,7 +8672,7 @@ Payment tanpa Invoice.
 # EXP-017
 ## Upload Failure
 
-Jika Upload Cloudinary gagal.
+Jika Upload Cloudflare R2 gagal.
 
 ↓
 
@@ -8657,7 +8687,7 @@ Delete Media.
 
 ↓
 
-Cloudinary gagal.
+Cloudflare R2 gagal.
 
 ↓
 

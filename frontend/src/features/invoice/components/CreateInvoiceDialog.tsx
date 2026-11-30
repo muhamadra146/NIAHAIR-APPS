@@ -148,6 +148,8 @@ export interface CreateInvoiceDialogProps {
   onOpenChange:              (v: boolean) => void;
   branchId:                  string;
   preselectedAppointment?:   Appointment | null;
+  /** Invoice tanpa booking untuk pelanggan ini (tombol "+ Invoice" di detail pelanggan) */
+  preselectedCustomer?:      Customer | null;
   initialExistingInvoiceId?: string | null;
   startInEditMode?:          boolean;
   onSuccess?:                (invoiceId: string) => void;
@@ -160,14 +162,20 @@ export function CreateInvoiceDialog({
   onOpenChange,
   branchId,
   preselectedAppointment,
+  preselectedCustomer,
   initialExistingInvoiceId,
   startInEditMode = false,
   onSuccess,
 }: CreateInvoiceDialogProps) {
   const qc = useQueryClient();
 
+  // Pelanggan sudah dipilih dari detail pelanggan → mulai di mode tanpa booking dengan pelanggan terisi
+  // (kasir tetap bisa pindah ke "Dengan Booking"); reset() kembali ke keadaan awal ini
+  const initialCustomer = preselectedAppointment ? null : (preselectedCustomer ?? null);
+  const initialMode: "booking" | "walkin" = initialCustomer ? "walkin" : "booking";
+
   // ── Mode: with booking or walk-in ──
-  const [mode, setMode] = useState<"booking" | "walkin">("booking");
+  const [mode, setMode] = useState<"booking" | "walkin">(initialMode);
 
   // ── Appointment selection ──
   const [selectedAppt, setSelectedAppt]           = useState<Appointment | null>(null);
@@ -176,7 +184,7 @@ export function CreateInvoiceDialog({
   );
 
   // ── Walk-in customer selection ──
-  const [selectedCustomer, setSelectedCustomer]   = useState<Customer | null>(null);
+  const [selectedCustomer, setSelectedCustomer]   = useState<Customer | null>(initialCustomer);
   const [custSearch, setCustSearch]               = useState("");
   const [custResults, setCustResults]             = useState<Customer[]>([]);
   const custTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -337,6 +345,7 @@ export function CreateInvoiceDialog({
     }
   }, [preselectedAppointment, open]);
 
+
   // ── Customer search (walk-in mode) ──
   function handleCustSearch(e: React.ChangeEvent<HTMLInputElement>) {
     const q = e.target.value; setCustSearch(q);
@@ -350,9 +359,9 @@ export function CreateInvoiceDialog({
 
   // Reset when dialog closes
   function reset() {
-    setMode("booking");
+    setMode(initialMode);
     setSelectedAppt(null); setExistingInvoiceId(null);
-    setSelectedCustomer(null); setCustSearch(""); setCustResults([]);
+    setSelectedCustomer(initialCustomer); setCustSearch(""); setCustResults([]);
     setLines([]); setItemSearch(""); setItemResults([]);
     setActiveMaterialGroupId(null); setMaterialSearch(""); setMaterialResults([]);
     setSelectedDeps([]); setDepOpen(false);

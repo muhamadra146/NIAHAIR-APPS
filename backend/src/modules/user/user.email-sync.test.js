@@ -5,7 +5,7 @@
 
 jest.mock('./user.repository');
 jest.mock('../employee/employee.repository');
-jest.mock('../../config/cloudinary', () => ({ uploader: { destroy: jest.fn() } }));
+jest.mock('../../common/utils/fileStorage', () => ({ ...jest.requireActual('../../common/utils/fileStorage'), remove: jest.fn().mockResolvedValue() }));
 
 const userRepo = require('./user.repository');
 const empRepo  = require('../employee/employee.repository');

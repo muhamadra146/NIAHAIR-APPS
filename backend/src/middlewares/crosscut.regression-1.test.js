@@ -33,8 +33,12 @@ describe('error handler', () => {
     expect(run(e, 'DELETE').status).toBe(409);
   });
 
-  test('file ditolak Cloudinary → 400', () => {
-    expect(run(Object.assign(new Error('Invalid image file'), { http_code: 400 })).status).toBe(400);
+  // G1-18: file rusak/tipe salah kini ditolak penyimpanan R2 sebagai AppError 400
+  // (perilaku penolakannya diuji di common/utils/fileStorage.test.js)
+  test('file ditolak penyimpanan → 400', async () => {
+    const { prepareFile } = require('../common/utils/fileStorage');
+    const err = await prepareFile({ buffer: Buffer.from('bukan gambar'), mimetype: 'image/jpeg', maxSize: 1200 }).catch((e) => e);
+    expect(run(err)).toMatchObject({ status: 400, body: expect.objectContaining({ message: 'File tidak valid atau formatnya tidak didukung' }) });
   });
 
   test('error lain tetap 500', () => {

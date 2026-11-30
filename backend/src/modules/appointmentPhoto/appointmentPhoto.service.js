@@ -1,6 +1,6 @@
 const { StatusCodes } = require("http-status-codes");
 const AppError        = require("../../common/errors/AppError");
-const cloudinary      = require("../../config/cloudinary");
+const fileStorage     = require("../../common/utils/fileStorage");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const {
   findAllByAppointment,
@@ -31,7 +31,8 @@ const deletePhoto = async (id) => {
   const photo = await findById(id);
   if (!photo) throw new AppError("Foto tidak ditemukan", StatusCodes.NOT_FOUND);
 
-  await cloudinary.uploader.destroy(photo.publicId);
+  // INT-014: file gagal dihapus → data foto tetap ada
+  await fileStorage.remove(photo.publicId);
   return remove(photo.id);
 };
 

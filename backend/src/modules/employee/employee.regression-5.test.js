@@ -11,7 +11,7 @@ jest.mock('../../middlewares/role.middleware', () => jest.fn((...roles) => {
 jest.mock('../../middlewares/uploadEmployee.middleware', () => ({ fields: () => (req, res, next) => next() }));
 jest.mock('./employee.controller', () => new Proxy({}, { get: () => (req, res) => res.end() }));
 jest.mock('./employee.repository');
-jest.mock('../../config/cloudinary', () => ({ uploader: { destroy: jest.fn() } }));
+jest.mock('../../common/utils/fileStorage', () => ({ ...jest.requireActual('../../common/utils/fileStorage'), remove: jest.fn().mockResolvedValue() }));
 jest.mock('../division/division.repository', () => ({ findById: jest.fn() }));
 
 const router = require('./employee.route');

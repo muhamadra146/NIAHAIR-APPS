@@ -2330,7 +2330,7 @@ Authentication
 
 Authorization
 
-Cloudinary
+Cloudflare R2
 
 Notification
 
@@ -2787,7 +2787,7 @@ Repository **tidak boleh**:
 
 - menghitung total invoice
 - mengurangi inventory
-- upload Cloudinary
+- upload Cloudflare R2
 - memanggil API eksternal
 
 ---
@@ -3148,7 +3148,7 @@ Validation
 
 ↓
 
-Cloudinary
+Cloudflare R2
 
 ↓
 
@@ -3177,7 +3177,7 @@ src/integrations/
 
 accurate/
 
-cloudinary/
+r2/
 
 whatsapp/
 
@@ -3205,7 +3205,7 @@ database.js
 
 jwt.js
 
-cloudinary.js
+r2.js
 
 accurate.js
 
@@ -3668,7 +3668,7 @@ Menampilkan:
 - Database
 - Queue
 - Worker
-- Cloudinary
+- Cloudflare R2
 - Accurate
 - Storage
 
@@ -3730,7 +3730,7 @@ JWT_SECRET
 
 ACCURATE_KEY
 
-CLOUDINARY_SECRET
+R2_SECRET_ACCESS_KEY
 
 ```
 
@@ -3783,7 +3783,7 @@ Breaking changes tidak boleh mengubah versi lama.
 
 # 109. File Storage Policy
 
-Semua file disimpan di Cloudinary.
+Semua file disimpan di Cloudflare R2.
 
 Database hanya menyimpan:
 
@@ -4026,7 +4026,7 @@ Current Stack
 - PostgreSQL
 - Valibot
 - JWT
-- Cloudinary
+- Cloudflare R2
 
 Future
 
@@ -5841,7 +5841,7 @@ Platform Services menyediakan kemampuan teknis yang dibutuhkan seluruh sistem.
 Contoh:
 
 - Authentication
-- Cloudinary
+- Cloudflare R2
 - Accurate
 - Notification
 - Background Job
@@ -5898,7 +5898,7 @@ Authentication
 
 Authorization
 
-Cloudinary
+Cloudflare R2
 
 Accurate
 
@@ -6044,9 +6044,9 @@ Worker tidak menerima request dari frontend.
 
 ---
 
-# 205. Cloudinary Integration
+# 205. Cloudflare R2 Integration
 
-Semua media disimpan di Cloudinary.
+Semua media disimpan di Cloudflare R2.
 
 Database hanya menyimpan:
 
@@ -6178,7 +6178,7 @@ Semua konfigurasi sistem berada pada Configuration Layer.
 Contoh:
 
 - JWT
-- Cloudinary
+- Cloudflare R2
 - Accurate
 - AI
 - SMTP
@@ -6193,7 +6193,7 @@ Tidak boleh membaca process.env secara langsung di Business Module.
 
 File tidak disimpan di PostgreSQL.
 
-Media disimpan di Cloudinary.
+Media disimpan di Cloudflare R2.
 
 Database hanya menyimpan metadata.
 
@@ -6251,7 +6251,7 @@ Semua layanan eksternal harus diakses melalui Platform Layer.
 
 Business Module tidak boleh mengetahui implementasi teknis dari layanan eksternal.
 
-Dengan arsitektur ini, perubahan vendor (misalnya Cloudinary ke S3, atau Accurate ke sistem lain) tidak akan memengaruhi Business Module.
+Dengan arsitektur ini, perubahan vendor (misalnya Cloudflare R2 ke S3, atau Accurate ke sistem lain) tidak akan memengaruhi Business Module.
 
 # PART 8 — SECURITY, PERMISSION & AUDIT ARCHITECTURE
 
@@ -6734,7 +6734,7 @@ API Key
 
 JWT Secret
 
-Cloudinary Secret
+Cloudflare R2 Secret
 
 Accurate Secret
 
@@ -6773,7 +6773,7 @@ Semua file divalidasi.
 
 ---
 
-# 239. Cloudinary Security
+# 239. Cloudflare R2 Security
 
 Database hanya menyimpan.
 
@@ -6782,7 +6782,7 @@ Database hanya menyimpan.
 
 Delete harus menghapus:
 
-Cloudinary
+Cloudflare R2
 
 Database
 
@@ -6908,7 +6908,7 @@ Retention.
 
 30 Hari.
 
-Cloudinary.
+Cloudflare R2.
 
 Tidak termasuk backup database.
 
@@ -7048,7 +7048,7 @@ PostgreSQL
 
 ↓
 
-Cloudinary
+Cloudflare R2
 
 ↓
 
@@ -7310,11 +7310,11 @@ Recovery < 2 Jam.
 
 # 267. File Storage
 
-Semua media berada di Cloudinary.
+Semua media berada di Cloudflare R2.
 
 Tidak menyimpan file pada server lokal.
 
-Cloudinary menjadi source untuk seluruh media.
+Cloudflare R2 menjadi source untuk seluruh media.
 
 ---
 
@@ -7505,7 +7505,7 @@ Tidak mengubah Business Module.
 
 Media.
 
-Cloudinary.
+Cloudflare R2.
 
 Future.
 
@@ -7591,7 +7591,7 @@ Awal.
 
 - VPS
 - PostgreSQL
-- Cloudinary
+- Cloudflare R2
 
 Growth.
 
@@ -7644,7 +7644,7 @@ Current.
 - Express
 - Prisma
 - PostgreSQL
-- Cloudinary
+- Cloudflare R2
 
 Future.
 
@@ -7703,7 +7703,7 @@ Meliputi.
 - Domain
 - SSL
 - Queue
-- Cloudinary
+- Cloudflare R2
 - Accurate
 - Deployment
 
@@ -8355,7 +8355,7 @@ Current.
 
 Accurate
 
-Cloudinary
+Cloudflare R2
 
 Future.
 

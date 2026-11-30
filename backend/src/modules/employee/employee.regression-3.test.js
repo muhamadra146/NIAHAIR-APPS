@@ -8,7 +8,7 @@
 //   G3-11 — kode karyawan bisa diubah (EMP-001)
 
 jest.mock('./employee.repository');
-jest.mock('../../config/cloudinary', () => ({ uploader: { destroy: jest.fn() } }));
+jest.mock('../../common/utils/fileStorage', () => ({ ...jest.requireActual('../../common/utils/fileStorage'), remove: jest.fn().mockResolvedValue() }));
 jest.mock('../division/division.repository', () => ({ findById: jest.fn(), findEmployeeScope: jest.fn() }));
 
 const { safeParse } = require('valibot');

@@ -7,7 +7,7 @@
 jest.mock('./depositPayment.repository');
 jest.mock('../syncQueue/syncQueue.service');
 jest.mock('./depositPayment.sync.service');
-jest.mock('../../config/cloudinary', () => ({ uploader: { destroy: jest.fn() } }));
+jest.mock('../../common/utils/fileStorage', () => ({ ...jest.requireActual('../../common/utils/fileStorage'), remove: jest.fn().mockResolvedValue() }));
 jest.mock('../../config/prisma', () => ({}));
 
 const repo = require('./depositPayment.repository');

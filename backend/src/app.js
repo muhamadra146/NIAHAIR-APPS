@@ -11,6 +11,8 @@ const {
 } = require("./modules/accurate/accurate.client");
 const errorHandler  = require("./middlewares/error.middleware");
 const authenticate  = require("./middlewares/auth.middleware");
+const customerPrivacy = require("./middlewares/customerPrivacy.middleware");
+const fileUrl         = require("./middlewares/fileUrl.middleware");
 const { success }   = require("./common/responses/apiResponse");
 const authRouter = require("./modules/auth/auth.route");
 const customerRouter = require("./modules/customer/customer.route");
@@ -191,7 +193,8 @@ v1.use("/stock-opnames",                        stockOpnameRouter);
 v1.use("/employees/:employeeId/omset-bonus-tiers", omsetBonusTierRouter);
 v1.use("/omset-bonus-tiers",                    omsetBonusTierStandaloneRouter);
 
-app.use("/api/v1", v1);
+// CRM-026: kontak pelanggan dibuang dari respons untuk Staff Operasional
+app.use("/api/v1", customerPrivacy, fileUrl, v1);
 
 
 // global error handler — must be last

@@ -3,7 +3,7 @@ const { getAll, getById, createCustomer, updateCustomer } = require("./customer.
 
 const getAllController = async (req, res, next) => {
   try {
-    const result = await getAll(req.query);
+    const result = await getAll(req.query, req.user);
     return success(res, result, "Customers fetched");
   } catch (err) {
     next(err);
@@ -12,7 +12,7 @@ const getAllController = async (req, res, next) => {
 
 const getByIdController = async (req, res, next) => {
   try {
-    const result = await getById(req.params.id);
+    const result = await getById(req.params.id, req.user);
     return success(res, result, "Customer fetched");
   } catch (err) {
     next(err);

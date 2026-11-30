@@ -147,8 +147,9 @@ export const router = createBrowserRouter([
           },
 
           // ── Data: Customers — POS + OFFICE (full) + FINANCE (view-only)
+          //    + STAFF_OPERASIONAL (view-only, tanpa kontak/harga/deposit — CRM-026)
           {
-            element: <ProtectedRoute allowedRoles={["SUPER_ADMIN","OWNER","MANAGER","CASHIER","OFFICE","FINANCE"]} />,
+            element: <ProtectedRoute allowedRoles={["SUPER_ADMIN","OWNER","MANAGER","CASHIER","OFFICE","FINANCE","STAFF_OPERASIONAL"]} />,
             children: [
               { path: "/customers",     element: <CustomerListPage /> },
               { path: "/customers/:id", element: <CustomerDetailPage /> },

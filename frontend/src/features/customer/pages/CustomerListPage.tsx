@@ -14,7 +14,9 @@ import type { CustomerFormValues } from "../schemas/customer.schema";
 import type { CustomerListParams } from "../types";
 import { useViewOnly } from "@/hooks/useViewOnly";
 import { toast } from "@/lib/toast";
+import { useAuthStore } from "@/stores/authStore";
 import { toCreateCustomerInput } from "../customerInput";
+import { customerPermissions } from "../permissions";
 
 /* ── Compact select (reusable locally) ──────────────────────────── */
 function FilterSelect({
@@ -42,6 +44,7 @@ function FilterSelect({
 
 export function CustomerListPage() {
   const isViewOnly = useViewOnly();
+  const perm = customerPermissions(useAuthStore((s) => s.user?.roleCode));
   const [page, setPage]           = useState(1);
   const [search, setSearch]       = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -131,7 +134,7 @@ export function CustomerListPage() {
           <div className="relative w-full sm:max-w-xs">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Cari nama, telepon, email..."
+              placeholder={perm.canSeeContact ? "Cari nama, telepon, email..." : "Cari nama atau no. pelanggan..."}
               value={search}
               onChange={handleSearchChange}
               className="pl-9 h-9 rounded-xl border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md focus-visible:shadow-md"
@@ -148,11 +151,13 @@ export function CustomerListPage() {
           </FilterSelect>
 
           {/* Deposit filter */}
-          <FilterSelect value={depositFilter} onChange={handleDepositFilter}>
-            <option value="">Semua Deposit</option>
-            <option value="true">Ada Deposit (sisa)</option>
-            <option value="false">Tidak Ada Deposit</option>
-          </FilterSelect>
+          {perm.canSeeFinance && (
+            <FilterSelect value={depositFilter} onChange={handleDepositFilter}>
+              <option value="">Semua Deposit</option>
+              <option value="true">Ada Deposit (sisa)</option>
+              <option value="false">Tidak Ada Deposit</option>
+            </FilterSelect>
+          )}
 
           {/* Reset filter */}
           {hasActiveFilter && (
@@ -170,7 +175,7 @@ export function CustomerListPage() {
         {/* Table */}
         <Card className="overflow-hidden">
           <CardContent className="p-0">
-            <CustomerTable customers={customers} isLoading={isLoading} />
+            <CustomerTable customers={customers} isLoading={isLoading} showContact={perm.canSeeContact} />
           </CardContent>
         </Card>
 

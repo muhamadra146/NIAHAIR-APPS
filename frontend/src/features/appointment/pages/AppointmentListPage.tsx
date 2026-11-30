@@ -7,14 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Pagination } from "@/components/common/Pagination";
 import { filterInputCls } from "@/lib/ui-utils";
-import { useAppointments, useCreateAppointment } from "../hooks";
+import { useAppointments, useSubmitNewAppointment } from "../hooks";
 import { AppointmentTable } from "../components/AppointmentTable";
 import { AppointmentCreateForm, type PendingPhoto } from "../components/AppointmentForm";
-import { uploadAppointmentPhoto } from "../api/appointment.api";
 import { STATUS_LABEL } from "../components/AppointmentStatusBadge";
 import type { AppointmentStatus } from "../types";
 import type { CreateAppointmentFormValues } from "../schemas/appointment.schema";
-import { linkDepositToAppointment } from "@/features/invoice/api";
 
 const ALL_STATUSES: AppointmentStatus[] = [
   "BOOKED", "CONFIRMED", "CHECK_IN", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NO_SHOW",
@@ -28,7 +26,7 @@ export function AppointmentListPage() {
   const [startDate, setStart]   = useState("");
   const [endDate, setEnd]       = useState("");
   const [formOpen, setFormOpen] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const newAppointment = useSubmitNewAppointment();
 
   // Periode terbalik (akhir sebelum awal) — beri peringatan, filter tanggal tidak dipakai
   const invalidRange = !!(startDate && endDate && endDate < startDate);
@@ -40,45 +38,12 @@ export function AppointmentListPage() {
     startDate: invalidRange ? undefined : startDate || undefined,
     endDate:   invalidRange ? undefined : endDate   || undefined,
   });
-  const createMutation = useCreateAppointment();
-
   const appointments = data?.appointments ?? [];
   const meta         = data?.meta;
   const totalPages   = meta?.totalPages ?? 1;
 
   async function handleCreate(values: CreateAppointmentFormValues, photos: PendingPhoto[], depositId: string | null) {
-    setFormError(null);
-    try {
-      const appointment = await createMutation.mutateAsync({
-        customerId:         values.customerId,
-        visitDate:          values.visitDate,
-        startTime:          values.startTime,
-        endTime:            values.endTime,
-        type:               values.type,
-        homeServiceAddress: values.homeServiceAddress || undefined,
-        notes:              values.notes || undefined,
-        estimatedTotal:     (values.services?.length ?? 0) > 0 ? undefined : values.estimatedTotal,
-        services:           values.services?.map((s) => ({
-          itemId: s.itemId,
-          qty:    Number(s.qty),
-          price:  Number(s.price),
-        })),
-        staffsBySlot: values.staffsBySlot?.length ? values.staffsBySlot : undefined,
-      });
-
-      setFormOpen(false);
-
-      if (appointment?.id) {
-        if (photos.length > 0) {
-          photos.forEach((p) => uploadAppointmentPhoto(appointment.id, p.file, p.type).catch(() => {}));
-        }
-        if (depositId) {
-          linkDepositToAppointment(depositId, appointment.id).catch(() => {});
-        }
-      }
-    } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : "Gagal membuat booking");
-    }
+    if (await newAppointment.submit(values, photos, depositId)) setFormOpen(false);
   }
 
   return (
@@ -87,7 +52,7 @@ export function AppointmentListPage() {
       subtitle={meta ? `${meta.total.toLocaleString("id-ID")} total` : "Kelola booking janji temu"}
       action={
         !isViewOnly ? (
-          <Button onClick={() => { setFormError(null); setFormOpen(true); }} size="sm">
+          <Button onClick={() => { newAppointment.clearError(); setFormOpen(true); }} size="sm">
             <Plus className="mr-2 h-4 w-4" />
             Booking Baru
           </Button>
@@ -171,8 +136,8 @@ export function AppointmentListPage() {
         open={formOpen}
         onOpenChange={setFormOpen}
         onSubmit={handleCreate}
-        isPending={createMutation.isPending}
-        error={formError}
+        isPending={newAppointment.isPending}
+        error={newAppointment.error}
       />
     </PageContainer>
   );

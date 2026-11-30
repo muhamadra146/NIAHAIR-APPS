@@ -1336,7 +1336,7 @@ Membangun Integrasi.
 
 Accurate.
 
-Cloudinary.
+Cloudflare R2.
 
 Email.
 
@@ -1913,7 +1913,7 @@ Accurate Sync
 
 ↓
 
-Cloudinary
+Cloudflare R2
 
 ↓
 
@@ -2061,7 +2061,7 @@ Authorization.
 
 RBAC.
 
-Cloudinary.
+Cloudflare R2.
 
 Swagger.
 
@@ -2375,7 +2375,7 @@ Implementasi.
 
 Accurate.
 
-Cloudinary.
+Cloudflare R2.
 
 Email.
 
@@ -2915,7 +2915,7 @@ Queue Status.
 
 Webhook Status.
 
-Cloudinary Media.
+Cloudflare R2 Media.
 
 Notification Center.
 
@@ -3311,7 +3311,7 @@ Pengujian Integrasi.
 
 Accurate.
 
-Cloudinary.
+Cloudflare R2.
 
 SMTP.
 
@@ -3760,7 +3760,7 @@ Database.
 
 JWT Secret.
 
-Cloudinary.
+Cloudflare R2.
 
 Accurate.
 
@@ -4064,7 +4064,7 @@ Queue.
 
 Redis (Future).
 
-Cloudinary.
+Cloudflare R2.
 
 Accurate.
 
@@ -4354,7 +4354,7 @@ Seluruh Integrasi harus diverifikasi.
 
 Accurate.
 
-Cloudinary.
+Cloudflare R2.
 
 SMTP.
 
@@ -5472,7 +5472,7 @@ Deliverables.
 
 Accurate Integration.
 
-Cloudinary.
+Cloudflare R2.
 
 Notification.
 
@@ -6292,7 +6292,7 @@ Contoh.
 
 Accurate API berubah.
 
-Cloudinary gagal.
+Cloudflare R2 gagal.
 
 SMTP gagal.
 
@@ -6802,7 +6802,7 @@ Contoh.
 
 Accurate API berubah.
 
-Cloudinary API berubah.
+Cloudflare R2 API berubah.
 
 Perubahan Browser.
 
@@ -6984,7 +6984,7 @@ Integrasi dievaluasi secara berkala.
 
 Accurate.
 
-Cloudinary.
+Cloudflare R2.
 
 SMTP.
 

@@ -7224,7 +7224,7 @@ PNG hanya bila diperlukan.
 
 Semua Media berasal dari.
 
-Cloudinary.
+Cloudflare R2.
 
 atau Object Storage resmi.
 

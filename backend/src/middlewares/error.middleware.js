@@ -40,11 +40,6 @@ const errorHandler = (err, req, res, next) => {
     return errorResponse(res, msg, StatusCodes.BAD_REQUEST);
   }
 
-  // Cloudinary menolak file (format tidak diizinkan, file rusak)
-  if (err.http_code && err.http_code >= 400 && err.http_code < 500) {
-    return errorResponse(res, "File tidak valid atau formatnya tidak didukung", StatusCodes.BAD_REQUEST);
-  }
-
   // Express JSON parse error
   if (err.type === "entity.parse.failed") {
     return errorResponse(res, "Format data (JSON) tidak valid", StatusCodes.BAD_REQUEST);

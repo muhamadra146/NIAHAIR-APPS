@@ -9,6 +9,8 @@ import { customerSyncView, SYNC_LABEL } from "../syncStatus";
 interface CustomerTableProps {
   customers: Customer[];
   isLoading: boolean;
+  /** false = kolom Telepon & email tidak ditampilkan (Staff Operasional — CRM-026) */
+  showContact?: boolean;
 }
 
 function getInitials(name: string) {
@@ -92,14 +94,16 @@ function MobileCardList({ customers }: { customers: Customer[] }) {
 }
 
 /* ── Desktop table ─────────────────────────────────────────────── */
-function DesktopTable({ customers }: { customers: Customer[] }) {
+function DesktopTable({ customers, showContact }: { customers: Customer[]; showContact: boolean }) {
   return (
     <div className="hidden overflow-x-auto md:block">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50">
             <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Pelanggan</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Telepon</th>
+            {showContact && (
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Telepon</th>
+            )}
             <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">No. Customer</th>
             <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Accurate</th>
             <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Terdaftar</th>
@@ -128,7 +132,9 @@ function DesktopTable({ customers }: { customers: Customer[] }) {
                   </div>
                 </div>
               </td>
-              <td className="px-4 py-3 text-slate-500 tabular-nums">{customer.mobilePhone ?? "—"}</td>
+              {showContact && (
+                <td className="px-4 py-3 text-slate-500 tabular-nums">{customer.mobilePhone ?? "—"}</td>
+              )}
               <td className="px-4 py-3 text-slate-500 font-mono text-xs">{customer.customerNo ?? "—"}</td>
               <td className="px-4 py-3"><AccurateBadge customer={customer} /></td>
               <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{formatDate(customer.createdAt)}</td>
@@ -149,14 +155,14 @@ function DesktopTable({ customers }: { customers: Customer[] }) {
   );
 }
 
-export function CustomerTable({ customers, isLoading }: CustomerTableProps) {
+export function CustomerTable({ customers, isLoading, showContact = true }: CustomerTableProps) {
   if (isLoading) return <LoadingState />;
   if (customers.length === 0) return <EmptyState />;
 
   return (
     <>
       <MobileCardList customers={customers} />
-      <DesktopTable customers={customers} />
+      <DesktopTable customers={customers} showContact={showContact} />
     </>
   );
 }

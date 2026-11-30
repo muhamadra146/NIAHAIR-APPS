@@ -8,7 +8,7 @@
 
 jest.mock('./appointment.repository');
 jest.mock('../../config/prisma', () => ({ invoice: { findFirst: jest.fn() } }));
-jest.mock('../../config/cloudinary', () => ({ uploader: { destroy: jest.fn() } }));
+jest.mock('../../common/utils/fileStorage', () => ({ ...jest.requireActual('../../common/utils/fileStorage'), remove: jest.fn().mockResolvedValue() }));
 jest.mock('../../middlewares/role.middleware', () => jest.fn((...roles) => {
   const mw = (req, res, next) => next();
   mw.roles = roles;

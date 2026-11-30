@@ -1,14 +1,12 @@
 import { useState, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Plus, Search, ArrowRight, Eye, Trash2, Link2, Clock } from "lucide-react";
+import { Plus, Search, Eye, Trash2, Link2, Clock } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Pagination } from "@/components/common/Pagination";
 import { EmptyState } from "@/components/common/EmptyState";
 import { filterInputCls } from "@/lib/ui-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CurrencyInput } from "@/components/ui/currency-input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,8 +14,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useAuthStore } from "@/stores/authStore";
 import { useViewOnly } from "@/hooks/useViewOnly";
 import { fetchCustomers } from "@/features/customer/api/customer.api";
-import { formatDate, formatCurrency, toWibDateStr } from "@/lib/utils";
+import { formatDate, formatCurrency } from "@/lib/utils";
 import { useDeposits, useCreateDeposit, useDeleteDeposit, useDepositSummary } from "../hooks";
+import { CreateDepositDialog, DepositCreatedDialog, type CreatedDeposit } from "../components/CreateDepositDialog";
 import type { DepositStatus, Deposit } from "../types";
 
 const ALL_STATUSES: DepositStatus[] = ["UNPAID", "PAID", "PARTIAL_USED", "USED", "CANCELLED", "REFUNDED"];
@@ -61,7 +60,7 @@ export function DepositListPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Deposit | null>(null);
   const filterTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [createdDeposit, setCreatedDeposit] = useState<{ id: string; name: string; amount: string; date: string } | null>(null);
+  const [createdDeposit, setCreatedDeposit] = useState<CreatedDeposit | null>(null);
 
   const isViewOnly = useViewOnly();
   const deleteMutation = useDeleteDeposit();
@@ -344,25 +343,11 @@ export function DepositListPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!createdDeposit} onOpenChange={(v) => { if (!v) setCreatedDeposit(null); }}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader><DialogTitle>Deposit Berhasil Dibuat</DialogTitle></DialogHeader>
-          <div className="py-2 space-y-1 text-sm">
-            <p className="text-muted-foreground">
-              Deposit untuk <span className="font-medium text-foreground">{createdDeposit?.name}</span> sebesar{" "}
-              <span className="font-medium text-foreground">{formatCurrency(createdDeposit?.amount ?? "0")}</span> berhasil dibuat.
-            </p>
-            <p className="text-muted-foreground mt-2">Lanjut catat pembayaran sekarang?</p>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setCreatedDeposit(null)}>Nanti</Button>
-            <Button onClick={() => { const d = createdDeposit!; setCreatedDeposit(null); navigate(`/deposits/${d.id}/pay?date=${d.date}`); }}>
-              <ArrowRight className="mr-1.5 h-4 w-4" />
-              Catat Pembayaran
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DepositCreatedDialog
+        deposit={createdDeposit}
+        onClose={() => setCreatedDeposit(null)}
+        onPay={(d) => { setCreatedDeposit(null); navigate(`/deposits/${d.id}/pay?date=${d.date}`); }}
+      />
     </PageContainer>
   );
 }
@@ -492,125 +477,5 @@ function DepositRow({ deposit, canDelete, onDelete }: {
         </div>
       </td>
     </tr>
-  );
-}
-
-// ── Create dialog ─────────────────────────────────────────────────────────────
-function CreateDepositDialog({
-  open, onOpenChange, onSubmit, isPending,
-}: {
-  open:         boolean;
-  onOpenChange: (v: boolean) => void;
-  onSubmit:     (customerId: string, customerName: string, amount: number, notes: string, payDate: string) => Promise<void>;
-  isPending:    boolean;
-}) {
-  const todayStr = toWibDateStr();
-  const [custSearch, setCustSearch]     = useState("");
-  const [custResults, setCustResults]   = useState<{ id: string; name: string; mobilePhone: string | null }[]>([]);
-  const [selectedCust, setSelectedCust] = useState<{ id: string; name: string } | null>(null);
-  const [amount, setAmount]             = useState("");
-  const [payDate, setPayDate]           = useState(todayStr);
-  const [notes, setNotes]               = useState("");
-  const [error, setError]               = useState<string | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  function reset() {
-    setCustSearch(""); setCustResults([]); setSelectedCust(null);
-    setAmount(""); setPayDate(todayStr); setNotes(""); setError(null);
-  }
-  function handleClose(v: boolean) { if (!v) reset(); onOpenChange(v); }
-
-  function handleCustSearch(e: React.ChangeEvent<HTMLInputElement>) {
-    const q = e.target.value; setCustSearch(q); setSelectedCust(null);
-    clearTimeout(timerRef.current);
-    if (q.length < 2) { setCustResults([]); return; }
-    timerRef.current = setTimeout(async () => {
-      const res = await fetchCustomers({ search: q, limit: 8 });
-      setCustResults((res.data as unknown as typeof custResults) ?? []);
-    }, 300);
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!selectedCust) { setError("Pilih customer"); return; }
-    const amt = parseFloat(amount);
-    if (isNaN(amt) || amt <= 0) { setError("Jumlah harus > 0"); return; }
-    setError(null);
-    try { await onSubmit(selectedCust.id, selectedCust.name, amt, notes, payDate); reset(); }
-    catch (err: unknown) { setError(err instanceof Error ? err.message : "Gagal membuat deposit"); }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl sm:rounded-2xl">
-        <DialogHeader><DialogTitle>Tambah Deposit</DialogTitle></DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
-          <div className="flex flex-col gap-1.5">
-            <Label>Customer *</Label>
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input
-                value={selectedCust ? selectedCust.name : custSearch}
-                onChange={handleCustSearch}
-                onClick={() => { if (selectedCust) { setSelectedCust(null); setCustSearch(""); } }}
-                placeholder="Cari customer..."
-                className="pl-8 rounded-xl border-slate-200 shadow-sm"
-              />
-            </div>
-            {!selectedCust && custResults.length > 0 && (
-              <div className="rounded-xl border border-slate-100 bg-white shadow-lg">
-                {custResults.map((c) => (
-                  <button key={c.id} type="button"
-                    onClick={() => { setSelectedCust(c); setCustSearch(""); setCustResults([]); }}
-                    className="w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50 first:rounded-t-xl last:rounded-b-xl transition-colors">
-                    <span className="font-medium">{c.name}</span>
-                    {c.mobilePhone && <span className="ml-2 text-xs text-slate-400">{c.mobilePhone}</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label>Jumlah *</Label>
-              <CurrencyInput
-                className="rounded-xl border-slate-200 shadow-sm"
-                value={amount}
-                onValueChange={setAmount}
-                placeholder="0"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Tanggal *</Label>
-              <Input
-                type="date"
-                value={payDate}
-                onChange={(e) => setPayDate(e.target.value)}
-                className="rounded-xl border-slate-200 shadow-sm"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>Catatan</Label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={2}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm transition-shadow focus:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-            />
-          </div>
-
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={() => handleClose(false)} className="flex-1 sm:flex-none">Batal</Button>
-            <Button type="submit" disabled={isPending} className="flex-1 sm:flex-none">
-              {isPending ? "Menyimpan…" : "Simpan"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

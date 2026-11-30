@@ -3,7 +3,7 @@ const { dailyPrefix, nextDailyNumber } = require("../../utils/dailyNumber");
 const { StatusCodes } = require("http-status-codes");
 const AppError        = require("../../common/errors/AppError");
 const prisma          = require("../../config/prisma");
-const cloudinary      = require("../../config/cloudinary");
+const fileStorage     = require("../../common/utils/fileStorage");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const { resolveOrderBy } = require("../../utils/sort");
 const { wibDayStart, wibDayEnd } = require("../../utils/date");
@@ -375,12 +375,12 @@ const deleteAppointmentById = async (id) => {
   const appointment = await findById(id);
   if (!appointment) throw new AppError("Booking tidak ditemukan", StatusCodes.NOT_FOUND);
 
-  // Hapus foto dari Cloudinary sebelum delete DB (best-effort, tidak membatalkan delete jika gagal)
+  // Hapus foto dari R2 sebelum delete DB (best-effort, tidak membatalkan delete jika gagal)
   const photos = await prisma.appointmentPhoto.findMany({
     where:  { appointmentId: id },
     select: { publicId: true },
   });
-  await Promise.allSettled(photos.map((p) => cloudinary.uploader.destroy(p.publicId)));
+  await Promise.allSettled(photos.map((p) => fileStorage.remove(p.publicId)));
 
   await prisma.$transaction([
     prisma.appointmentStaff.deleteMany({ where: { appointmentId: id } }),

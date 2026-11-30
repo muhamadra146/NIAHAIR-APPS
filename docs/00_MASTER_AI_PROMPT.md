@@ -4850,7 +4850,7 @@ Example.
 integrations/
 
 ├── accurate/
-├── cloudinary/
+├── r2/
 ├── whatsapp/
 ├── email/
 ├── payment/
@@ -4913,7 +4913,7 @@ ACCURATE_API_URL
 
 ACCURATE_TOKEN
 
-CLOUDINARY_URL
+R2_ACCESS_KEY_ID
 
 SMTP_HOST
 
@@ -5982,7 +5982,7 @@ Examples.
 - Accurate Online
 - Email
 - WhatsApp
-- Cloudinary
+- Cloudflare R2
 - Payment Gateway
 - AI Services
 

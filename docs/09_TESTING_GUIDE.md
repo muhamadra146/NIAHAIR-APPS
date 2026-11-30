@@ -579,7 +579,7 @@ Contoh.
 
 ✅ Email Service
 
-✅ Cloudinary
+✅ Cloudflare R2
 
 ✅ Accurate API
 
@@ -2475,7 +2475,7 @@ Seluruh layanan eksternal wajib diuji.
 | Integration | Required |
 |------------|----------|
 | Accurate Online | ✅ |
-| Cloudinary | ✅ |
+| Cloudflare R2 | ✅ |
 | Email SMTP | ✅ |
 | WhatsApp API | ✅ |
 | Telegram Bot | ✅ |
@@ -2761,7 +2761,7 @@ Prinsip utama.
 
 ✓ Pastikan aplikasi tetap stabil ketika layanan eksternal mengalami gangguan.
 
-Dengan standar ini, integrasi dengan layanan seperti Accurate Online, Cloudinary, WhatsApp, Email, dan Telegram dapat berjalan secara konsisten tanpa mengganggu operasional bisnis.
+Dengan standar ini, integrasi dengan layanan seperti Accurate Online, Cloudflare R2, WhatsApp, Email, dan Telegram dapat berjalan secara konsisten tanpa mengganggu operasional bisnis.
 
 # CHAPTER 10 — PERFORMANCE TESTING
 
@@ -2903,7 +2903,7 @@ Uji waktu respons layanan eksternal.
 Contoh.
 
 - Accurate
-- Cloudinary
+- Cloudflare R2
 - WhatsApp
 - Email
 
@@ -4092,7 +4092,7 @@ Pastikan.
 
 ☐ Accurate Online.
 
-☐ Cloudinary.
+☐ Cloudflare R2.
 
 ☐ Email.
 

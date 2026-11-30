@@ -19,23 +19,24 @@ export interface CustomerMembership {
   name: string;
 }
 
+// Kolom bertanda "?" tidak dikirim server untuk Staff Operasional (CRM-026: tanpa kontak & data pribadi)
 export interface Customer {
   id:                  string;
   customerNo:          string | null;
   name:                string;
-  mobilePhone:         string | null;
-  email:               string | null;
-  address:             string | null;
-  city:                string | null;
-  province:            string | null;
-  birthDate:           string | null;
+  mobilePhone?:        string | null;
+  email?:              string | null;
+  address?:            string | null;
+  city?:               string | null;
+  province?:           string | null;
+  birthDate?:          string | null;
   gender:              CustomerGender | null;
   membershipId:        string | null;
-  notes:               string | null;
+  notes?:              string | null;
   isActive:            boolean;
   accurateCustomerId:  number | null;
   syncStatus:          CustomerSyncStatus;
-  syncError:           string | null;
+  syncError?:          string | null;
   lastVisitAt:         string | null;
   lastSyncAt:          string | null;
   createdAt:           string;

@@ -23,6 +23,7 @@ import {
 } from "../constants";
 import type { CreateConsultationNoteInput, UnfilledInvoice } from "../types";
 import { canCreateNote, canModifyNote, missingOtherText } from "../permissions";
+import { noteTeamNames } from "../teamNames";
 import { toast } from "@/lib/toast";
 
 // ── Question ───────────────────────────────────────────────────────────────────
@@ -458,9 +459,9 @@ export function ConsultationFormPage() {
   const invoiceNo    = displayNote?.invoice?.invoiceNo ?? invoiceInfo?.invoiceNo ?? "—";
   const invoiceDate  = displayNote?.invoice?.invoiceDate ?? invoiceInfo?.invoiceDate ?? "";
   const services     = (displayNote?.invoice?.items ?? invoiceInfo?.items ?? []).map((i: any) => i.item.name).join(", ");
-  const stylists     = (displayNote?.invoice?.treatmentSessions ?? [])
-    .flatMap((s: any) => s.treatmentItems.flatMap((ti: any) => ti.assignments.map((a: any) => a.employee.name)))
-    .filter((v: string, i: number, arr: string[]) => arr.indexOf(v) === i).join(", ");
+  // Tim yang mengerjakan (Input Pekerjaan). Saat catatan pertama kali diisi biasanya belum ada,
+  // karena Input Pekerjaan baru bisa disimpan setelah Catatan Klien ada (COM-014).
+  const stylists     = noteTeamNames(displayNote?.invoice).join(", ");
 
   const initials = customerName.split(" ").map((w: string) => w[0]).slice(0, 2).join("").toUpperCase();
 

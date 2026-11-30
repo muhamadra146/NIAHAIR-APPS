@@ -36,7 +36,7 @@ export function toUpdateCustomerInput(v: CustomerFormValues, current: Customer):
     province:  (v.province ?? "").trim(),
     notes:     (v.notes ?? "").trim(),
   };
-  const currents: Record<(typeof OPTIONAL_FIELDS)[number], string | null> = {
+  const currents: Record<(typeof OPTIONAL_FIELDS)[number], string | null | undefined> = {
     email: current.email, birthDate: currentBirth, address: current.address,
     city: current.city, province: current.province, notes: current.notes,
   };

@@ -60,10 +60,13 @@ function CustomerSearchField({
   value,
   onChange,
   error,
+  selectedName,
 }: {
   value:    string;
   onChange: (customer: CustomerOption) => void;
   error?:   string;
+  /** Nama pelanggan yang sudah terpilih dari luar (mis. dibuka dari detail pelanggan) */
+  selectedName?: string;
 }) {
   const [displayName, setDisplayName] = useState("");
   const [results, setResults]         = useState<CustomerOption[]>([]);
@@ -74,7 +77,8 @@ function CustomerSearchField({
 
   useEffect(() => {
     if (!value) setDisplayName("");
-  }, [value]);
+    else if (selectedName) setDisplayName(selectedName);
+  }, [value, selectedName]);
 
   function handleInput(e: React.ChangeEvent<HTMLInputElement>) {
     const q = e.target.value;
@@ -156,9 +160,11 @@ interface CreateFormProps {
   onSubmit:     (values: CreateAppointmentFormValues, photos: PendingPhoto[], depositId: string | null) => void;
   isPending:    boolean;
   error?:       string | null;
+  /** Pelanggan sudah terpilih saat form dibuka (tombol "+ Booking" di detail pelanggan) */
+  preselectedCustomer?: { id: string; name: string; address?: string | null } | null;
 }
 
-export function AppointmentCreateForm({ open, onOpenChange, onSubmit, isPending, error }: CreateFormProps) {
+export function AppointmentCreateForm({ open, onOpenChange, onSubmit, isPending, error, preselectedCustomer }: CreateFormProps) {
   const { branchId } = useAuthStore();
 
   const {
@@ -199,7 +205,10 @@ export function AppointmentCreateForm({ open, onOpenChange, onSubmit, isPending,
 
   useEffect(() => {
     if (open) {
-      reset({ customerId: "", visitDate: "", startTime: "", endTime: "", type: "SALON", homeServiceAddress: "", notes: "", services: [], staffsBySlot: [] });
+      reset({
+        customerId: preselectedCustomer?.id ?? "", visitDate: "", startTime: "", endTime: "", type: "SALON",
+        homeServiceAddress: preselectedCustomer?.address ?? "", notes: "", services: [], staffsBySlot: [],
+      });
       setAvailableStaff([]);
       setStaffBySlot(EMPTY_SLOTS);
       setPendingPhotos((prev) => { prev.forEach((p) => URL.revokeObjectURL(p.preview)); return []; });
@@ -322,6 +331,7 @@ export function AppointmentCreateForm({ open, onOpenChange, onSubmit, isPending,
                 render={({ field }) => (
                   <CustomerSearchField
                     value={field.value}
+                    selectedName={preselectedCustomer?.id === field.value ? preselectedCustomer.name : undefined}
                     onChange={(customer) => {
                       setValue("customerId", customer.id, { shouldValidate: true });
                       const currentAddr = watch("homeServiceAddress");

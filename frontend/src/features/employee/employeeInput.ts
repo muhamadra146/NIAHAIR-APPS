@@ -85,3 +85,8 @@ export function fileTooLarge(file: File | null | undefined): boolean {
 export function uploadMsg(msg: string): string {
   return /ukuran file terlalu besar/i.test(msg) && !/MB/.test(msg) ? `${msg} (maksimal ${MAX_FILE_MB} MB)` : msg;
 }
+
+/** File KTP/kontrak berupa PDF? Link sementara R2 berakhiran ".pdf?X-Amz-…" (ADR-101) */
+export function isPdfUrl(url: string): boolean {
+  return /\.pdf($|\?)/i.test(url);
+}

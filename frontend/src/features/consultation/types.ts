@@ -51,6 +51,8 @@ export interface ConsultationNote {
           employee: { id: string; name: string; employeeCode: string };
           slotKey:  string | null;
         }>;
+        // Tim yang mengerjakan menurut Input Pekerjaan (hanya nama)
+        jobAssignments?: Array<{ employee: { id: string; name: string } }>;
       }>;
     }>;
   };

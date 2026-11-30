@@ -166,10 +166,11 @@ export function useApplyDeposit(invoiceId: string) {
 
 // ── Deposits ──────────────────────────────────────────────────────────────────
 
-export function useDeposits(params: DepositListParams = {}) {
+export function useDeposits(params: DepositListParams = {}, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey:       ["deposits", params],
     queryFn:        () => fetchDeposits(params),
+    enabled,
     staleTime:      0,
     refetchOnMount: true,
   });

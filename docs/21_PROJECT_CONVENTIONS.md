@@ -3551,7 +3551,7 @@ Hindari.
 Mock hanya digunakan untuk.
 
 - Accurate API.
-- Cloudinary.
+- Cloudflare R2.
 - WhatsApp.
 - Email.
 - Telegram.
@@ -3852,7 +3852,7 @@ JWT_SECRET
 
 ACCURATE_SECRET
 
-CLOUDINARY_SECRET
+R2_SECRET_ACCESS_KEY
 
 SMTP_PASSWORD
 ```

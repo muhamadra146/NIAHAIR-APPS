@@ -3,19 +3,17 @@ const AppError = require("../../common/errors/AppError");
 const { ROLES } = require("../../common/constants/role.constant");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const { resolveOrderBy } = require("../../utils/sort");
-const cloudinary = require("../../config/cloudinary");
+const fileStorage = require("../../common/utils/fileStorage");
 const divisionRepo   = require("../division/division.repository");
 const divisionAccess = require("../division/division.access");
 const { escapeLike } = require("../customer/customer.fields");
 
-// Deteksi resource_type dari URL Cloudinary (/raw/upload/ = file, sisanya = image)
-const deleteCloudinaryFile = async (publicId, url) => {
+const deleteStoredFile = async (publicId) => {
   if (!publicId) return;
-  const resourceType = url?.includes("/raw/upload/") ? "raw" : "image";
   try {
-    await cloudinary.uploader.destroy(publicId, { resource_type: resourceType, invalidate: true });
+    await fileStorage.remove(publicId);
   } catch {
-    // Non-critical — DB operation tetap lanjut walaupun Cloudinary gagal
+    // Non-critical — DB operation tetap lanjut walaupun R2 gagal
   }
 };
 
@@ -272,12 +270,12 @@ const uploadEmployeeFiles = async (id, { ktpFileUrl, ktpFilePublicId, contractFi
   if (!employee) throw new AppError("Karyawan tidak ditemukan", StatusCodes.NOT_FOUND);
   const data = {};
   if (ktpFileUrl) {
-    await deleteCloudinaryFile(employee.ktpFilePublicId, employee.ktpFileUrl);
+    await deleteStoredFile(employee.ktpFilePublicId);
     data.ktpFileUrl = ktpFileUrl;
     data.ktpFilePublicId = ktpFilePublicId;
   }
   if (contractFileUrl) {
-    await deleteCloudinaryFile(employee.contractFilePublicId, employee.contractFileUrl);
+    await deleteStoredFile(employee.contractFilePublicId);
     data.contractFileUrl = contractFileUrl;
     data.contractFilePublicId = contractFilePublicId;
   }
@@ -299,8 +297,8 @@ const deleteEmployee = async (id) => {
     throw new AppError("Karyawan sudah punya riwayat; nonaktifkan saja", StatusCodes.CONFLICT);
   }
   await Promise.all([
-    deleteCloudinaryFile(employee.ktpFilePublicId, employee.ktpFileUrl),
-    deleteCloudinaryFile(employee.contractFilePublicId, employee.contractFileUrl),
+    deleteStoredFile(employee.ktpFilePublicId),
+    deleteStoredFile(employee.contractFilePublicId),
   ]);
   return hardDelete(id);
 };

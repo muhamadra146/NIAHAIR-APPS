@@ -1,12 +1,10 @@
 'use strict';
 
 jest.mock('./employee.repository');
-jest.mock('../../config/cloudinary', () => ({
-  uploader: { destroy: jest.fn().mockResolvedValue({ result: 'ok' }) },
-}));
+jest.mock('../../common/utils/fileStorage', () => ({ remove: jest.fn().mockResolvedValue() }));
 
 const repo = require('./employee.repository');
-const cloudinary = require('../../config/cloudinary');
+const fileStorage = require('../../common/utils/fileStorage');
 const svc  = require('./employee.service');
 
 const EMPLOYEE = {
@@ -167,24 +165,34 @@ describe('deleteEmployee', () => {
     repo.hardDelete.mockResolvedValue(EMPLOYEE);
 
     const result = await svc.deleteEmployee('e1');
-    expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
+    expect(fileStorage.remove).not.toHaveBeenCalled();
     expect(repo.hardDelete).toHaveBeenCalledWith('e1');
     expect(result).toEqual(EMPLOYEE);
   });
 
-  test('removes KTP & contract files from Cloudinary before hardDelete', async () => {
+  test('hapus file KTP & kontrak di R2 sebelum hardDelete', async () => {
+    const ktp = 'employees/2026/11/0b6f2a52-1c1e-4b6e-9a1e-2f9d1c3e4a5b.jpg';
+    const ctr = 'employees/2026/11/1c7f3b63-2d2f-4c7f-8b2f-3a0e2d4f5b6c.pdf';
     repo.findById.mockResolvedValue({
       ...EMPLOYEE,
-      ktpFilePublicId: 'ktp1',
-      ktpFileUrl: 'https://res.cloudinary.com/x/image/upload/ktp1.jpg',
-      contractFilePublicId: 'ctr1',
-      contractFileUrl: 'https://res.cloudinary.com/x/raw/upload/ctr1.pdf',
+      ktpFilePublicId: ktp,      ktpFileUrl: `r2://${ktp}`,
+      contractFilePublicId: ctr, contractFileUrl: `r2://${ctr}`,
     });
     repo.hardDelete.mockResolvedValue(EMPLOYEE);
 
     await svc.deleteEmployee('e1');
-    expect(cloudinary.uploader.destroy).toHaveBeenCalledWith('ktp1', { resource_type: 'image', invalidate: true });
-    expect(cloudinary.uploader.destroy).toHaveBeenCalledWith('ctr1', { resource_type: 'raw', invalidate: true });
+    expect(fileStorage.remove).toHaveBeenCalledWith(ktp);
+    expect(fileStorage.remove).toHaveBeenCalledWith(ctr);
+    expect(repo.hardDelete).toHaveBeenCalledWith('e1');
+  });
+
+  test('R2 gagal menghapus → karyawan tetap dihapus (best-effort, perilaku lama)', async () => {
+    const ktp = 'employees/2026/11/0b6f2a52-1c1e-4b6e-9a1e-2f9d1c3e4a5b.jpg';
+    repo.findById.mockResolvedValue({ ...EMPLOYEE, ktpFilePublicId: ktp, ktpFileUrl: `r2://${ktp}` });
+    repo.hardDelete.mockResolvedValue(EMPLOYEE);
+    fileStorage.remove.mockRejectedValueOnce(new Error('R2 down'));
+
+    await svc.deleteEmployee('e1');
     expect(repo.hardDelete).toHaveBeenCalledWith('e1');
   });
 });

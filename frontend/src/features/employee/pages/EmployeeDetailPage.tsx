@@ -36,7 +36,7 @@ import { OmsetBonusTierTab } from "../../settings/components/omsetBonusTier/Omse
 import type { UpdateEmployeeFormValues, SalarySettingFormValues } from "../schemas/employee.schema";
 import type { SalarySetting } from "../types";
 import { PTKP_LABEL, TAX_EMPLOYMENT_LABEL } from "../types";
-import { branchesChanged, canEditBranchAccess, toUpdateEmployeeInput, uploadMsg } from "../employeeInput";
+import { branchesChanged, canEditBranchAccess, isPdfUrl, toUpdateEmployeeInput, uploadMsg } from "../employeeInput";
 
 // Edit profil karyawan — sama dengan backend employee.route EMPLOYEE_WRITE_ROLES
 const EMPLOYEE_WRITE_ROLES: string[] = ["SUPER_ADMIN", "OWNER", "MANAGER", "OFFICE"];
@@ -102,8 +102,7 @@ export function EmployeeDetailPage() {
   const [viewFile, setViewFile]   = useState<{ url: string; label: string } | null>(null);
 
   async function handleFileDownload(url: string, label: string) {
-    const isPdf = url.includes("/raw/upload/");
-    const filename = label.replace(/\s+/g, "_") + (isPdf ? ".pdf" : ".jpg");
+    const filename = label.replace(/\s+/g, "_") + (isPdfUrl(url) ? ".pdf" : ".jpg");
     try {
       const res = await fetch(url);
       if (!res.ok) throw new Error("fetch failed");
@@ -545,10 +544,11 @@ export function EmployeeDetailPage() {
           </DialogHeader>
           <div className="flex-1 overflow-hidden">
             {viewFile && (
-              viewFile.url.includes("/raw/upload/")
+              isPdfUrl(viewFile.url)
                 ? (
+                  // Dibuka langsung dari link sementara — tidak lewat penampil pihak ketiga
                   <iframe
-                    src={`https://docs.google.com/viewer?url=${encodeURIComponent(viewFile.url)}&embedded=true`}
+                    src={viewFile.url}
                     title={viewFile.label}
                     className="w-full h-full border-0"
                   />

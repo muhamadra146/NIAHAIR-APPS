@@ -1,15 +1,14 @@
 'use strict';
 
 jest.mock('./appointmentPhoto.repository');
-jest.mock('../../config/cloudinary', () => ({
-  uploader: { destroy: jest.fn() },
-}));
+jest.mock('../../common/utils/fileStorage', () => ({ remove: jest.fn() }));
 
-const repo      = require('./appointmentPhoto.repository');
-const cloudinary = require('../../config/cloudinary');
-const svc       = require('./appointmentPhoto.service');
+const repo        = require('./appointmentPhoto.repository');
+const fileStorage = require('../../common/utils/fileStorage');
+const svc         = require('./appointmentPhoto.service');
 
-const PHOTO = { id: 'ph1', appointmentId: 'a1', url: 'https://cdn/photo.jpg', publicId: 'photo_123', type: 'REFERENCE' };
+const KEY   = 'appointments/2026/11/0b6f2a52-1c1e-4b6e-9a1e-2f9d1c3e4a5b.jpg';
+const PHOTO = { id: 'ph1', appointmentId: 'a1', url: `r2://${KEY}`, publicId: KEY, type: 'REFERENCE' };
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -57,13 +56,21 @@ describe('deletePhoto', () => {
     await expect(svc.deletePhoto('x')).rejects.toMatchObject({ statusCode: 404 });
   });
 
-  test('destroys from cloudinary and removes from DB', async () => {
+  test('hapus file di R2 lalu data foto', async () => {
     repo.findById.mockResolvedValue(PHOTO);
-    cloudinary.uploader.destroy.mockResolvedValue({ result: 'ok' });
+    fileStorage.remove.mockResolvedValue(undefined);
     repo.remove.mockResolvedValue(undefined);
 
     await svc.deletePhoto('ph1');
-    expect(cloudinary.uploader.destroy).toHaveBeenCalledWith('photo_123');
+    expect(fileStorage.remove).toHaveBeenCalledWith(KEY);
     expect(repo.remove).toHaveBeenCalledWith('ph1');
+  });
+
+  test('INT-014: file gagal dihapus → data foto tetap ada', async () => {
+    repo.findById.mockResolvedValue(PHOTO);
+    fileStorage.remove.mockRejectedValue(new Error('R2 down'));
+
+    await expect(svc.deletePhoto('ph1')).rejects.toThrow('R2 down');
+    expect(repo.remove).not.toHaveBeenCalled();
   });
 });
