@@ -51,6 +51,50 @@ test('PPh 21 Desember menghitung setahun termasuk masa Januari di luar aplikasi 
   expect(withoutPrior.pph21).not.toBe(withPrior.pph21);
 });
 
+// Pilihan A (keputusan owner 2026-12-04): pembayaran terpisah di luar aplikasi pada masa yang sudah ada slip
+// aplikasinya. Contoh: karyawan gajian 14, aplikasi mulai 10 Maret 2027, THR 4.500.000 dibayar awal Maret di luar aplikasi.
+describe('pembayaran terpisah di masa yang sama (THR di luar aplikasi)', () => {
+  const slipItems = [
+    { type: 'INCOME', category: 'gaji', amount: '4500000' }, { type: 'INCOME', category: 'tunjangan', amount: '2650000' },
+    { type: 'DEDUCTION', category: 'bpjs_jht', amount: '90000' }, { type: 'DEDUCTION', category: 'bpjs_jp', amount: '45000' },
+  ];
+  const THR = (pph) => ({ id: 'pi3', employeeId: 'e1', taxPeriod: '2027-03', salary: '0', otherAllowance: '0', insurancePremium: '0', bonus: '4500000', pensionContribution: '0', pph21Withheld: String(pph) });
+  // Gaji Februari (14 Feb – 13 Mar) dibayar 14 Maret → masa Maret
+  const run = (items, priorSlips) => tax.computePayrollTax({
+    items, employer: { kes: 180000 }, periodEnd: new Date('2027-03-13T00:00:00Z'),
+    ptkpStatus: 'TK0', employmentType: 'PERMANENT', resignDate: null, setting: SETTING, priorSlips,
+  });
+
+  test('PPh slip = TER(gaji + THR) × total − PPh yang sudah dipotong di luar aplikasi', () => {
+    const alone    = run(slipItems, []);
+    // Pembanding: seolah THR dibayar lewat slip yang sama
+    const together = run([...slipItems, { type: 'INCOME', category: 'thr', amount: '4500000' }], []);
+    expect(alone).toMatchObject({ taxPeriod: '2027-03', taxGross: 7330000, pph21: 91625 });
+
+    const noTaxOutside = run(slipItems, [tax.priorIncomeAsSlip(THR(0))]);
+    expect(noTaxOutside.taxGross).toBe(7330000);                // bruto slip sendiri tidak berubah
+    expect(noTaxOutside.pph21).toBe(together.pph21);            // tarif dari total masa
+    expect(noTaxOutside.taxTerRate).toBe(together.taxTerRate);
+
+    const taxedOutside = run(slipItems, [tax.priorIncomeAsSlip(THR(225000))]);
+    expect(taxedOutside.pph21).toBe(together.pph21 - 225000);   // PPh THR yang sudah dipotong dikurangkan
+  });
+
+  test('laporan PPh 21 bulanan masa Maret: satu baris, bruto & PPh digabung', async () => {
+    const employee = { id: 'e1', name: 'Sari', employeeCode: 'EMP001', nikKtp: null, role: { name: 'Hairstylist' }, taxEmploymentType: 'PERMANENT' };
+    repo.findPph21ReportData.mockResolvedValue([{
+      id: 'p03', employee, taxPeriod: '2027-03', taxGross: '7330000', pph21: '300000', taxPtkpStatus: 'TK0', taxMethod: 'TER', taxTerRate: '2.5',
+      status: 'APPROVED', periodEnd: new Date('2027-03-13'), items: slipItems,
+    }]);
+    repo.findPriorIncomes.mockResolvedValue([PRIOR_JAN, THR(225000)]);
+
+    const { data: [row], totals } = await pph21.getMonthlyReport({ taxPeriod: '2027-03' });
+    expect(repo.findPriorIncomes).toHaveBeenCalledWith({ employeeIds: ['e1'], year: '2027' });
+    expect(row).toMatchObject({ document: 'BPMP', gross: 7330000 + 4500000, pph21: 300000 + 225000, outsideGross: 4500000, outsidePph21: 225000 });
+    expect(totals).toEqual({ gross: 11830000, pph21: 525000 });  // masa Januari (masa lain) tidak ikut
+  });
+});
+
 test('A1: masa Januari dari Gaji Sebelum Aplikasi ikut rincian & periode', async () => {
   const items = [
     { type: 'INCOME', category: 'gaji', amount: '4500000' }, { type: 'INCOME', category: 'tunjangan', amount: '2650000' },

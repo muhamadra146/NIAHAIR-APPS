@@ -27,11 +27,11 @@ const findEmployeeById = (id) =>
 const findEmployeesForImport = () =>
   prisma.employee.findMany({ select: { id: true, name: true, employeeCode: true } });
 
-/** Slip aplikasi di masa pajak yang sama (Gaji Sebelum Aplikasi tidak boleh bertabrakan) */
+/** Slip aplikasi di masa pajak yang sama (boleh hanya untuk pembayaran terpisah, mis. THR) */
 const findPayrollsInPeriods = (pairs) =>
   pairs.length === 0 ? Promise.resolve([]) : prisma.payroll.findMany({
     where:  { OR: pairs.map(({ employeeId, taxPeriod }) => ({ employeeId, taxPeriod })) },
-    select: { employeeId: true, taxPeriod: true, status: true },
+    select: { id: true, employeeId: true, taxPeriod: true, status: true, periodStart: true },
   });
 
 /** PPh 21 tahunan (masa terakhir) yang sudah disetujui/dibayar → data tahun itu dikunci */

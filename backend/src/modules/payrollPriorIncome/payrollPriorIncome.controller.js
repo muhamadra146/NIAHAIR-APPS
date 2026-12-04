@@ -21,8 +21,8 @@ const updateController = async (req, res, next) => {
 
 const removeController = async (req, res, next) => {
   try {
-    await svc.remove(req.params.id);
-    return success(res, null, "Gaji sebelum aplikasi dihapus");
+    // data.warnings: langkah untuk slip aplikasi di masa yang sama (Hitung Ulang)
+    return success(res, await svc.remove(req.params.id), "Gaji sebelum aplikasi dihapus");
   } catch (err) { next(err); }
 };
 

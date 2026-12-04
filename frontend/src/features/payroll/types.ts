@@ -97,6 +97,10 @@ export interface PriorIncome {
   createdAt:           string;
   employee:            { id: string; name: string; employeeCode: string };
   creator?:            { email: string; employee: { name: string } | null } | null;
+  /** Masa ini juga punya slip aplikasi → baris ini pembayaran terpisah (mis. THR) */
+  appSlipInSameMasa?:  boolean;
+  /** Hanya pada respons simpan / ubah / hapus: langkah untuk slip aplikasi di masa yang sama */
+  warnings?:           string[];
 }
 
 export interface PriorIncomeListResult {
@@ -108,6 +112,17 @@ export interface PriorIncomeInput extends PriorIncomeAmounts {
   employeeId: string;
   taxPeriod:  string;
   notes:      string | null;
+  /** Konfirmasi pembayaran terpisah di masa yang sudah ada slip aplikasinya */
+  separatePayment?: boolean;
+}
+
+/** Gaji Sebelum Aplikasi di masa pajak yang sama dengan slip (detail payroll) */
+export interface PriorIncomeSameMasa {
+  id:            string;
+  taxPeriod:     string;
+  gross:         number;
+  pph21Withheld: number;
+  notes:         string | null;
 }
 
 export type PriorIncomeUpdateInput = PriorIncomeAmounts & { notes: string | null };
@@ -177,6 +192,8 @@ export interface Payroll {
   items:  PayrollItem[];
   /** Koreksi komponen otomatis (PAY-040) — hanya pada detail */
   overrides?: PayrollOverride[];
+  /** Pembayaran terpisah di luar aplikasi pada masa pajak yang sama (PAY-041) — hanya pada detail */
+  priorIncomesSameMasa?: PriorIncomeSameMasa[];
   commissionBreakdown?: CommissionBreakdownItem[];
   /** Hanya pada respons generate: celah periode dari payroll sebelumnya */
   warnings?: string[];
@@ -292,6 +309,9 @@ export interface Pph21MonthlyRow {
   terRate:         number | null;
   gross:           number;
   pph21:           number;
+  /** Bagian yang dibayar di luar aplikasi pada masa ini (PAY-041, sudah termasuk di gross & pph21) */
+  outsideGross?:   number;
+  outsidePph21?:   number;
   withholdingDate: string;
   slipCount:       number;
   statuses:        PayrollStatus[];

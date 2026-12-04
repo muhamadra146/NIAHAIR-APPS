@@ -339,11 +339,36 @@ const getAll = async ({ page = 1, limit = 20, employeeId, branchId, status, year
   return { data: await withAccurateSync(rows), meta: paginationMeta(total, page, limit) };
 };
 
+/**
+ * Gaji Sebelum Aplikasi di masa pajak yang sama dengan slip (PAY-041 — pembayaran terpisah, mis. THR
+ * di luar aplikasi). PPh 21 slip ini dihitung dari total masa itu.
+ */
+const findPriorIncomesSameMasa = async (employeeId, taxPeriod) => {
+  if (!taxPeriod) return [];
+  const rows = (await repo.findPriorIncomes({ employeeId, year: taxPeriod.slice(0, 4) })) ?? [];
+  return rows.filter((r) => r.taxPeriod === taxPeriod);
+};
+
+const priorIncomeGross = (r) => ["salary", "otherAllowance", "insurancePremium", "bonus"].reduce((s, k) => s + Number(r[k] ?? 0), 0);
+
+const sameMasaWarning = (rows) => {
+  if (rows.length === 0) return null;
+  const gross = rows.reduce((s, r) => s + priorIncomeGross(r), 0);
+  return `Masa pajak slip ini juga punya Gaji Sebelum Aplikasi (bruto Rp ${gross.toLocaleString("id-ID")}). `
+    + "PPh 21 dihitung dari total keduanya — pastikan isinya hanya pembayaran terpisah (mis. THR), bukan gaji yang sama, agar tidak dobel.";
+};
+
 const getById = async (id) => {
   const payroll = await repo.findById(id);
   if (!payroll) throw new AppError("Payroll tidak ditemukan", StatusCodes.NOT_FOUND);
   const [withSync] = await withAccurateSync([payroll]);
-  return withSync;
+  const sameMasa = await findPriorIncomesSameMasa(payroll.employeeId, payroll.taxPeriod);
+  return {
+    ...withSync,
+    priorIncomesSameMasa: sameMasa.map((r) => ({
+      id: r.id, taxPeriod: r.taxPeriod, gross: priorIncomeGross(r), pph21Withheld: Number(r.pph21Withheld ?? 0), notes: r.notes ?? null,
+    })),
+  };
 };
 
 /**
@@ -533,7 +558,9 @@ const generate = async ({ employeeId, branchId, yearMonth, payDay, periodStart: 
    return created;
   });
 
-  return { ...payroll, commissionBreakdown: buildCommissionBreakdown(commissions), warnings };
+  // Gaji Sebelum Aplikasi di masa yang sama (PAY-041) → ingatkan agar tidak dobel
+  const sameMasa = sameMasaWarning(await findPriorIncomesSameMasa(employeeId, taxFields.taxPeriod));
+  return { ...payroll, commissionBreakdown: buildCommissionBreakdown(commissions), warnings: sameMasa ? [...(warnings ?? []), sameMasa] : warnings };
 };
 
 const recalculate = async (id, userId) => {

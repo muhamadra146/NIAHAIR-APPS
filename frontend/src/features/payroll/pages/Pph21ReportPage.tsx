@@ -301,9 +301,20 @@ export function Pph21ReportPage() {
                             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{r.document}</span>
                           </td>
                           <td className={`${tdCls} text-xs tabular-nums`}>{r.taxObjectCode}</td>
-                          <td className={`${tdCls} text-right tabular-nums`}>{fmtRp(r.gross)}</td>
+                          <td className={`${tdCls} text-right tabular-nums`}>
+                            {fmtRp(r.gross)}
+                            {/* Pembayaran terpisah di luar aplikasi pada masa ini (PAY-041, mis. THR) — sudah termasuk */}
+                            {(r.outsideGross ?? 0) > 0 && (
+                              <p className="text-[11px] font-normal text-amber-700">termasuk di luar aplikasi {fmtRp(r.outsideGross!)}</p>
+                            )}
+                          </td>
                           <td className={`${tdCls} text-right tabular-nums`}>{r.method === "ANNUAL" ? "Tahunan" : pct(r.terRate)}</td>
-                          <td className={`${tdCls} text-right tabular-nums font-semibold`}>{fmtRp(r.pph21)}</td>
+                          <td className={`${tdCls} text-right tabular-nums font-semibold`}>
+                            {fmtRp(r.pph21)}
+                            {(r.outsidePph21 ?? 0) > 0 && (
+                              <p className="text-[11px] font-normal text-amber-700">termasuk di luar aplikasi {fmtRp(r.outsidePph21!)}</p>
+                            )}
+                          </td>
                           <td className={`${tdCls} text-xs`}>{fmtDate(r.withholdingDate)}</td>
                         </tr>
                       ))}

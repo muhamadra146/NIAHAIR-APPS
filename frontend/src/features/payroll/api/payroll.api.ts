@@ -114,8 +114,9 @@ export const updatePriorIncome = async (id: string, input: PriorIncomeUpdateInpu
   return data.data;
 };
 
-export const deletePriorIncome = async (id: string): Promise<void> => {
-  await api.delete(`/payroll-prior-incomes/${id}`);
+export const deletePriorIncome = async (id: string): Promise<{ warnings?: string[] } | null> => {
+  const { data } = await api.delete<ApiResponse<{ warnings?: string[] } | null>>(`/payroll-prior-incomes/${id}`);
+  return data.data;
 };
 
 export const importPriorIncomes = async (rows: Record<string, string | number | null>[]): Promise<{ count: number }> => {

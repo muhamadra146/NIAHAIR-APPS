@@ -34,7 +34,8 @@ describe('validasi', () => {
     expect(normalizeTaxPeriod('1/2027')).toBe('2027-01');
     const r = safeParse(createPriorIncomeSchema, { employeeId: 'e1', taxPeriod: '01/2027', salary: 'Rp 4.500.000', pph21Withheld: '91625' });
     expect(r.success).toBe(true);
-    expect(r.output).toMatchObject({ taxPeriod: '2027-01', salary: 4500000, otherAllowance: 0, pph21Withheld: 91625 });
+    expect(r.output).toMatchObject({ taxPeriod: '2027-01', salary: 4500000, otherAllowance: 0, pph21Withheld: 91625, separatePayment: false });
+    expect(safeParse(createPriorIncomeSchema, { employeeId: 'e1', taxPeriod: '2027-03', separatePayment: true }).output.separatePayment).toBe(true);
   });
 
   test('masa salah format / angka negatif / bukan angka → ditolak', () => {
@@ -57,9 +58,11 @@ describe('simpan', () => {
     await expect(svc.create({ ...JANUARI, taxPeriod: '2027-04' }, 'u1')).rejects.toMatchObject({ statusCode: 422, message: 'Masa pajak tidak boleh di masa depan' });
   });
 
-  test('masa yang sudah ada slip gajinya di aplikasi → ditolak (tidak boleh dobel)', async () => {
-    repo.findPayrollsInPeriods.mockResolvedValue([{ employeeId: 'e1', taxPeriod: '2027-01', status: 'PAID' }]);
-    await expect(svc.create(JANUARI, 'u1')).rejects.toMatchObject({ statusCode: 422, message: expect.stringContaining('sudah ada slip gaji di aplikasi') });
+  test('masa yang sudah ada slip gajinya di aplikasi, tanpa centang "Pembayaran terpisah" → ditolak (tidak boleh dobel)', async () => {
+    repo.findPayrollsInPeriods.mockResolvedValue([{ id: 'p1', employeeId: 'e1', taxPeriod: '2027-01', status: 'PAID', periodStart: new Date('2026-12-14') }]);
+    await expect(svc.create(JANUARI, 'u1')).rejects.toMatchObject({
+      statusCode: 422, message: expect.stringContaining('sudah ada slip gaji di aplikasi (Gaji Desember 2026)'),
+    });
     expect(repo.create).not.toHaveBeenCalled();
   });
 
@@ -76,6 +79,50 @@ describe('simpan', () => {
   test('karyawan & masa yang sama sudah diisi → ditolak', async () => {
     repo.findExistingPairs.mockResolvedValue([{ employeeId: 'e1', taxPeriod: '2027-01' }]);
     await expect(svc.create(JANUARI, 'u1')).rejects.toMatchObject({ message: expect.stringContaining('sudah diisi') });
+  });
+});
+
+// Pilihan A (keputusan owner 2026-12-04): pembayaran terpisah di luar aplikasi (mis. THR) di masa yang sudah
+// ada slip aplikasinya — contoh karyawan gajian 14, aplikasi mulai 10 Maret, THR dibayar awal Maret di luar aplikasi.
+describe('pembayaran terpisah di masa yang ada slip aplikasi', () => {
+  const THR_MARET = { employeeId: 'e1', taxPeriod: '2027-03', bonus: 4500000, pph21Withheld: 225000, notes: 'THR Idul Fitri 2027', separatePayment: true };
+  const slip = (status) => ({ id: 'p1', employeeId: 'e1', taxPeriod: '2027-03', status, periodStart: new Date('2027-02-14') });
+
+  test('dicentang → tersimpan + langkah untuk slip Draft / Menunggu / Disetujui', async () => {
+    for (const [status, text] of [
+      ['DRAFT', 'Klik Hitung Ulang di slip Gaji Februari 2027'],
+      ['PENDING_APPROVAL', 'Kembalikan slip Gaji Februari 2027 ke Draft lalu Hitung Ulang'],
+      ['APPROVED', 'dibetulkan otomatis di PPh 21 tahunan'],
+    ]) {
+      repo.findPayrollsInPeriods.mockResolvedValue([slip(status)]);
+      const r = await svc.create(THR_MARET, 'u1');
+      expect(r).toMatchObject({ gross: 4500000, appSlipInSameMasa: true, warnings: [expect.stringContaining(text)] });
+    }
+    expect(repo.create).toHaveBeenCalledWith(expect.not.objectContaining({ separatePayment: expect.anything() }));
+  });
+
+  test('masa tanpa slip aplikasi → tidak ada peringatan', async () => {
+    const r = await svc.create(JANUARI, 'u1');
+    expect(r).toMatchObject({ appSlipInSameMasa: false, warnings: [] });
+  });
+
+  test('ubah / hapus baris di masa yang ada slip Draft → diingatkan Hitung Ulang', async () => {
+    repo.findById.mockResolvedValue({ id: 'pi9', ...THR_MARET });
+    repo.update.mockImplementation(async (id, d) => ({ id, ...THR_MARET, ...d }));
+    repo.findPayrollsInPeriods.mockResolvedValue([slip('DRAFT')]);
+    expect((await svc.update('pi9', { bonus: 5000000 })).warnings).toEqual([expect.stringContaining('Hitung Ulang')]);
+    expect((await svc.remove('pi9')).warnings).toEqual([expect.stringContaining('Hitung Ulang')]);
+    expect(repo.remove).toHaveBeenCalledWith('pi9');
+  });
+
+  test('daftar menandai baris yang masanya juga punya slip aplikasi', async () => {
+    repo.findAll.mockResolvedValue([
+      { id: 'a', employeeId: 'e1', taxPeriod: '2027-01', salary: 1, employee: SARI },
+      { id: 'b', employeeId: 'e1', taxPeriod: '2027-03', bonus: 2, employee: SARI },
+    ]);
+    repo.findPayrollsInPeriods.mockResolvedValue([slip('PAID')]);
+    const { data } = await svc.list({ year: '2027' });
+    expect(data.map((r) => [r.id, r.appSlipInSameMasa])).toEqual([['a', false], ['b', true]]);
   });
 });
 
@@ -104,7 +151,8 @@ describe('impor Excel', () => {
     expect(err.errors).toEqual(expect.arrayContaining([
       { row: 3, field: 'Masa Pajak', message: 'Karyawan & masa yang sama dengan baris 2' },
       { row: 4, field: 'Kode Karyawan', message: 'Karyawan dengan kode EMP999 tidak ditemukan' },
-      { row: 5, field: 'Masa Pajak', message: expect.stringContaining('Budi: Masa Februari 2027 sudah ada slip gaji di aplikasi') },
+      // Pembayaran terpisah di masa yang ada slip aplikasi tidak lewat impor — dikonfirmasi satu per satu
+      { row: 5, field: 'Masa Pajak', message: expect.stringMatching(/Budi: Masa Februari 2027 sudah ada slip gaji di aplikasi\. Bila ini pembayaran terpisah .*tombol Tambah/) },
       { row: 6, field: 'Gaji', message: 'Gaji harus berupa angka' },
       { row: 7, field: 'Kode Karyawan', message: 'Baris contoh dari template belum dihapus' },
     ]));

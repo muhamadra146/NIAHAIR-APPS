@@ -703,6 +703,26 @@ function PayrollDetail({ payroll, onBack }: { payroll: Payroll; onBack: () => vo
         </div>
       )}
 
+      {/* Pembayaran terpisah di luar aplikasi pada masa yang sama (PAY-041, mis. THR) */}
+      {(payroll.priorIncomesSameMasa?.length ?? 0) > 0 && payroll.taxPeriod && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <span className="font-semibold">Masa {fmtTaxPeriod(payroll.taxPeriod)} juga punya Gaji Sebelum Aplikasi</span>
+          {" "}(dibayar di luar aplikasi):
+          <ul className="mt-1 list-disc pl-5 text-xs">
+            {payroll.priorIncomesSameMasa!.map((r) => (
+              <li key={r.id}>
+                Bruto {fmtRp(r.gross)} · PPh 21 dipotong {fmtRp(r.pph21Withheld)}{r.notes ? ` · ${r.notes}` : ""}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs">
+            PPh 21 slip ini dihitung dari total keduanya (tarif TER dari total bruto masa itu, dikurangi PPh yang sudah dipotong di luar aplikasi).
+            Pastikan isinya hanya pembayaran terpisah (mis. THR), bukan gaji yang sama.
+            {payroll.status === "DRAFT" && " Bila data itu baru diisi / diubah, klik Hitung Ulang."}
+          </p>
+        </div>
+      )}
+
       {/* PPh 21 (PAY-037) */}
       {payroll.taxPeriod && payroll.taxPtkpStatus && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 flex flex-wrap gap-x-6 gap-y-1">

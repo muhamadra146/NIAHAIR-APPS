@@ -5904,14 +5904,24 @@ Bruto masa itu = Gaji + Tunjangan Lainnya + Premi + Bonus / THR.
 **Aturan:**
 - Diisi Finance, Owner, Super Admin — satu per satu atau **impor Excel** (template bisa diunduh; semua atau tidak sama sekali, kesalahan dilaporkan per baris & kolom).
 - Hanya masa mulai **Januari 2027** (PPh 21 di aplikasi, PAY-037) dan tidak di masa depan.
-- Satu karyawan satu masa hanya satu baris. Masa yang sudah ada slip gajinya di aplikasi **ditolak** (tidak boleh dobel).
+- Satu karyawan satu masa hanya satu baris.
+- **Masa yang sudah ada slip gajinya di aplikasi** (keputusan owner 2026-12-04, pilihan A): boleh diisi **hanya untuk pembayaran terpisah** yang dibayar di luar aplikasi pada masa itu (mis. THR), dan wajib dicentang **"Pembayaran terpisah"**; tanpa centang ditolak (gaji yang sama tidak boleh dobel). Lewat impor Excel ditolak — diisi satu per satu dengan tombol Tambah.
+  - PPh 21 slip aplikasi masa itu dihitung dari **total** masa: tarif TER dari total bruto (slip + pembayaran terpisah) × total − PPh yang sudah dipotong di luar aplikasi. Di masa terakhir (Desember / resign) keduanya ikut hitung ulang setahun.
+  - Setelah menambah / mengubah / menghapus baris seperti ini, aplikasi mengingatkan: slip Draft → Hitung Ulang; slip Menunggu Persetujuan → Kembalikan ke Draft lalu Hitung Ulang; slip yang sudah disetujui → selisih PPh dibetulkan otomatis di PPh 21 tahunan (masa terakhir).
+  - Saat slip dibuat di masa yang sudah ada Gaji Sebelum Aplikasi, muncul peringatan agar tidak dobel; detail slip menampilkan bruto & PPh pembayaran terpisah tersebut.
 - Setelah slip masa terakhir (PPh 21 tahunan) karyawan itu **disetujui / dibayar**, data tahun itu terkunci (tambah, ubah, hapus ditolak) — kembalikan slip ke Draft dulu.
-- Dipakai **hanya** untuk: hitung ulang PPh 21 masa terakhir (Desember / resign) dan Laporan PPh 21 tab A1 (rincian, masa awal, PPh dipotong sebelumnya). **Tidak** dibayar ulang, **tidak** dijurnal ke Accurate, **tidak** masuk Rekap Penghasilan, Laporan BPJS, atau laporan PPh 21 bulanan (bukti potong bulanan masa itu sudah dilaporkan di luar aplikasi).
+- Dipakai **hanya** untuk: hitung ulang PPh 21 masa terakhir (Desember / resign) dan Laporan PPh 21 tab A1 (rincian, masa awal, PPh dipotong sebelumnya). **Tidak** dibayar ulang, **tidak** dijurnal ke Accurate, **tidak** masuk Rekap Penghasilan atau Laporan BPJS. Laporan PPh 21 bulanan: masa tanpa slip aplikasi **tidak** ikut (bukti potong bulanannya sudah dilaporkan di luar aplikasi); masa yang juga punya slip aplikasi → bruto & PPh pembayaran terpisah **digabung** ke baris karyawan itu (satu bukti potong per karyawan per masa).
 
 **Contoh (panduan owner):** Sari, TK/0, tanggal gajian 1, aplikasi dipakai mulai 10 Januari 2027.
 - Gaji Desember 2026 dibayar 1 Januari 2027 di luar aplikasi → isi Gaji Sebelum Aplikasi masa **Januari 2027**: Gaji 4.500.000, Tunjangan Lainnya 2.650.000, Premi 180.000, Iuran JHT + JP 135.000, PPh 21 Dipotong 91.625.
 - Gaji Januari 2027 (periode 1–31 Jan, dibayar 1 Feb) dibuat di aplikasi: 1–9 Jan tanpa absensi → koreksi Uang Makan, Transport, Potongan Alpha (PAY-040) dan tambah item **Komisi sebelum aplikasi** untuk komisi 1–9 Jan (PAY-038).
 - Desember 2027: PPh 21 tahunan menghitung 12 masa (Januari dari Gaji Sebelum Aplikasi + 11 slip aplikasi).
+
+**Contoh mulai di tengah tahun:** aplikasi dipakai mulai 10 Maret 2027.
+- Gajian tgl 1 & 7: masa Januari, Februari, Maret → Gaji Sebelum Aplikasi (gaji bulan sebelumnya dibayar 1 / 7 Maret di luar aplikasi). Slip transisi = Gaji Maret (masa April).
+- Gajian tgl 14: masa Januari & Februari → Gaji Sebelum Aplikasi. Slip transisi = Gaji Februari (14 Feb – 13 Mar, dibayar 14 Maret = masa Maret); 14 Feb – 9 Mar dikoreksi (PAY-040).
+- THR yang dibayar di luar aplikasi awal Maret: gajian tgl 1 & 7 → kolom Bonus / THR baris masa Maret; gajian tgl 14 → baris masa Maret dengan centang **Pembayaran terpisah** (masa itu ada slip aplikasi).
+- Karyawan yang keluar **sebelum** aplikasi dipakai tidak punya slip aplikasi → A1-nya dibuat di luar aplikasi.
 
 ---
 

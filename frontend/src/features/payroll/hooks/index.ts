@@ -174,8 +174,10 @@ const PRIOR_QK = "payrollPriorIncomes";
 
 const invalidatePrior = (qc: ReturnType<typeof useQueryClient>) => {
   qc.invalidateQueries({ queryKey: [PRIOR_QK] });
-  // Laporan A1 ikut berubah
+  // Laporan PPh 21 & detail slip di masa yang sama ikut berubah
   qc.invalidateQueries({ queryKey: ["pph21Annual"] });
+  qc.invalidateQueries({ queryKey: ["pph21Monthly"] });
+  qc.invalidateQueries({ queryKey: [QK] });
 };
 
 export const usePriorIncomes = (params: { year: string; employeeId?: string }) =>

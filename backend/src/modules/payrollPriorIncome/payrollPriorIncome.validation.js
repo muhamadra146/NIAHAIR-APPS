@@ -1,6 +1,6 @@
 // Gaji Sebelum Aplikasi (PAY-041, keputusan owner 2026-12-04).
 // Ringkasan gaji yang dibayar di luar aplikasi per karyawan per masa pajak, mengikuti baris A1.
-const { object, string, number, pipe, optional, nullable, unknown, transform, check, trim, toUpperCase, minLength, maxLength, minValue, integer, array, record } = require("valibot");
+const { object, string, number, boolean, pipe, optional, nullable, unknown, transform, check, trim, toUpperCase, minLength, maxLength, minValue, integer, array, record } = require("valibot");
 const { parseImportRows, parseNumberCell } = require("../../common/utils/importRows");
 
 const IMPORT_MAX_ROWS = 1000;
@@ -47,6 +47,8 @@ const createPriorIncomeSchema = object({
   taxPeriod:  TAX_PERIOD,
   ...AMOUNTS,
   notes:      NOTES,
+  // Konfirmasi: masa ini sudah ada slip aplikasi dan yang diisi adalah pembayaran TERPISAH (mis. THR) — keputusan owner 2026-12-04
+  separatePayment: optional(boolean("Pembayaran terpisah harus ya/tidak"), false),
 });
 
 const updatePriorIncomeSchema = object({ ...AMOUNTS, notes: NOTES });

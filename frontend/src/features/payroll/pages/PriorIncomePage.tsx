@@ -42,6 +42,9 @@ const AMOUNT_FIELDS: { key: keyof PriorIncomeAmounts; label: string; hint: strin
   { key: "pph21Withheld",       label: "PPh 21 Dipotong",       hint: "PPh 21 yang sudah dipotong & disetor untuk masa ini" },
 ];
 
+/** Langkah untuk slip aplikasi di masa yang sama (Hitung Ulang) — tampil cukup lama agar terbaca */
+const showWarnings = (warnings?: string[]) => warnings?.forEach((w) => toast.warning(w, { duration: 10000 }));
+
 const filterCls =
   "h-9 rounded-xl border border-slate-200 bg-white shadow-sm text-sm transition-shadow hover:shadow-md focus:outline-none focus:ring-2 focus:ring-ring/30";
 const thCls = "px-3 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap";
@@ -65,6 +68,8 @@ function PriorIncomeFormDialog({ row, employees, maxPeriod, onClose }: FormProps
   const [amounts, setAmounts] = useState<Record<keyof PriorIncomeAmounts, string>>(() =>
     Object.fromEntries(AMOUNT_FIELDS.map((f) => [f.key, row ? String(num(row[f.key])) : ""])) as Record<keyof PriorIncomeAmounts, string>);
   const [notes, setNotes] = useState(row?.notes ?? "");
+  // Masa yang sudah ada slip aplikasinya: hanya pembayaran terpisah (mis. THR), wajib dicentang
+  const [separatePayment, setSeparatePayment] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isPending = createMut.isPending || updateMut.isPending;
 
@@ -85,9 +90,11 @@ function PriorIncomeFormDialog({ row, employees, maxPeriod, onClose }: FormProps
     setError(null);
     try {
       const payload = { ...values, notes: notes.trim() || null };
-      if (row) await updateMut.mutateAsync({ id: row.id, input: payload });
-      else     await createMut.mutateAsync({ ...payload, employeeId, taxPeriod });
+      const saved = row
+        ? await updateMut.mutateAsync({ id: row.id, input: payload })
+        : await createMut.mutateAsync({ ...payload, employeeId, taxPeriod, separatePayment });
       toast.success(row ? "Data diperbarui" : "Data disimpan");
+      showWarnings(saved.warnings);
       onClose();
     } catch (e) {
       setError(apiError(e, "Gagal menyimpan"));
@@ -142,6 +149,22 @@ function PriorIncomeFormDialog({ row, employees, maxPeriod, onClose }: FormProps
             <Label className="text-xs" htmlFor="prior-notes">Catatan</Label>
             <Input id="prior-notes" maxLength={200} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="cth: Gaji Desember 2026, dibayar 1 Jan 2027" />
           </div>
+
+          {row ? (
+            row.appSlipInSameMasa && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Pembayaran terpisah: masa ini juga punya slip gaji di aplikasi. Setelah diubah, hitung ulang slip itu bila masih Draft.
+              </p>
+            )
+          ) : (
+            <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <input type="checkbox" className="mt-0.5" checked={separatePayment} onChange={(e) => setSeparatePayment(e.target.checked)} />
+              <span>
+                <strong>Pembayaran terpisah</strong> — centang HANYA bila masa ini sudah ada slip gaji di aplikasi dan yang diisi adalah
+                pembayaran lain yang dibayar di luar aplikasi (mis. THR). Gaji yang sama jangan diisi dua kali.
+              </span>
+            </label>
+          )}
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
         <DialogFooter>
@@ -209,6 +232,7 @@ export function PriorIncomePage() {
             <p>Isi <strong>hanya</strong> masa pajak yang gajinya dibayar di luar aplikasi, mulai masa Januari 2027. Masa pajak = bulan gaji <strong>dibayar</strong>, bukan bulan kerja.</p>
             <p>Contoh: aplikasi dipakai mulai 10 Januari 2027. Gaji Desember 2026 sudah dibayar 1 Januari 2027 di luar aplikasi → isi satu baris masa <strong>Januari 2027</strong> dari slip & bukti potong bulanannya.</p>
             <p>Data ini tidak dibayar ulang dan tidak dikirim ke Accurate. Dipakai otomatis saat slip masa terakhir dihitung (Desember / resign) dan di Laporan PPh 21 tab A1. Setelah PPh 21 tahunan disetujui, data tahun itu terkunci.</p>
+            <p>Masa yang sudah ada slip gaji di aplikasi: isi hanya <strong>pembayaran terpisah</strong> yang dibayar di luar aplikasi (mis. THR) dan centang "Pembayaran terpisah". PPh 21 slip masa itu dihitung dari total keduanya — klik Hitung Ulang di slipnya bila masih Draft.</p>
           </div>
         </div>
 
@@ -254,7 +278,15 @@ export function PriorIncomePage() {
                       <p className="font-medium text-slate-800">{r.employee.name}</p>
                       <p className="text-xs text-slate-400">{r.employee.employeeCode}</p>
                     </td>
-                    <td className={tdCls}>{fmtTaxPeriod(r.taxPeriod)}</td>
+                    <td className={tdCls}>
+                      <p>{fmtTaxPeriod(r.taxPeriod)}</p>
+                      {r.appSlipInSameMasa && (
+                        <span className="mt-0.5 inline-block rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"
+                          title="Masa ini juga punya slip gaji di aplikasi — PPh 21 slip itu dihitung dari total">
+                          Pembayaran terpisah
+                        </span>
+                      )}
+                    </td>
                     {AMOUNT_FIELDS.slice(0, 4).map((f) => <td key={f.key} className={`${tdCls} text-right tabular-nums`}>{fmtRp(num(r[f.key]))}</td>)}
                     <td className={`${tdCls} text-right tabular-nums font-semibold`}>{fmtRp(num(r.gross))}</td>
                     {AMOUNT_FIELDS.slice(4).map((f) => <td key={f.key} className={`${tdCls} text-right tabular-nums`}>{fmtRp(num(r[f.key]))}</td>)}
@@ -306,8 +338,9 @@ export function PriorIncomePage() {
               onClick={async () => {
                 if (!deleting) return;
                 try {
-                  await deleteMut.mutateAsync(deleting.id);
+                  const res = await deleteMut.mutateAsync(deleting.id);
                   toast.success("Data dihapus");
+                  showWarnings(res?.warnings);
                   setDeleting(null);
                 } catch (e) {
                   toast.error(apiError(e, "Gagal menghapus"));

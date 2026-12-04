@@ -44,12 +44,25 @@ describe('getAll', () => {
 describe('getById', () => {
   test('returns payroll when found', async () => {
     repo.findById.mockResolvedValue(PAYROLL_DRAFT);
-    await expect(svc.getById('pr1')).resolves.toEqual(PAYROLL_DRAFT);
+    // Slip tanpa masa pajak → tidak ada Gaji Sebelum Aplikasi di masa yang sama (PAY-041)
+    await expect(svc.getById('pr1')).resolves.toEqual({ ...PAYROLL_DRAFT, priorIncomesSameMasa: [] });
   });
 
   test('throws 404 when not found', async () => {
     repo.findById.mockResolvedValue(null);
     await expect(svc.getById('x')).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  // PAY-041 pilihan A: pembayaran terpisah di luar aplikasi pada masa slip ini (mis. THR)
+  test('menyertakan Gaji Sebelum Aplikasi di masa pajak yang sama saja', async () => {
+    repo.findById.mockResolvedValue({ ...PAYROLL_DRAFT, taxPeriod: '2027-03' });
+    repo.findPriorIncomes.mockResolvedValue([
+      { id: 'pi1', taxPeriod: '2027-01', salary: '4500000', pph21Withheld: '91625' },
+      { id: 'pi3', taxPeriod: '2027-03', bonus: '4500000', pph21Withheld: '225000', notes: 'THR Idul Fitri 2027' },
+    ]);
+    const p = await svc.getById('pr1');
+    expect(repo.findPriorIncomes).toHaveBeenCalledWith({ employeeId: 'e1', year: '2027' });
+    expect(p.priorIncomesSameMasa).toEqual([{ id: 'pi3', taxPeriod: '2027-03', gross: 4500000, pph21Withheld: 225000, notes: 'THR Idul Fitri 2027' }]);
   });
 });
 
@@ -95,6 +108,16 @@ describe('generate', () => {
   test('throws 400 when neither yearMonth nor periodStart+periodEnd provided', async () => {
     await expect(svc.generate({ employeeId: 'e1', branchId: 'b1' }, 'u1'))
       .rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  // PAY-041 pilihan A: masa slip sudah punya Gaji Sebelum Aplikasi → diingatkan agar tidak dobel
+  test('masa slip sudah punya Gaji Sebelum Aplikasi → peringatan', async () => {
+    repo.findTaxSetting.mockResolvedValue({ year: 2024 });   // PTKP kosong → PPh belum dihitung, masa pajak tetap terisi
+    repo.findTaxYearPayrolls.mockResolvedValue([]);
+    repo.findPriorIncomes.mockResolvedValue([{ id: 'pi3', employeeId: 'e1', taxPeriod: '2027-03', bonus: '4500000', pph21Withheld: '225000' }]);
+    // Gaji Februari 2027, gajian tgl 1 → dibayar 1 Maret = masa Maret
+    const result = await svc.generate({ employeeId: 'e1', branchId: 'b1', yearMonth: '2027-02' }, 'u1');
+    expect(result.warnings).toEqual(expect.arrayContaining([expect.stringContaining('juga punya Gaji Sebelum Aplikasi (bruto Rp 4.500.000)')]));
   });
 
   test('jadwal belum lengkap → peringatan', async () => {
