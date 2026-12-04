@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
-    "test": "jest --testPathPatterns=src/"
+    "test": "jest --testPathPatterns=src/",
+    "backup:db": "node scripts/backup-database.js",
+    "restore:db": "node scripts/restore-database.js"
   },
   "keywords": [],
   "author": "",

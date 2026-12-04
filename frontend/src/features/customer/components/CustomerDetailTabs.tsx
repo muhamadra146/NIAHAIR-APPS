@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { formatDate, formatCurrency, cn, WIB_TZ } from "@/lib/utils";
+import { formatDate, formatCurrency, cn, WIB_TZ, toWibDateStr } from "@/lib/utils";
+import { isFullAccess } from "@/lib/access";
 import {
   CreditCard, Calendar, BadgePercent, FileText, Wallet,
   Clock, CalendarDays, MessageSquare, StickyNote,
@@ -194,7 +195,10 @@ function MembershipCard({ customer }: { customer: Customer }) {
   const [assignOpen, setAssignOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [selectedId, setSelectedId] = useState("");
+  const [startDate, setStartDate] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Tanggal mulai untuk member lama — hanya Owner / Super Admin (CRM-014, keputusan owner 2026-12-04)
+  const canSetStartDate = isFullAccess(useAuthStore((s) => s.user));
 
   const { data: membershipData, isLoading } = useCustomerMembership(customer.id);
   // Hanya paket aktif yang bisa ditetapkan / dipakai mengganti (CRM-014, 2026-10-19)
@@ -223,11 +227,20 @@ function MembershipCard({ customer }: { customer: Customer }) {
     if (!selectedId) return;
     setError(null);
     try {
-      await assignMut.mutateAsync(selectedId);
+      await assignMut.mutateAsync({ membershipId: selectedId, startDate: canSetStartDate ? startDate || null : null });
       setAssignOpen(false);
       setSelectedId("");
+      setStartDate("");
     } catch (err) { setError(apiErr(err)); }
   }
+
+  // Perkiraan "berlaku s/d" bila tanggal mulai diisi: tanggal mulai + durasi paket
+  const selectedPlan = allMemberships.find((m) => m.id === selectedId);
+  const previewEnd = (() => {
+    if (!selectedPlan || !startDate) return null;
+    const [y, m, d] = startDate.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d + selectedPlan.durationDays, 5)); // 12:00 WIB, aman dari geser hari
+  })();
 
   async function handleCancel() {
     setError(null);
@@ -293,7 +306,7 @@ function MembershipCard({ customer }: { customer: Customer }) {
           <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
             <p className="text-sm text-muted-foreground">Belum memiliki membership aktif</p>
             {canManage && (
-              <Button size="sm" className="mt-3" onClick={() => { setSelectedId(""); setError(null); setAssignOpen(true); }}>
+              <Button size="sm" className="mt-3" onClick={() => { setSelectedId(""); setStartDate(""); setError(null); setAssignOpen(true); }}>
                 Tetapkan Membership
               </Button>
             )}
@@ -301,7 +314,7 @@ function MembershipCard({ customer }: { customer: Customer }) {
         )}
 
         {active && canManage && (
-          <Button size="sm" variant="outline" onClick={() => { setSelectedId(""); setError(null); setAssignOpen(true); }}>
+          <Button size="sm" variant="outline" onClick={() => { setSelectedId(""); setStartDate(""); setError(null); setAssignOpen(true); }}>
             Ganti Membership
           </Button>
         )}
@@ -326,6 +339,27 @@ function MembershipCard({ customer }: { customer: Customer }) {
                 </option>
               ))}
             </select>
+            {canSetStartDate && (
+              <div className="space-y-1">
+                <label htmlFor="membership-start" className="text-sm font-medium text-slate-700">
+                  Tanggal mulai <span className="font-normal text-muted-foreground">(khusus member lama)</span>
+                </label>
+                <input
+                  id="membership-start"
+                  type="date"
+                  value={startDate}
+                  max={toWibDateStr()}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Kosongkan untuk mulai hari ini. Isi tanggal beli asli untuk member yang sudah ada sebelum aplikasi dipakai.
+                </p>
+                {previewEnd && (
+                  <p className="text-xs font-medium text-purple-700">Berlaku sampai {formatDate(previewEnd)}</p>
+                )}
+              </div>
+            )}
             {error && <p className="text-sm text-red-600">{error}</p>}
           </div>
           <DialogFooter>

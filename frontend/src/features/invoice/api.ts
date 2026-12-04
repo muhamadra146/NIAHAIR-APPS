@@ -251,6 +251,46 @@ export async function fetchDepositPaymentSummary(
   return data.data;
 }
 
+// ── Tarik Saldo DP dari Accurate (FIN-041) ───────────────────────────────────
+
+export interface OpeningDepositItem {
+  accurateId:         number;
+  number:             string;
+  date?:              string | null;
+  customerNo?:        string | null;
+  customerName?:      string | null;
+  branchName?:        string | null;
+  originalAmount?:    number;
+  usedAmount?:        number;
+  returnedAmount?:    number;
+  remainingAmount?:   number;
+  receiptNumber?:     string;
+  paymentMethodName?: string;
+  reason?:            string;
+}
+
+export interface OpeningDepositResult {
+  ready:        OpeningDepositItem[];
+  unpaid:       OpeningDepositItem[];
+  problems:     OpeningDepositItem[];
+  alreadyInApp: number;
+  readyTotal:   number;
+  unpaidTotal:  number;
+  /** Hanya pada hasil tarik */
+  pulledCount?: number;
+}
+
+/** Pratinjau — hanya membaca Accurate, tidak menyimpan */
+export async function previewOpeningDeposits(): Promise<OpeningDepositResult> {
+  const { data } = await api.get<ApiResponse<OpeningDepositResult>>("/deposits/opening-balance/preview");
+  return data.data;
+}
+
+export async function pullOpeningDeposits(): Promise<OpeningDepositResult> {
+  const { data } = await api.post<ApiResponse<OpeningDepositResult>>("/deposits/opening-balance");
+  return data.data;
+}
+
 export async function resyncDeposit(id: string): Promise<{ updated?: boolean; queued?: boolean; skipped?: boolean }> {
   const { data } = await api.post<ApiResponse<{ updated?: boolean; queued?: boolean; skipped?: boolean }>>(
     `/deposits/${id}/resync`,

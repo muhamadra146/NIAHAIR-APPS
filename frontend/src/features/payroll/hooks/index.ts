@@ -5,8 +5,10 @@ import {
   submitPayroll, approvePayroll, markPayrollAsPaid, revertPayrollToDraft, retryPayrollSync,
   fetchMyPayrolls, fetchBpjsReport, fetchIncomeRecap, fetchPph21Monthly, fetchPph21Annual, deletePayroll, bulkGeneratePayroll, previewPayrollPeriod,
   addPayrollItem, updatePayrollItem, deletePayrollItem,
+  setPayrollOverride, removePayrollOverride,
+  fetchPriorIncomes, createPriorIncome, updatePriorIncome, deletePriorIncome, importPriorIncomes,
 } from "../api/payroll.api";
-import type { PayrollListParams, GeneratePayrollInput, BpjsReportParams, IncomeRecapParams, BulkGenerateInput, PayrollPeriodPreviewParams, ManualItemInput } from "../types";
+import type { PayrollListParams, GeneratePayrollInput, BpjsReportParams, IncomeRecapParams, BulkGenerateInput, PayrollPeriodPreviewParams, ManualItemInput, OverrideCategory, OverrideInput, PriorIncomeInput, PriorIncomeUpdateInput } from "../types";
 
 const QK = "payrolls";
 
@@ -67,6 +69,23 @@ export const useDeletePayrollItem = (id: string) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (itemId: string) => deletePayrollItem(id, itemId),
+    onSuccess:  () => invalidate(qc, id),
+  });
+};
+
+// Koreksi komponen otomatis (PAY-040)
+export const useSetPayrollOverride = (id: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ category, input }: { category: OverrideCategory; input: OverrideInput }) => setPayrollOverride(id, category, input),
+    onSuccess:  () => invalidate(qc, id),
+  });
+};
+
+export const useRemovePayrollOverride = (id: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (category: OverrideCategory) => removePayrollOverride(id, category),
     onSuccess:  () => invalidate(qc, id),
   });
 };
@@ -149,6 +168,44 @@ export const usePph21Annual = (params: { year: string; branchId?: string }, enab
     queryFn:  () => fetchPph21Annual(params),
     enabled:  enabled && !!params.year,
   });
+
+// ── Gaji Sebelum Aplikasi (PAY-041) ───────────────────────────────────
+const PRIOR_QK = "payrollPriorIncomes";
+
+const invalidatePrior = (qc: ReturnType<typeof useQueryClient>) => {
+  qc.invalidateQueries({ queryKey: [PRIOR_QK] });
+  // Laporan A1 ikut berubah
+  qc.invalidateQueries({ queryKey: ["pph21Annual"] });
+};
+
+export const usePriorIncomes = (params: { year: string; employeeId?: string }) =>
+  useQuery({ queryKey: [PRIOR_QK, params], queryFn: () => fetchPriorIncomes(params), enabled: /^\d{4}$/.test(params.year) });
+
+export const useCreatePriorIncome = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (input: PriorIncomeInput) => createPriorIncome(input), onSuccess: () => invalidatePrior(qc) });
+};
+
+export const useUpdatePriorIncome = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: PriorIncomeUpdateInput }) => updatePriorIncome(id, input),
+    onSuccess:  () => invalidatePrior(qc),
+  });
+};
+
+export const useDeletePriorIncome = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: string) => deletePriorIncome(id), onSuccess: () => invalidatePrior(qc) });
+};
+
+export const useImportPriorIncomes = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rows: Record<string, string | number | null>[]) => importPriorIncomes(rows),
+    onSuccess:  () => invalidatePrior(qc),
+  });
+};
 
 export const useBulkGeneratePayroll = () => {
   const qc = useQueryClient();

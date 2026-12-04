@@ -78,6 +78,8 @@ const updateDepositInAccurate = async (depositId) => {
 
   const deposit = await findDepositForSync(depositId);
   if (!deposit?.accurateDepositId) return { skipped: true };
+  // FIN-041: faktur DP saldo awal milik Accurate (nominal aslinya ≠ sisa di aplikasi) — jangan ditimpa
+  if (deposit.isOpeningBalance) return { skipped: true, reason: "Saldo awal dari Accurate" };
 
   // Resolve branchId → Accurate branch ID (same as create flow)
   const accurateBranchId = await getAccurateBranchId(deposit.branchId);

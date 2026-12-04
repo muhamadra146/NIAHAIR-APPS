@@ -1,5 +1,5 @@
 const { success, created } = require("../../common/responses/apiResponse");
-const { getAll, getById, getNextCode, createEmployee, updateEmployee, uploadEmployeeFiles, updateEmployeeBranches, deactivateEmployee, deleteEmployee } = require("./employee.service");
+const { getAll, getById, getNextCode, createEmployee, importEmployees, updateEmployee, uploadEmployeeFiles, updateEmployeeBranches, deactivateEmployee, deleteEmployee } = require("./employee.service");
 
 const getNextCodeController = async (req, res, next) => {
   try {
@@ -38,6 +38,16 @@ const createController = async (req, res, next) => {
     };
     const employee = await createEmployee(body, req.user);
     return created(res, employee, "Employee created");
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Impor karyawan dari Excel (EMP-037)
+const importController = async (req, res, next) => {
+  try {
+    const result = await importEmployees(req.body.rows, req.user);
+    return created(res, result, `${result.count} karyawan berhasil diimpor`);
   } catch (err) {
     next(err);
   }
@@ -99,4 +109,4 @@ const deleteController = async (req, res, next) => {
   }
 };
 
-module.exports = { getNextCodeController, getAllController, getByIdController, createController, updateController, uploadFilesController, updateBranchesController, deactivateController, deleteController };
+module.exports = { getNextCodeController, getAllController, getByIdController, createController, importController, updateController, uploadFilesController, updateBranchesController, deactivateController, deleteController };

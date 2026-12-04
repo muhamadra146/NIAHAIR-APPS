@@ -25,10 +25,12 @@ const rolesFor = (router, method, path) => {
 };
 
 const ADMIN = ['SUPER_ADMIN', 'OWNER'];
-const EMPLOYEE_WRITE = ['SUPER_ADMIN', 'OWNER', 'MANAGER', 'OFFICE'];
+// EMP-036 (keputusan owner 2026-12-04): Office hanya lihat, Finance boleh menulis
+const EMPLOYEE_WRITE = ['SUPER_ADMIN', 'OWNER', 'MANAGER', 'FINANCE'];
 
 describe.each([
   ['employee/employee.route',         'post',   '/',          EMPLOYEE_WRITE],
+  ['employee/employee.route',         'post',   '/import',    EMPLOYEE_WRITE],
   ['employee/employee.route',         'put',    '/:id',       EMPLOYEE_WRITE],
   ['employee/employee.route',         'patch',  '/:id/files', EMPLOYEE_WRITE],
   ['branch/branch.route',             'post',   '/',          ADMIN],

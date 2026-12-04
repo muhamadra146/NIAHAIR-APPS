@@ -33,6 +33,8 @@ const INCOME_ITEM_TO_GL = {
   thr:                "beban_thr",
   bonus_insentif:     "beban_bonus",
   rapel:              "beban_rapel",
+  // Komisi sebelum aplikasi (slip transisi) → akun yang sama dengan komisi
+  komisi_sebelum:     "tunjangan_lain",
 };
 
 // Potongan → akun yang DIKREDIT

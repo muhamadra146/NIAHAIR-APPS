@@ -39,7 +39,8 @@ import { PTKP_LABEL, TAX_EMPLOYMENT_LABEL } from "../types";
 import { branchesChanged, canEditBranchAccess, isPdfUrl, toUpdateEmployeeInput, uploadMsg } from "../employeeInput";
 
 // Edit profil karyawan — sama dengan backend employee.route EMPLOYEE_WRITE_ROLES
-const EMPLOYEE_WRITE_ROLES: string[] = ["SUPER_ADMIN", "OWNER", "MANAGER", "OFFICE"];
+// (EMP-036, keputusan owner 2026-12-04: Office hanya lihat, Finance boleh menulis)
+const EMPLOYEE_WRITE_ROLES: string[] = ["SUPER_ADMIN", "OWNER", "MANAGER", "FINANCE"];
 
 async function changeMyPassword(currentPassword: string, newPassword: string) {
   const { data } = await api.patch<ApiResponse<{ message: string }>>("/users/me/password", {

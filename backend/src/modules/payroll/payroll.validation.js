@@ -35,7 +35,8 @@ const updateNotesSchema = object({
 });
 
 // Item gaji manual (PAY-038) — nominal diketik manual, keterangan wajib
-const MANUAL_ITEM_CATEGORIES = ["thr", "bonus_insentif", "rapel", "koreksi_lebih_bayar", "potongan_lain"];
+// komisi_sebelum: komisi treatment sebelum aplikasi dipakai (slip transisi, keputusan owner 2026-12-04)
+const MANUAL_ITEM_CATEGORIES = ["thr", "bonus_insentif", "rapel", "komisi_sebelum", "koreksi_lebih_bayar", "potongan_lain"];
 const manualItemAmount = pipe(
   number("Nominal harus angka"),
   minValue(1, "Nominal harus lebih dari 0"),
@@ -76,7 +77,22 @@ const validateBody = (schema) => (req, _res, next) => {
   return next(new AppError(errors[0]?.message ?? "Data tidak valid", StatusCodes.UNPROCESSABLE_ENTITY, errors));
 };
 
+// Koreksi komponen otomatis (PAY-040) — angka akhir boleh 0 (mis. potongan alpha keliru), alasan wajib
+const setOverrideSchema = object({
+  amount: pipe(
+    number("Nominal harus angka"),
+    minValue(0, "Nominal tidak boleh negatif"),
+    maxValue(10_000_000_000, "Nominal terlalu besar"),
+  ),
+  reason: pipe(
+    string("Alasan wajib diisi"),
+    trim(),
+    minLength(3, "Alasan wajib diisi (minimal 3 karakter)"),
+    maxLength(300, "Alasan maksimal 300 karakter"),
+  ),
+});
+
 module.exports = {
   generateSchema, bulkGenerateSchema, updateNotesSchema, createManualItemSchema, updateManualItemSchema,
-  validateBody, PAY_DAY_MESSAGE, MANUAL_ITEM_CATEGORIES,
+  setOverrideSchema, validateBody, PAY_DAY_MESSAGE, MANUAL_ITEM_CATEGORIES,
 };

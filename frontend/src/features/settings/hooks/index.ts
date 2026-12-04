@@ -555,7 +555,8 @@ export const useCustomerMembership = (customerId: string) =>
 export const useAssignMembership = (customerId: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (membershipId: string) => assignMembership(customerId, membershipId),
+    mutationFn: ({ membershipId, startDate }: { membershipId: string; startDate?: string | null }) =>
+      assignMembership(customerId, membershipId, startDate),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["memberships", "customer", customerId] });
       qc.invalidateQueries({ queryKey: ["customers"] });

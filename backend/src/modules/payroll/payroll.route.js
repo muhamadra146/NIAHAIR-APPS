@@ -3,13 +3,14 @@ const authenticate = require("../../middlewares/auth.middleware");
 const authorize    = require("../../middlewares/role.middleware");
 const validate     = require("../../middlewares/validate.middleware");
 const { ROLES }   = require("../../common/constants/role.constant");
-const { generateSchema, bulkGenerateSchema, updateNotesSchema, createManualItemSchema, updateManualItemSchema, validateBody } = require("./payroll.validation");
+const { generateSchema, bulkGenerateSchema, updateNotesSchema, createManualItemSchema, updateManualItemSchema, setOverrideSchema, validateBody } = require("./payroll.validation");
 const {
   getAllController, getByIdController, generateController, bulkGenerateController, previewPeriodController,
   recalculateController, submitController, revertToDraftController, approveController, markAsPaidController, retrySyncController,
   updateNotesController, getMyController, getBpjsReportController, getIncomeRecapController,
   getPph21MonthlyController, getPph21AnnualController, deleteController,
   addManualItemController, updateManualItemController, deleteManualItemController,
+  setOverrideController, removeOverrideController,
 } = require("./payroll.controller");
 
 const router = Router();
@@ -50,6 +51,14 @@ router.put("/:id/items/:itemId",
 );
 router.delete("/:id/items/:itemId",
   authenticate, authorize(...ALL_ADMIN), deleteManualItemController,
+);
+
+// Koreksi komponen otomatis yang bergantung absensi (PAY-040): Finance, Owner, Super Admin — hanya saat Draft
+router.put("/:id/overrides/:category",
+  authenticate, authorize(...ALL_ADMIN), validateBody(setOverrideSchema), setOverrideController,
+);
+router.delete("/:id/overrides/:category",
+  authenticate, authorize(...ALL_ADMIN), removeOverrideController,
 );
 
 router.post("/:id/submit",

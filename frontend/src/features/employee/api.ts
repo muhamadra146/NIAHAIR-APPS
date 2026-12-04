@@ -79,6 +79,24 @@ export async function updateEmployeeBranches(
   return data.data;
 }
 
+// ── Impor Excel (EMP-037) ─────────────────────────────────────────────────────
+
+export type ImportRows = Record<string, string | number | null>[];
+
+export async function importEmployees(
+  rows: ImportRows,
+): Promise<{ count: number; employees: { id: string; employeeCode: string; name: string }[] }> {
+  const { data } = await api.post<ApiResponse<{ count: number; employees: { id: string; employeeCode: string; name: string }[] }>>(
+    "/employees/import", { rows },
+  );
+  return data.data;
+}
+
+export async function importSalarySettings(rows: ImportRows): Promise<{ count: number }> {
+  const { data } = await api.post<ApiResponse<{ count: number }>>("/salary-settings/import", { rows });
+  return data.data;
+}
+
 // ── Employee Roles ────────────────────────────────────────────────────────────
 
 export async function fetchEmployeeRoles(): Promise<EmployeeRole[]> {

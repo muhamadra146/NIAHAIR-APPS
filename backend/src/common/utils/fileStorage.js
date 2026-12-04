@@ -17,8 +17,9 @@ const { wibParts } = require("../../utils/date");
 const logger    = require("../../utils/logger");
 
 const REF_PREFIX = "r2://";
-// <folder>/<tahun>/<bulan>/<uuid>.<jpg|pdf> — hanya kunci buatan sistem ini yang dikenali
-const KEY_RE = /^[a-z0-9-]+\/\d{4}\/\d{2}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|pdf)$/;
+// [<awalan lingkungan>/]<folder>/<tahun>/<bulan>/<uuid>.<jpg|pdf> — hanya kunci buatan sistem ini
+// yang dikenali. Awalan = R2_KEY_PREFIX (laptop uji: "uji/", server: tanpa awalan).
+const KEY_RE = /^(?:[a-z0-9-]+\/)?[a-z0-9-]+\/\d{4}\/\d{2}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|pdf)$/;
 
 const IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const PDF_MIME    = "application/pdf";
@@ -81,10 +82,15 @@ const prepareFile = async ({ buffer, mimetype, maxSize, allowPdf }) => {
 const upload = async ({ folder, buffer, mimetype, maxSize = 1600, allowPdf = false }) => {
   const s = r2.settings();
   if (!s.isConfigured) throw notConfigured();
+  if (s.keyPrefix === null) {
+    // Awalan salah ketik → tolak, jangan sampai file uji masuk ke folder file asli
+    logger.error("R2_KEY_PREFIX tidak valid (hanya huruf kecil, angka, strip)");
+    throw notConfigured();
+  }
 
   const { body, ext, contentType } = await prepareFile({ buffer, mimetype, maxSize, allowPdf });
   const { year, month } = wibParts();
-  const key = `${folder}/${year}/${String(month).padStart(2, "0")}/${crypto.randomUUID()}.${ext}`;
+  const key = `${s.keyPrefix}${folder}/${year}/${String(month).padStart(2, "0")}/${crypto.randomUUID()}.${ext}`;
 
   try {
     await r2.client().send(new PutObjectCommand({

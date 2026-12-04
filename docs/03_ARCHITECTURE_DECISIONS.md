@@ -4213,7 +4213,9 @@ Kolom URL: referensi "r2://<key>".
 
 Kolom PublicId: <key>.
 
-Format key: <folder>/<tahun>/<bulan>/<uuid>.<jpg|pdf>.
+Format key: [<awalan>/]<folder>/<tahun>/<bulan>/<uuid>.<jpg|pdf>.
+
+Awalan = R2_KEY_PREFIX: laptop uji "uji/", server tanpa awalan (keputusan owner 2026-12-03). File uji dan file asli memakai bucket yang sama tanpa tercampur; server memakai token R2 sendiri, terpisah dari kunci laptop. Awalan tidak valid → upload ditolak.
 
 Folder: appointments, consultation-notes, deposits, employees, sick-leave-documents.
 
@@ -4256,3 +4258,73 @@ Tidak ada olah gambar otomatis; pengecilan foto dilakukan backend saat upload.
 Bergantung pada layanan eksternal (Cloudflare).
 
 Link yang sudah diberikan tetap berlaku sampai kedaluwarsa.
+
+---
+
+# ADR-102
+
+## Backup Database Harian ke Cloudflare R2 (Terkunci Password)
+
+### Status
+
+ACCEPTED (keputusan owner 2026-12-03, rencana production no. 6; backup bulanan 12 bulan ditambah 2026-12-04). Melaksanakan Blueprint #248 Backup Policy.
+
+### Context
+
+Sebelumnya tidak ada backup database sama sekali. Blueprint #248 mewajibkan backup harian dengan retensi 30 hari. File di R2 tidak termasuk backup database.
+
+Isi database sensitif: NIK, gaji, nomor HP pelanggan.
+
+### Decision
+
+Setiap hari jam 03.00 WIB (cron di server) skrip backend/scripts/backup-database.js:
+
+1. pg_dump format custom (sudah terkompresi).
+
+2. File dikunci password BACKUP_ENCRYPTION_PASSWORD: AES-256-GCM, kunci dari scrypt + salt acak per file. File yang diubah atau password yang salah selalu ketahuan saat dibuka.
+
+3. Diunggah ke bucket R2 khusus backup (BACKUP_R2_BUCKET = niahair-backup) folder harian/, memakai token yang hanya boleh mengakses bucket itu, lalu ukurannya dicek.
+
+4. Backup pertama yang berhasil di suatu bulan (WIB) juga disalin (di sisi R2) ke folder bulanan/. Bila backup tanggal 1 gagal, backup berikutnya yang berhasil menjadi salinan bulan itu.
+
+5. Gagal di langkah mana pun → email ke Super Admin (BACKUP_ALERT_EMAIL) berisi penyebab dan backup terakhir yang berhasil.
+
+Format key: <harian|bulanan>/[<awalan>/]<tahun>/<bulan>/<database>-<YYYYMMDD>-<HHMMSS>-WIB.dump.enc (awalan = R2_KEY_PREFIX, laptop uji "uji/"). Folder retensi di depan agar cukup dua aturan lifecycle untuk semua lingkungan.
+
+Retensi diatur oleh aturan lifecycle bucket (bukan oleh skrip): harian/ dihapus setelah 30 hari (Blueprint #248); bulanan/ dihapus setelah 365 hari (keputusan owner 2026-12-04, agar kesalahan yang baru ketahuan setelah lebih dari 30 hari masih bisa dipulihkan).
+
+Server hanya membaca backup miliknya: kunci berawalan lingkungan lain (mis. harian/uji/) diabaikan saat memilih backup.
+
+Password ke database dikirim lewat PGPASSWORD, tidak lewat argumen program, agar tidak terlihat di daftar proses.
+
+Pemulihan: backend/scripts/restore-database.js.
+
+--uji: backup terbaru dipulihkan ke database sementara "<database>_uji_pulih", isinya dicek (jumlah tabel, migration, user), lalu dihapus. Dijalankan sebulan sekali; gagal → email ke Super Admin.
+
+--ke <database>: pulihkan ke database baru; menimpa database utama hanya dengan --timpa-database-utama, dalam satu transaksi.
+
+Kode: backend/src/common/utils/backupCrypto.js, backend/src/common/utils/dbBackup.js, backend/scripts/backup-database.js, backend/scripts/restore-database.js.
+
+Diuji di laptop 2026-12-04: database uji 32 MB → file backup 1,4 MB (3 detik); dipulihkan ulang, 101 dari 101 tabel jumlah barisnya sama persis.
+
+### Alternatives
+
+Backup otomatis dari penyedia VPS (snapshot).
+
+Tidak dipilih sebagai satu-satunya backup: ikut hilang bila akun/penyedia bermasalah, dan tidak bisa dipulihkan per database. Boleh dipakai sebagai tambahan.
+
+Backup tanpa kunci password.
+
+Ditolak: file backup yang bocor langsung terbaca.
+
+### Consequences
+
+Tanpa BACKUP_ENCRYPTION_PASSWORD, backup tidak dapat dibuka. Password wajib disimpan owner di luar laptop dan server.
+
+Mengganti password tidak membuka backup lama; backup lama tetap memerlukan password lama.
+
+### Trade-Off
+
+Server memerlukan program PostgreSQL client (pg_dump, pg_restore, psql) dengan versi yang sama atau lebih baru dari database.
+
+Pengguna database untuk uji pemulihan perlu hak membuat database (CREATEDB).

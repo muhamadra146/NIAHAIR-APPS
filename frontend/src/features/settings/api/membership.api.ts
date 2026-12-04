@@ -40,10 +40,11 @@ export const fetchCustomerMembership = async (customerId: string) => {
   return data.data;
 };
 
-export const assignMembership = async (customerId: string, membershipId: string): Promise<CustomerMembershipRecord> => {
+/** startDate (YYYY-MM-DD) hanya untuk member lama — khusus Owner / Super Admin (CRM-014) */
+export const assignMembership = async (customerId: string, membershipId: string, startDate?: string | null): Promise<CustomerMembershipRecord> => {
   const { data } = await api.post<ApiResponse<CustomerMembershipRecord>>(
     `/memberships/customers/${customerId}/assign`,
-    { membershipId }
+    { membershipId, ...(startDate ? { startDate } : {}) }
   );
   return data.data;
 };

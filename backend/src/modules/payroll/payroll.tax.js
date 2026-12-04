@@ -181,12 +181,36 @@ const computePayrollTax = ({ items, employer, periodEnd, ptkpStatus, employmentT
   };
 };
 
+/**
+ * Gaji Sebelum Aplikasi (PAY-041) → bentuk "slip sebelumnya" agar ikut hitung ulang setahun & A1:
+ *   bruto = gaji + tunjangan lainnya + premi BPJS perusahaan + bonus/THR
+ *   iuran JHT + JP karyawan → pengurang neto; PPh 21 dipotong → "PPh yang sudah dipotong"
+ * Item berisi baris A1 (gaji → gaji, tunjangan lainnya → tunjangan, bonus → bonus); premi = bruto − item.
+ */
+const priorIncomeAsSlip = (pi) => {
+  const salary = num(pi.salary), other = num(pi.otherAllowance), premium = num(pi.insurancePremium), bonus = num(pi.bonus);
+  return {
+    id:        `prior-${pi.id}`,
+    isPrior:   true,
+    taxPeriod: pi.taxPeriod,
+    taxGross:  Math.round((salary + other + premium + bonus) * 100) / 100,
+    pph21:     num(pi.pph21Withheld),
+    items: [
+      { type: "INCOME",    category: "gaji",           amount: salary },
+      { type: "INCOME",    category: "tunjangan",      amount: other },
+      { type: "INCOME",    category: "bonus_insentif", amount: bonus },
+      { type: "DEDUCTION", category: "bpjs_jht",       amount: num(pi.pensionContribution) },
+    ],
+  };
+};
+
 module.exports = {
   PPH21_START_DATE,
   TER_CATEGORY,
   PTKP_LABEL,
   TAX_ITEM_CATEGORIES,
   GROSS_REDUCING_DEDUCTIONS,
+  priorIncomeAsSlip,
   taxPeriodOf,
   isTaxable,
   rateFor,

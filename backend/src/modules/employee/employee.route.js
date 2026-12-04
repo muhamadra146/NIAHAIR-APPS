@@ -8,12 +8,14 @@ const {
   createEmployeeSchema,
   updateEmployeeSchema,
   updateEmployeeBranchesSchema,
+  importEnvelopeSchema,
 } = require("./employee.validation");
 const {
   getNextCodeController,
   getAllController,
   getByIdController,
   createController,
+  importController,
   updateController,
   uploadFilesController,
   updateBranchesController,
@@ -23,12 +25,15 @@ const {
 
 const router = Router();
 
-// Tambah/ubah karyawan — peran yang bisa menulis di halaman Karyawan (Finance hanya lihat)
-const EMPLOYEE_WRITE_ROLES = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.OFFICE];
+// Tambah/ubah/impor karyawan (EMP-036, keputusan owner 2026-12-04): Office hanya lihat
+// (di salon Office = tim marketing & media), Finance boleh menulis
+const EMPLOYEE_WRITE_ROLES = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.FINANCE];
 
 router.get("/next-code", authenticate, getNextCodeController);
 router.get("/",          authenticate, getAllController);
 router.post("/",   authenticate, authorize(...EMPLOYEE_WRITE_ROLES), uploadEmployee.fields([{ name: "ktpFile", maxCount: 1 }, { name: "contractFile", maxCount: 1 }]), validate(createEmployeeSchema), createController);
+// Impor dari Excel (EMP-037) — hanya karyawan baru, semua atau tidak sama sekali
+router.post("/import", authenticate, authorize(...EMPLOYEE_WRITE_ROLES), validate(importEnvelopeSchema), importController);
 router.get("/:id", authenticate, getByIdController);
 router.put("/:id", authenticate, authorize(...EMPLOYEE_WRITE_ROLES), uploadEmployee.fields([{ name: "ktpFile", maxCount: 1 }, { name: "contractFile", maxCount: 1 }]), validate(updateEmployeeSchema), updateController);
 

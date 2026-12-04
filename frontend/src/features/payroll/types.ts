@@ -19,12 +19,13 @@ export interface PayrollItem {
 }
 
 // ── Item gaji manual (PAY-038) ────────────────────────────────────────
-export type ManualItemCategory = "thr" | "bonus_insentif" | "rapel" | "koreksi_lebih_bayar" | "potongan_lain";
+export type ManualItemCategory = "thr" | "bonus_insentif" | "rapel" | "komisi_sebelum" | "koreksi_lebih_bayar" | "potongan_lain";
 
 export const MANUAL_ITEM_TYPES: { value: ManualItemCategory; label: string; type: PayrollItemType; hint: string }[] = [
   { value: "thr",                 label: "THR",                     type: "INCOME",    hint: "Penghasilan · menambah bruto PPh 21" },
   { value: "bonus_insentif",      label: "Bonus / Insentif",        type: "INCOME",    hint: "Penghasilan · menambah bruto PPh 21" },
   { value: "rapel",               label: "Rapel / Kekurangan Gaji", type: "INCOME",    hint: "Penghasilan · menambah bruto PPh 21" },
+  { value: "komisi_sebelum",      label: "Komisi sebelum aplikasi", type: "INCOME",    hint: "Slip transisi: komisi treatment sebelum aplikasi dipakai · menambah bruto PPh 21 · tidak memotong stok" },
   { value: "koreksi_lebih_bayar", label: "Koreksi Kelebihan Bayar", type: "DEDUCTION", hint: "Potongan · mengurangi bruto PPh 21" },
   { value: "potongan_lain",       label: "Potongan Lainnya",        type: "DEDUCTION", hint: "Potongan · tidak memengaruhi PPh 21 (seperti kasbon)" },
 ];
@@ -34,6 +35,82 @@ export interface ManualItemInput {
   amount:    number;
   notes:     string;
 }
+
+// ── Koreksi komponen otomatis (PAY-040) ───────────────────────────────
+// Hanya komponen yang bergantung absensi; gaji pokok, tunjangan tetap, komisi, BPJS & PPh 21 tidak bisa dikoreksi.
+export type OverrideCategory = "makan" | "transport" | "lembur" | "libur_kerja" | "absen" | "terlambat";
+
+export const OVERRIDE_COMPONENTS: { value: OverrideCategory; label: string; type: PayrollItemType }[] = [
+  { value: "makan",       label: "Uang Makan",          type: "INCOME"    },
+  { value: "transport",   label: "Tunjangan Transport", type: "INCOME"    },
+  { value: "lembur",      label: "Lembur",              type: "INCOME"    },
+  { value: "libur_kerja", label: "Kerja di Hari Libur", type: "INCOME"    },
+  { value: "absen",       label: "Potongan Alpha",      type: "DEDUCTION" },
+  { value: "terlambat",   label: "Potongan Terlambat",  type: "DEDUCTION" },
+];
+
+export interface PayrollOverride {
+  id:         string;
+  payrollId:  string;
+  category:   OverrideCategory;
+  /** Angka yang dipakai di slip */
+  amount:     number | string;
+  /** Angka hasil hitung otomatis terakhir (sebelum dikoreksi) */
+  autoAmount: number | string;
+  reason:     string;
+  createdBy:  string | null;
+  createdAt:  string;
+  updatedAt:  string;
+  creator?:   { email: string; employee: { name: string } | null } | null;
+}
+
+export interface OverrideInput {
+  amount: number;
+  reason: string;
+}
+
+// ── Gaji Sebelum Aplikasi (PAY-041) ───────────────────────────────────
+// Ringkasan gaji yang dibayar di luar aplikasi per masa pajak (baris A1) — untuk PPh 21 masa terakhir & A1.
+export interface PriorIncomeAmounts {
+  salary:              number;
+  otherAllowance:      number;
+  insurancePremium:    number;
+  bonus:               number;
+  pensionContribution: number;
+  pph21Withheld:       number;
+}
+
+export interface PriorIncome {
+  id:                  string;
+  employeeId:          string;
+  /** "2027-01" = bulan gaji dibayar */
+  taxPeriod:           string;
+  salary:              number | string;
+  otherAllowance:      number | string;
+  insurancePremium:    number | string;
+  bonus:               number | string;
+  pensionContribution: number | string;
+  pph21Withheld:       number | string;
+  /** Bruto pajak = gaji + tunjangan lainnya + premi + bonus */
+  gross:               number;
+  notes:               string | null;
+  createdAt:           string;
+  employee:            { id: string; name: string; employeeCode: string };
+  creator?:            { email: string; employee: { name: string } | null } | null;
+}
+
+export interface PriorIncomeListResult {
+  year: number;
+  data: PriorIncome[];
+}
+
+export interface PriorIncomeInput extends PriorIncomeAmounts {
+  employeeId: string;
+  taxPeriod:  string;
+  notes:      string | null;
+}
+
+export type PriorIncomeUpdateInput = PriorIncomeAmounts & { notes: string | null };
 
 /** Status PTKP singkat (TK/0 …) untuk tampilan PPh 21 */
 export const PTKP_SHORT: Record<string, string> = {
@@ -98,6 +175,8 @@ export interface Payroll {
   };
   branch: { id: string; code: string; name: string };
   items:  PayrollItem[];
+  /** Koreksi komponen otomatis (PAY-040) — hanya pada detail */
+  overrides?: PayrollOverride[];
   commissionBreakdown?: CommissionBreakdownItem[];
   /** Hanya pada respons generate: celah periode dari payroll sebelumnya */
   warnings?: string[];

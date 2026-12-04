@@ -16,6 +16,8 @@ const {
   linkAppointmentController,
   summaryController,
   resyncController,
+  previewOpeningController,
+  pullOpeningController,
 } = require("./deposit.controller");
 
 // mergeParams: true — inherits :appointmentId when mounted at
@@ -32,6 +34,10 @@ const WRITE_ROLES   = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASH
 
 router.get("/",        authenticate, authorize(...READ_ROLES),    getAllController);
 router.get("/summary", authenticate, authorize(...SUMMARY_ROLES), summaryController);
+// Tarik Saldo DP dari Accurate (FIN-041) — Super Admin & Owner (seperti tombol Sync master, EMP-035).
+// Dideklarasikan sebelum /:id agar tidak tertangkap sebagai id.
+router.get("/opening-balance/preview", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), previewOpeningController);
+router.post("/opening-balance",        authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), pullOpeningController);
 router.get("/:id",     authenticate, authorize(...READ_ROLES),    getByIdController);
 
 router.post("/:id/resync", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER), resyncController);

@@ -1,6 +1,6 @@
 import { api } from "@/lib/axios";
 import type { ApiResponse, PaginatedResponse } from "@/types/api";
-import type { Payroll, GeneratePayrollInput, PayrollListParams, BpjsReportResult, BpjsReportParams, IncomeRecapResult, IncomeRecapParams, Pph21MonthlyResult, Pph21AnnualResult, ManualItemInput, BulkGenerateInput, BulkGenerateResult, PayrollPeriodPreview, PayrollPeriodPreviewParams } from "../types";
+import type { Payroll, GeneratePayrollInput, PayrollListParams, BpjsReportResult, BpjsReportParams, IncomeRecapResult, IncomeRecapParams, Pph21MonthlyResult, Pph21AnnualResult, ManualItemInput, BulkGenerateInput, BulkGenerateResult, PayrollPeriodPreview, PayrollPeriodPreviewParams, OverrideCategory, OverrideInput, PriorIncome, PriorIncomeInput, PriorIncomeUpdateInput, PriorIncomeListResult } from "../types";
 
 export const deletePayroll = async (id: string): Promise<void> => {
   await api.delete(`/payroll/${id}`);
@@ -84,6 +84,42 @@ export const updatePayrollItem = async (id: string, itemId: string, input: Manua
 
 export const deletePayrollItem = async (id: string, itemId: string): Promise<Payroll> => {
   const { data } = await api.delete<ApiResponse<Payroll>>(`/payroll/${id}/items/${itemId}`);
+  return data.data;
+};
+
+// Koreksi komponen otomatis (PAY-040) — respons = payroll setelah dihitung ulang
+export const setPayrollOverride = async (id: string, category: OverrideCategory, input: OverrideInput): Promise<Payroll> => {
+  const { data } = await api.put<ApiResponse<Payroll>>(`/payroll/${id}/overrides/${category}`, input);
+  return data.data;
+};
+
+export const removePayrollOverride = async (id: string, category: OverrideCategory): Promise<Payroll> => {
+  const { data } = await api.delete<ApiResponse<Payroll>>(`/payroll/${id}/overrides/${category}`);
+  return data.data;
+};
+
+// Gaji Sebelum Aplikasi (PAY-041)
+export const fetchPriorIncomes = async (params: { year: string; employeeId?: string }): Promise<PriorIncomeListResult> => {
+  const { data } = await api.get<ApiResponse<PriorIncomeListResult>>("/payroll-prior-incomes", { params });
+  return data.data;
+};
+
+export const createPriorIncome = async (input: PriorIncomeInput): Promise<PriorIncome> => {
+  const { data } = await api.post<ApiResponse<PriorIncome>>("/payroll-prior-incomes", input);
+  return data.data;
+};
+
+export const updatePriorIncome = async (id: string, input: PriorIncomeUpdateInput): Promise<PriorIncome> => {
+  const { data } = await api.put<ApiResponse<PriorIncome>>(`/payroll-prior-incomes/${id}`, input);
+  return data.data;
+};
+
+export const deletePriorIncome = async (id: string): Promise<void> => {
+  await api.delete(`/payroll-prior-incomes/${id}`);
+};
+
+export const importPriorIncomes = async (rows: Record<string, string | number | null>[]): Promise<{ count: number }> => {
+  const { data } = await api.post<ApiResponse<{ count: number }>>("/payroll-prior-incomes/import", { rows });
   return data.data;
 };
 

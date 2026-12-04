@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Plus, Search, Eye, Trash2, Link2, Clock } from "lucide-react";
+import { Plus, Search, Eye, Trash2, Link2, Clock, DownloadCloud } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Pagination } from "@/components/common/Pagination";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -17,6 +17,7 @@ import { fetchCustomers } from "@/features/customer/api/customer.api";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { useDeposits, useCreateDeposit, useDeleteDeposit, useDepositSummary } from "../hooks";
 import { CreateDepositDialog, DepositCreatedDialog, type CreatedDeposit } from "../components/CreateDepositDialog";
+import { OpeningDepositDialog } from "../components/OpeningDepositDialog";
 import type { DepositStatus, Deposit } from "../types";
 
 const ALL_STATUSES: DepositStatus[] = ["UNPAID", "PAID", "PARTIAL_USED", "USED", "CANCELLED", "REFUNDED"];
@@ -65,6 +66,9 @@ export function DepositListPage() {
   const isViewOnly = useViewOnly();
   const deleteMutation = useDeleteDeposit();
   const canDelete = !isViewOnly && (user ? CAN_DELETE.includes(user.roleCode) : false);
+  // Tarik Saldo DP dari Accurate (FIN-041) — Super Admin & Owner, sama dengan tombol Sync master (EMP-035)
+  const canPullOpening = ["SUPER_ADMIN", "OWNER"].includes(user?.roleCode ?? "");
+  const [openingOpen, setOpeningOpen] = useState(false);
   const { data: summary } = useDepositSummary({ branchId: branchId || undefined });
 
   const { data, isLoading } = useDeposits({
@@ -109,11 +113,21 @@ export function DepositListPage() {
       title="Deposit"
       subtitle={meta ? `${meta.total} deposit` : "Kelola deposit customer"}
       action={
-        !isViewOnly ? (
-          <Button onClick={() => setFormOpen(true)} size="sm" disabled={!branchId}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            Tambah Deposit
-          </Button>
+        !isViewOnly || canPullOpening ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {canPullOpening && (
+              <Button variant="outline" size="sm" onClick={() => setOpeningOpen(true)}>
+                <DownloadCloud className="mr-1.5 h-4 w-4" />
+                Tarik Saldo DP dari Accurate
+              </Button>
+            )}
+            {!isViewOnly && (
+              <Button onClick={() => setFormOpen(true)} size="sm" disabled={!branchId}>
+                <Plus className="mr-1.5 h-4 w-4" />
+                Tambah Deposit
+              </Button>
+            )}
+          </div>
         ) : undefined
       }
     >
@@ -342,6 +356,8 @@ export function DepositListPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <OpeningDepositDialog open={openingOpen} onOpenChange={setOpeningOpen} />
 
       <DepositCreatedDialog
         deposit={createdDeposit}

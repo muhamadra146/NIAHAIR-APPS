@@ -140,7 +140,7 @@ const HISTORY_RELATIONS = [
   "branchHistories", "createdAppointments", "createdDeposits", "createdInvoices", "createdPayments",
   "filledConsultations", "appointmentStaffs", "treatmentAssignments", "commissionRules", "commissions",
   "attendances", "schedules", "leaves", "overtimeChargeEmployees", "staffSchedules", "salarySettings",
-  "omsetBonusTiers", "loans", "payrolls", "leaveQuotas", "correctionRequests", "permissionRequests",
+  "omsetBonusTiers", "loans", "payrolls", "payrollPriorIncomes", "leaveQuotas", "correctionRequests", "permissionRequests",
   "sickLeaves", "inventoryMovements", "inventoryPeriods", "purchaseInvoices", "complaintsAbout",
   "treatmentJobAssignments", "productionOrders", "productionEmployees", "productionQCs",
   "productionTimelines", "purchaseReturns", "stockOpnamesCreated", "stockOpnamesPosted",
@@ -169,9 +169,52 @@ const hardDelete = (id) =>
     await tx.employee.delete({ where: { id } });
   });
 
+// ── Impor Excel (EMP-037) ─────────────────────────────────────────────
+
+/** Pembanding impor: jabatan/cabang/divisi aktif + kode, email, NIK, email login yang sudah terpakai */
+const findImportReferences = async () => {
+  const [roles, branches, divisions, employees, users] = await Promise.all([
+    prisma.employeeRole.findMany({ where: { isActive: true }, select: { id: true, code: true, name: true } }),
+    prisma.branch.findMany({ where: { isActive: true }, select: { id: true, code: true, name: true } }),
+    prisma.division.findMany({ where: { isActive: true }, select: { id: true, code: true, name: true } }),
+    prisma.employee.findMany({ select: { employeeCode: true, email: true, nikKtp: true } }),
+    prisma.user.findMany({ select: { email: true } }),
+  ]);
+  return { roles, branches, divisions, employees, users };
+};
+
+/**
+ * Simpan semua karyawan impor dalam SATU transaksi: satu gagal → tidak ada yang tersimpan.
+ * Home Branch langsung jadi cabang Utama (EMP-005, B15).
+ */
+const createManyForImport = (list) =>
+  prisma.$transaction(async (tx) => {
+    const created = [];
+    for (const data of list) {
+      const { roleId, homeBranchId, divisionId, ...rest } = data;
+      const employee = await tx.employee.create({
+        data: {
+          ...rest,
+          role: { connect: { id: roleId } },
+          ...(homeBranchId && { homeBranch: { connect: { id: homeBranchId } } }),
+          ...divisionWrite(divisionId, false),
+        },
+        select: { id: true, employeeCode: true, name: true },
+      });
+      if (homeBranchId) {
+        await tx.employeeBranch.create({
+          data: { employeeId: employee.id, branchId: homeBranchId, isPrimary: true, isActive: true },
+        });
+      }
+      created.push(employee);
+    }
+    return created;
+  }, { timeout: 60_000 });
+
 module.exports = {
   findAll, count, findById,
   findByEmployeeCode, findLastEmployeeCode, findByEmail, findUserByEmail,
   findRoleById,
   create, update, updateFiles, updateBranches, syncPrimaryBranch, softDelete, hardDelete, countHistory,
+  findImportReferences, createManyForImport,
 };

@@ -49,6 +49,7 @@ const attendanceRouter              = require("./modules/attendance/attendance.r
 const salaryRouter                  = require("./modules/salary/salary.route");
 const loanRouter                    = require("./modules/loan/loan.route");
 const payrollRouter                 = require("./modules/payroll/payroll.route");
+const payrollPriorIncomeRouter      = require("./modules/payrollPriorIncome/payrollPriorIncome.route");
 const reportRouter                  = require("./modules/report/report.route");
 const consultationRouter            = require("./modules/consultation/consultation.route");
 const leaveRouter                   = require("./modules/leave/leave.route");
@@ -93,6 +94,8 @@ app.use(cors({
 }));
 app.use(helmet());
 app.use(morgan(isProd ? "combined" : "dev"));
+// Impor Excel (EMP-037): isi file bisa melebihi batas bawaan 100 KB — hanya untuk dua jalur ini
+app.use(["/api/v1/employees/import", "/api/v1/salary-settings/import", "/api/v1/payroll-prior-incomes/import"], express.json({ limit: "2mb" }));
 app.use(express.json());
 // Express 5 membiarkan req.body undefined untuk request tanpa body — samakan dengan objek kosong
 app.use((req, _res, next) => { if (req.body === undefined) req.body = {}; next(); });
@@ -166,6 +169,7 @@ v1.use("/attendance",                           attendanceRouter);
 v1.use("/salary-settings",                      salaryRouter);
 v1.use("/loans",                                loanRouter);
 v1.use("/payroll",                              payrollRouter);
+v1.use("/payroll-prior-incomes",                payrollPriorIncomeRouter);  // Gaji Sebelum Aplikasi (PAY-041)
 v1.use("/payroll-gl-accounts",                  payrollGlAccountRouter);
 v1.use("/tax-settings",                         taxSettingRouter);
 v1.use("/holidays",                             holidayRouter);

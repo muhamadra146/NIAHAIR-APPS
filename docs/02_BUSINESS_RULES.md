@@ -900,6 +900,7 @@ Promo
 - **Diskon manual vs diskon membership persen (keputusan owner 2026-10-23):** pada item yang dapat diskon member, bila kasir memberi diskon manual (persen atau nominal), baris memakai **yang nominalnya lebih besar** — diskon membership (harga × qty × persen paket, dibulatkan ke rupiah) atau diskon manual. Tidak pernah ditumpuk; bila sama besar dihitung sebagai diskon membership. Yang dipakai dicatat sesuai jenisnya (diskon membership atau diskon item) di invoice, struk, dan laporan. Contoh Gold 10%, layanan Rp 500.000: manual 20% → diskon item Rp 100.000; manual 5% → diskon membership Rp 50.000; manual Rp 30.000 → diskon membership Rp 50.000; manual Rp 80.000 → diskon item Rp 80.000. Item yang tidak dapat diskon member hanya memakai diskon manual.
 - Mengedit invoice member setelah membership pelanggan berakhir/dibatalkan tetap memakai paket membership asal invoice.
 - **Masa berlaku (keputusan owner 2026-10-23):** membership berlaku sampai **akhir hari WIB (23:59:59 WIB)** pada tanggal kedaluwarsa = tanggal penetapan/perpanjangan (WIB) + durasi hari paket. Contoh: ditetapkan 23 Okt 2026, 365 hari → berlaku sepanjang 23 Okt 2027, tidak berlaku mulai 24 Okt 2027 00:00 WIB.
+- **Tanggal mulai untuk member lama (keputusan owner 2026-12-04, rencana production no. 13):** saat menetapkan membership, **Owner / Super Admin** boleh mengisi **tanggal mulai** (tanggal beli asli) agar member yang sudah ada sebelum aplikasi dipakai tidak mendapat masa berlaku penuh lagi. Kedaluwarsa = tanggal mulai + durasi paket (aturan akhir hari WIB di atas). Tanggal mulai tidak boleh di masa depan; bila masa berlakunya sudah habis, penetapan ditolak. Manager & peran lain tidak bisa mengisi tanggal mulai (selalu mulai hari ini).
 
 ### Paket Membership (keputusan owner 2026-10-18)
 
@@ -4328,6 +4329,22 @@ Accurate tidak punya "batal" atau "refund uang muka". Aplikasi mengirim dokumen 
 
 ---
 
+# FIN-041
+## Saldo Awal DP dari Accurate
+
+(Keputusan owner 2026-12-04, rencana production no. 13b.)
+
+Saat aplikasi mulai dipakai, sisa DP pelanggan yang sudah ada di Accurate dipindahkan lewat tombol **Tarik Saldo DP dari Accurate** di halaman Deposit (Super Admin & Owner).
+
+- Yang ditarik hanya **Faktur Uang Muka** yang **sudah Lunas** dan **masih bersisa**. DP yang sudah habis tidak diambil (riwayatnya tetap di Accurate). DP **Belum Lunas** hanya ditampilkan untuk diselesaikan dulu di Accurate.
+- Dicatat sebagai deposit **saldo awal** (`isOpeningBalance`) berstatus Aktif sebesar **sisa** DP, tersambung ke faktur DP & penerimaan aslinya di Accurate. Keterangan berisi nilai DP asli, yang sudah terpakai/dikembalikan, dan sisanya.
+- **Tidak dikirim ulang ke Accurate.** Tombol Sinkron ulang ditolak (akan menimpa nominal faktur DP asli) dan pembayarannya tidak bisa dihapus dari aplikasi (akan menghapus penerimaan asli). Perubahan atas DP ini diurus di Accurate.
+- Pemakaian di invoice, refund, dan batal berjalan seperti deposit biasa dan memakai faktur DP yang sama di Accurate.
+- Selalu **Pratinjau** dulu (hanya membaca Accurate), baru **Tarik**. Aman dijalankan ulang: faktur DP yang sudah ada di aplikasi dilewati.
+- Syarat sebelum menarik: pelanggan sudah disinkron dari Accurate, cabang aplikasi terhubung ke cabang Accurate, dan setiap akun kas/bank penerimaan DP dipakai di Metode Pembayaran. Yang belum memenuhi ditampilkan sebagai "bermasalah" beserta alasannya.
+
+---
+
 # CHAPTER 7 SUMMARY
 
 Finance Module merupakan pusat transaksi operasional.
@@ -5005,6 +5022,34 @@ Email login (akun user) **sama dengan** email di data karyawan (keputusan user 2
 
 ---
 
+# EMP-036
+## Pengelola Data Karyawan
+
+(Keputusan owner 2026-12-04.)
+
+- **Tambah, ubah, unggah KTP/kontrak, dan impor karyawan**: Super Admin, Owner, Manager, **Finance**.
+- **Office hanya melihat** halaman Karyawan (di salon, Office = tim marketing & media).
+- Tetap berlaku: nonaktifkan / hapus karyawan dan akses cabang hanya Super Admin & Owner; divisi & manager divisi hanya Owner / Super Admin (EMP-033); setting gaji hanya Super Admin, Owner, Finance (PAY-001, Hak Akses Setting Gaji).
+
+---
+
+# EMP-037
+## Impor Karyawan & Setting Gaji dari Excel
+
+(Keputusan owner 2026-12-04, rencana production no. 9. Melaksanakan ADM-027 Import Master Data.)
+
+- Di halaman **Karyawan** ada tombol **Impor Karyawan** (Super Admin, Owner, Manager, Finance) dan **Impor Setting Gaji** (Super Admin, Owner, Finance). Keduanya **template terpisah** karena data gaji lebih sensitif.
+- **Unduh Contoh Excel** dari dialog impor: lembar isian berisi baris CONTOH, lembar **Petunjuk**, dan lembar **Daftar** (pilihan dropdown jabatan, cabang, divisi, kode karyawan, dll. diambil dari aplikasi saat diunduh). Baris CONTOH yang lupa dihapus ditolak.
+- **Hanya menambah data baru**: karyawan yang **kode, email, atau NIK**-nya sudah terdaftar (termasuk email akun login) ditolak — data lama tidak ditimpa. Setting gaji hanya untuk karyawan **aktif** yang **belum punya setting gaji aktif**; perubahan gaji tetap lewat halaman karyawan.
+- **Semua atau tidak sama sekali**: ada satu kesalahan → tidak ada yang disimpan, dan semua kesalahan ditampilkan per **nomor baris & kolom** Excel. Isian yang sama di dua baris file (kode / email / NIK) juga ditolak.
+- Kolom **Divisi** & **Manager Divisi** hanya diproses bila pengimpor Owner / Super Admin (EMP-033); selain itu baris ditolak. Manager divisi wajib punya divisi dan cabang utama.
+- Kode karyawan kosong → dibuat otomatis berurutan (EMP…). Cabang utama langsung tercatat sebagai cabang Utama (EMP-005).
+- **Akun login tidak dibuat otomatis** — dibuat satu per satu di Pengaturan → User. File KTP / kontrak diunggah per karyawan.
+- Setting gaji: sel kosong memakai nilai bawaan yang sama dengan form Setting Gaji. Angka boleh ditulis "Rp 1.500.000" atau "3,7".
+- Maksimal 500 baris sekali impor. NIK yang tersimpan sebagai angka di Excel (digit terakhir bisa berubah) ditolak sebelum dikirim.
+
+---
+
 # CHAPTER 8 SUMMARY
 
 Employee merupakan pusat seluruh Human Resource pada NIAHAIR ERP.
@@ -5146,6 +5191,12 @@ Adjustment.
 ↓
 
 Payroll.
+
+**Penyesuaian yang diizinkan** (keputusan owner 2026-12-04 — aplikasi mulai dipakai di tengah periode gaji, tanggal gajian karyawan berbeda 1 / 7 / 14):
+- Slip tetap dibuat otomatis dari data di atas; tidak ada slip yang diketik dari nol.
+- Finance, Owner, Super Admin boleh **mengoreksi angka komponen yang bergantung absensi** di slip **Draft** — alasan wajib, tercatat siapa & kapan, angka otomatis aslinya tetap terlihat, dan bisa dikembalikan ke otomatis (PAY-040).
+- Penghasilan sekali bayar lewat **item manual** (PAY-038), termasuk **Komisi sebelum aplikasi** untuk slip transisi.
+- Gaji yang sudah dibayar **di luar aplikasi** pada tahun pajak yang sama dicatat di **Gaji Sebelum Aplikasi** (PAY-041) — bukan slip, tidak dibayar, hanya bahan PPh 21 masa terakhir & A1.
 
 ---
 
@@ -5778,6 +5829,7 @@ Perubahan permanen (mis. tunjangan turun dari 1,5 jt ke 1,3 jt) dilakukan lewat 
 | THR | Penghasilan | Menambah bruto | Beban THR (debit) |
 | Bonus / Insentif | Penghasilan | Menambah bruto | Beban Bonus / Insentif (debit) |
 | Rapel / Kekurangan Gaji | Penghasilan | Menambah bruto | Beban Rapel Gaji (debit) |
+| Komisi sebelum aplikasi | Penghasilan | Menambah bruto (A1: tunjangan lainnya, sama dengan komisi) | Beban Tunjangan Lainnya (debit, sama dengan komisi) |
 | Koreksi Kelebihan Bayar | Potongan | Mengurangi bruto | Koreksi Kelebihan Bayar Gaji (kredit) |
 | Potongan Lainnya | Potongan | Tidak memengaruhi bruto (seperti kasbon) | Potongan Lain Karyawan (kredit) |
 
@@ -5787,6 +5839,7 @@ Perubahan permanen (mis. tunjangan turun dari 1,5 jt ke 1,3 jt) dilakukan lewat 
 - Setiap perubahan item manual menghitung ulang payroll (total, PPh 21). Item manual tetap ada saat payroll dihitung ulang.
 - Item manual masuk masa pajak slip itu (bulan tanggal gajian) — THR/bonus membuat PPh bulan itu lebih besar sesuai TER.
 - Reimburse (penggantian biaya) dan pesangon **tidak** lewat item ini.
+- **Komisi sebelum aplikasi** (keputusan owner 2026-12-04): komisi treatment yang dikerjakan sebelum aplikasi dipakai, dihitung dari catatan lama dan dibayar di slip transisi. Hanya uang: **tidak** memotong stok, **tidak** membuat data komisi / penjualan / invoice.
 
 ---
 
@@ -5810,6 +5863,55 @@ Keputusan owner 2026-11-11.
 - JKP ikut Laporan BPJS, Rekap Penghasilan, jurnal Accurate (Beban BPJS Perusahaan / Hutang BPJS), dan **bruto PPh 21**.
 
 **PPh 21:** JKK, JKM, JKP, dan BPJS Kesehatan perusahaan yang masuk bruto (PAY-037) ikut dihitung dari Dasar Upah BPJS.
+
+---
+
+# PAY-040
+## Koreksi Komponen Otomatis di Slip Draft
+
+Keputusan owner 2026-12-04. Untuk slip transisi saat aplikasi mulai dipakai di tengah periode gaji: absensi sebelum tanggal mulai tidak ada di aplikasi, sehingga hitungan otomatis (mis. alpha, uang makan) tidak sesuai kenyataan. Absensi di aplikasi tetap dipakai sejak tanggal mulai.
+
+**Komponen yang boleh dikoreksi** (hanya yang bergantung absensi): Uang Makan, Tunjangan Transport, Lembur, Kerja di Hari Libur, Potongan Alpha, Potongan Terlambat.
+
+**Tidak bisa dikoreksi:** gaji pokok & tunjangan tetap (lewat Setting Gaji), komisi (lewat item manual **Komisi sebelum aplikasi**, PAY-038), BPJS, PPh 21, cicilan kasbon.
+
+**Aturan:**
+- Oleh Finance, Owner, Super Admin; hanya saat payroll **Draft**. Slip tetap harus disetujui Owner / Super Admin (PAY-005).
+- **Alasan wajib** (3–300 karakter). Tercatat siapa yang mengoreksi, kapan, dan **angka otomatis** sebelum dikoreksi; slip menampilkan tanda "Dikoreksi" beserta angka otomatisnya.
+- Angka koreksi boleh 0 (mis. alpha yang keliru dihapus); komponen yang otomatisnya 0 boleh diisi.
+- Koreksi **tetap berlaku saat Hitung Ulang** sampai dikembalikan ke otomatis ("Kembalikan ke otomatis"). Angka otomatis yang ditampilkan ikut diperbarui setiap hitung ulang.
+- Setiap koreksi menghitung ulang slip (total, PPh 21). Angka koreksi masuk bruto PPh 21, jurnal Accurate, Rekap Penghasilan, dan A1 sama seperti angka otomatis.
+- Catatan koreksi hanya tampil di detail payroll (admin), tidak di slip "Gaji Saya" karyawan.
+
+---
+
+# PAY-041
+## Gaji Sebelum Aplikasi
+
+Keputusan owner 2026-12-04. Tanggal mulai pemakaian aplikasi belum pasti; gaji yang sudah dibayar **di luar aplikasi** pada tahun pajak yang sama harus ikut PPh 21 masa terakhir dan bukti potong A1 agar perhitungan setahun benar.
+
+**Isi:** satu baris per karyawan per **masa pajak** (bulan gaji **dibayar**, PAY-037), kolom mengikuti A1:
+- Gaji (sudah dikurangi potongan alpha / terlambat)
+- Tunjangan Lainnya (tunjangan, makan, transport, lembur, komisi)
+- Premi BPJS Perusahaan (BPJS Kesehatan, JKK, JKM, JKP bagian perusahaan)
+- Bonus / THR
+- Iuran JHT + JP (dipotong dari karyawan — pengurang neto A1)
+- PPh 21 Dipotong (yang sudah dipotong & disetor untuk masa itu)
+- Catatan
+
+Bruto masa itu = Gaji + Tunjangan Lainnya + Premi + Bonus / THR.
+
+**Aturan:**
+- Diisi Finance, Owner, Super Admin — satu per satu atau **impor Excel** (template bisa diunduh; semua atau tidak sama sekali, kesalahan dilaporkan per baris & kolom).
+- Hanya masa mulai **Januari 2027** (PPh 21 di aplikasi, PAY-037) dan tidak di masa depan.
+- Satu karyawan satu masa hanya satu baris. Masa yang sudah ada slip gajinya di aplikasi **ditolak** (tidak boleh dobel).
+- Setelah slip masa terakhir (PPh 21 tahunan) karyawan itu **disetujui / dibayar**, data tahun itu terkunci (tambah, ubah, hapus ditolak) — kembalikan slip ke Draft dulu.
+- Dipakai **hanya** untuk: hitung ulang PPh 21 masa terakhir (Desember / resign) dan Laporan PPh 21 tab A1 (rincian, masa awal, PPh dipotong sebelumnya). **Tidak** dibayar ulang, **tidak** dijurnal ke Accurate, **tidak** masuk Rekap Penghasilan, Laporan BPJS, atau laporan PPh 21 bulanan (bukti potong bulanan masa itu sudah dilaporkan di luar aplikasi).
+
+**Contoh (panduan owner):** Sari, TK/0, tanggal gajian 1, aplikasi dipakai mulai 10 Januari 2027.
+- Gaji Desember 2026 dibayar 1 Januari 2027 di luar aplikasi → isi Gaji Sebelum Aplikasi masa **Januari 2027**: Gaji 4.500.000, Tunjangan Lainnya 2.650.000, Premi 180.000, Iuran JHT + JP 135.000, PPh 21 Dipotong 91.625.
+- Gaji Januari 2027 (periode 1–31 Jan, dibayar 1 Feb) dibuat di aplikasi: 1–9 Jan tanpa absensi → koreksi Uang Makan, Transport, Potongan Alpha (PAY-040) dan tambah item **Komisi sebelum aplikasi** untuk komisi 1–9 Jan (PAY-038).
+- Desember 2027: PPh 21 tahunan menghitung 12 masa (Januari dari Gaji Sebelum Aplikasi + 11 slip aplikasi).
 
 ---
 

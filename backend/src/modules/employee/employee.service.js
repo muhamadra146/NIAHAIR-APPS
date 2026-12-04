@@ -7,6 +7,8 @@ const fileStorage = require("../../common/utils/fileStorage");
 const divisionRepo   = require("../division/division.repository");
 const divisionAccess = require("../division/division.access");
 const { escapeLike } = require("../customer/customer.fields");
+const { matchKey, sortImportErrors } = require("../../common/utils/importRows");
+const { parseImportEmployeeRows } = require("./employee.validation");
 
 const deleteStoredFile = async (publicId) => {
   if (!publicId) return;
@@ -42,6 +44,8 @@ const {
   softDelete,
   hardDelete,
   countHistory,
+  findImportReferences,
+  createManyForImport,
 } = require("./employee.repository");
 
 // ── Visibilitas data karyawan (EMP-029) ──────────────────────────────
@@ -195,6 +199,138 @@ const createEmployee = async (body, actor) => {
   return employee;
 };
 
+// ── Impor dari Excel (EMP-037, keputusan owner 2026-12-04) ───────────────────
+// - Hanya menambah karyawan BARU: kode / email / NIK yang sudah terdaftar ditolak (data lama tidak ditimpa).
+// - Semua atau tidak sama sekali: ada satu kesalahan → tidak ada yang disimpan, semua kesalahan dilaporkan.
+// - Divisi & Manager Divisi hanya boleh diisi Owner / Super Admin (EMP-033).
+
+const EXAMPLE_ROW_RE = /^contoh\b/i;
+
+/** Kode otomatis EMP001, EMP002, … berurutan dari kode terakhir, melewati kode yang sudah dipakai */
+const nextEmployeeCodes = (lastCode, used, count) => {
+  let num = lastCode ? (parseInt(lastCode.replace(/^EMP0*/, ""), 10) || 0) : 0;
+  const codes = [];
+  while (codes.length < count) {
+    num += 1;
+    const code = "EMP" + String(num).padStart(3, "0");
+    if (!used.has(code)) {
+      codes.push(code);
+      used.add(code);
+    }
+  }
+  return codes;
+};
+
+/** Cari berdasarkan nama atau kode (tanpa beda huruf besar/kecil); nama didahulukan */
+const byNameOrCode = (list) => {
+  const map = new Map();
+  list.forEach((x) => map.set(matchKey(x.code), x));
+  list.forEach((x) => map.set(matchKey(x.name), x));
+  return map;
+};
+
+const importEmployees = async (rawRows, actor) => {
+  const { rows, errors } = parseImportEmployeeRows(rawRows);
+  const fail = (row, field, message) => errors.push({ row, field, message });
+
+  const ref        = await findImportReferences();
+  const roles      = byNameOrCode(ref.roles);
+  const branches   = byNameOrCode(ref.branches);
+  const divisions  = byNameOrCode(ref.divisions);
+  const usedCodes  = new Set(ref.employees.map((e) => e.employeeCode.toUpperCase()));
+  const usedEmails = new Set([...ref.employees, ...ref.users].map((x) => matchKey(x.email)).filter(Boolean));
+  const usedNiks   = new Set(ref.employees.map((e) => e.nikKtp).filter(Boolean));
+  const fullAccess = divisionAccess.hasFullAccess(actor);
+
+  // Nilai yang sama di dua baris file → baris kedua dst. ditolak
+  const firstRow = { code: new Map(), email: new Map(), nik: new Map() };
+  const sameInFile = (kind, value, row, field, label) => {
+    if (!value) return;
+    const prev = firstRow[kind].get(value);
+    if (prev) fail(row, field, `${label} sama dengan baris ${prev}`);
+    else firstRow[kind].set(value, row);
+  };
+
+  const prepared = [];
+  for (const r of rows) {
+    if (EXAMPLE_ROW_RE.test(r.name)) {
+      fail(r.row, "Nama", "Baris contoh dari template belum dihapus");
+      continue;
+    }
+    const role = roles.get(matchKey(r.roleName));
+    if (!role) fail(r.row, "Jabatan", `Jabatan "${r.roleName}" tidak ditemukan (pilih dari lembar Daftar)`);
+
+    const branch = r.homeBranchName ? branches.get(matchKey(r.homeBranchName)) : null;
+    if (r.homeBranchName && !branch) fail(r.row, "Cabang Utama", `Cabang "${r.homeBranchName}" tidak ditemukan atau nonaktif`);
+
+    let division = null;
+    if (r.divisionName || r.isDivisionManager) {
+      if (!fullAccess) {
+        fail(r.row, "Divisi", "Divisi dan Manager Divisi hanya boleh diisi Owner atau Super Admin — kosongkan kolomnya");
+      } else {
+        if (r.divisionName) {
+          division = divisions.get(matchKey(r.divisionName));
+          if (!division) fail(r.row, "Divisi", `Divisi "${r.divisionName}" tidak ditemukan atau nonaktif`);
+        }
+        if (r.isDivisionManager && !r.divisionName) fail(r.row, "Manager Divisi", "Manager divisi wajib punya divisi");
+        if (r.isDivisionManager && !r.homeBranchName) fail(r.row, "Manager Divisi", "Manager divisi wajib punya cabang utama");
+      }
+    }
+
+    if (r.employeeCode && usedCodes.has(r.employeeCode)) fail(r.row, "Kode Karyawan", `Kode ${r.employeeCode} sudah dipakai karyawan lain`);
+    if (r.email && usedEmails.has(r.email)) fail(r.row, "Email", "Email sudah dipakai karyawan atau akun login lain");
+    if (r.nikKtp && usedNiks.has(r.nikKtp)) fail(r.row, "NIK KTP", "NIK KTP sudah terdaftar untuk karyawan lain");
+    sameInFile("code", r.employeeCode, r.row, "Kode Karyawan", "Kode karyawan");
+    sameInFile("email", r.email, r.row, "Email", "Email");
+    sameInFile("nik", r.nikKtp, r.row, "NIK KTP", "NIK KTP");
+
+    prepared.push({ r, role, branch, division });
+  }
+
+  if (errors.length > 0) {
+    throw new AppError(
+      `Ada ${errors.length} kesalahan di file. Belum ada karyawan yang disimpan — perbaiki lalu impor ulang.`,
+      StatusCodes.UNPROCESSABLE_ENTITY,
+      sortImportErrors(errors),
+    );
+  }
+
+  const reserved = new Set([...usedCodes, ...prepared.map((p) => p.r.employeeCode).filter(Boolean)]);
+  const last     = await findLastEmployeeCode();
+  const autoCodes = nextEmployeeCodes(last?.employeeCode, reserved, prepared.filter((p) => !p.r.employeeCode).length);
+  let next = 0;
+
+  const list = prepared.map(({ r, role, branch, division }) => ({
+    employeeCode:      r.employeeCode ?? autoCodes[next++],
+    name:              r.name,
+    roleId:            role.id,
+    homeBranchId:      branch?.id ?? null,
+    divisionId:        division?.id ?? null,
+    isDivisionManager: division ? Boolean(r.isDivisionManager) : false,
+    phone:             r.phone ?? null,
+    email:             r.email ?? null,
+    nikKtp:            r.nikKtp ?? null,
+    birthDate:         r.birthDate ? new Date(r.birthDate) : null,
+    hireDate:          r.hireDate ? new Date(r.hireDate) : null,
+    address:           r.address ?? null,
+    emergencyContact:  r.emergencyContact ?? null,
+    payDay:            r.payDay ?? null,
+    ptkpStatus:        r.ptkpStatus ?? null,
+    taxEmploymentType: r.taxEmploymentType ?? "PERMANENT",
+    commissionEnabled: r.commissionEnabled ?? true,
+  }));
+
+  try {
+    const created = await createManyForImport(list);
+    return { count: created.length, employees: created };
+  } catch (err) {
+    if (err?.code === "P2002") {
+      throw new AppError("Ada data karyawan yang baru saja ditambahkan dengan kode/email yang sama. Tidak ada yang disimpan — silakan impor ulang.", StatusCodes.CONFLICT);
+    }
+    throw err;
+  }
+};
+
 const updateEmployee = async (id, body, actor) => {
   const employee = await findById(id);
   if (!employee) throw new AppError("Karyawan tidak ditemukan", StatusCodes.NOT_FOUND);
@@ -303,4 +439,4 @@ const deleteEmployee = async (id) => {
   return hardDelete(id);
 };
 
-module.exports = { getAll, getById, getNextCode, createEmployee, updateEmployee, uploadEmployeeFiles, updateEmployeeBranches, deactivateEmployee, deleteEmployee };
+module.exports = { getAll, getById, getNextCode, createEmployee, importEmployees, updateEmployee, uploadEmployeeFiles, updateEmployeeBranches, deactivateEmployee, deleteEmployee };

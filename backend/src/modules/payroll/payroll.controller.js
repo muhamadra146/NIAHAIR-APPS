@@ -132,6 +132,21 @@ const deleteManualItemController = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+// Koreksi komponen otomatis (PAY-040)
+const setOverrideController = async (req, res, next) => {
+  try {
+    const result = await svc.setOverride(req.params.id, req.params.category, req.body, req.user.id);
+    return success(res, result, "Komponen dikoreksi");
+  } catch (err) { next(err); }
+};
+
+const removeOverrideController = async (req, res, next) => {
+  try {
+    const result = await svc.removeOverride(req.params.id, req.params.category, req.user.id);
+    return success(res, result, "Komponen dikembalikan ke angka otomatis");
+  } catch (err) { next(err); }
+};
+
 const getPph21MonthlyController = async (req, res, next) => {
   try {
     const result = await pph21Svc.getMonthlyReport(req.query);
@@ -158,4 +173,5 @@ module.exports = {
   recalculateController, submitController, revertToDraftController, approveController, markAsPaidController,
   retrySyncController, updateNotesController, getMyController, getBpjsReportController, getIncomeRecapController, getPph21MonthlyController, getPph21AnnualController, deleteController,
   addManualItemController, updateManualItemController, deleteManualItemController,
+  setOverrideController, removeOverrideController,
 };

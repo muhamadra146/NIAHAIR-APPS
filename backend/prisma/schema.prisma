@@ -159,6 +159,8 @@ model User {
   refreshTokens       RefreshToken[]
   notifications       Notification[]
   payrollItems        PayrollItem[]                 @relation("PayrollItemCreator")
+  payrollOverrides    PayrollItemOverride[]         @relation("PayrollOverrideCreator")
+  payrollPriorIncomes PayrollPriorIncome[]          @relation("PayrollPriorIncomeCreator")
 
   @@index([userRoleId])
   @@index([employeeId])
@@ -321,6 +323,7 @@ model Employee {
   omsetBonusTiers         EmployeeOmsetBonusTier[]
   loans                   Loan[]
   payrolls                Payroll[]
+  payrollPriorIncomes     PayrollPriorIncome[]
   leaveQuotas             LeaveQuota[]
   correctionRequests      AttendanceCorrectionRequest[]
   permissionRequests      PermissionRequest[]
@@ -1462,6 +1465,10 @@ model Deposit {
   accurateDepositId     Int?      @unique
   accurateDepositNumber String?
   lastSyncAt            DateTime?
+
+  // FIN-041: saldo awal yang ditarik dari Accurate (faktur DP & penerimaannya milik Accurate) —
+  // tidak boleh dikirim ulang / dihapus pembayarannya dari aplikasi
+  isOpeningBalance Boolean @default(false)
 
   notes String?
 
@@ -3060,6 +3067,7 @@ model Payroll {
   branch   Branch   @relation(fields: [branchId], references: [id])
 
   items       PayrollItem[]
+  overrides   PayrollItemOverride[]
   repayments  LoanRepayment[]
   commissions Commission[]
 
@@ -3148,6 +3156,58 @@ model PayrollItem {
 
   @@index([payrollId])
   @@map("payroll_items")
+}
+
+// PAY-040: angka komponen otomatis yang dikoreksi Finance (slip Draft) — tetap berlaku saat dihitung ulang.
+// Hanya komponen yang bergantung absensi (makan, transport, lembur, libur_kerja, absen, terlambat).
+model PayrollItemOverride {
+  id String @id @default(uuid())
+
+  payrollId String
+  category  String
+
+  amount     Decimal @db.Decimal(18, 2) // angka yang diisi Finance
+  autoAmount Decimal @db.Decimal(18, 2) // angka otomatis terakhir (sebelum dikoreksi)
+  reason     String
+
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payroll Payroll @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+  creator User?   @relation("PayrollOverrideCreator", fields: [createdBy], references: [id])
+
+  @@unique([payrollId, category])
+  @@map("payroll_item_overrides")
+}
+
+// PAY-041: Gaji Sebelum Aplikasi — ringkasan gaji yang dibayar di luar aplikasi per masa pajak
+// (baris A1), agar PPh 21 masa terakhir & bukti potong A1 lengkap setahun.
+model PayrollPriorIncome {
+  id String @id @default(uuid())
+
+  employeeId String
+  taxPeriod  String // "YYYY-MM" = bulan gaji dibayar
+
+  salary              Decimal @default(0) @db.Decimal(18, 2) // gaji (sesudah potongan alpha/terlambat)
+  otherAllowance      Decimal @default(0) @db.Decimal(18, 2) // tunjangan lainnya: tunjangan, makan, transport, lembur, komisi, dll.
+  insurancePremium    Decimal @default(0) @db.Decimal(18, 2) // premi BPJS yang dibayar perusahaan (Kesehatan, JKK, JKM, JKP)
+  bonus               Decimal @default(0) @db.Decimal(18, 2) // bonus / THR
+  pensionContribution Decimal @default(0) @db.Decimal(18, 2) // iuran JHT + JP yang dibayar karyawan
+  pph21Withheld       Decimal @default(0) @db.Decimal(18, 2) // PPh 21 yang sudah dipotong
+
+  notes String?
+
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+  creator  User?    @relation("PayrollPriorIncomeCreator", fields: [createdBy], references: [id])
+
+  @@unique([employeeId, taxPeriod])
+  @@index([taxPeriod])
+  @@map("payroll_prior_incomes")
 }
 
 // =====================================================

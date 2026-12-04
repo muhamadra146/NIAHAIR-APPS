@@ -155,7 +155,8 @@ export function DepositDetailPage() {
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-            {canEdit && (
+            {/* FIN-041: saldo awal dari Accurate tidak dikirim ulang (akan menimpa faktur DP asli) */}
+            {canEdit && !deposit.isOpeningBalance && (
               <Button
                 variant="outline"
                 size="sm"
@@ -214,6 +215,11 @@ export function DepositDetailPage() {
                   <span className="text-xs text-yellow-600">Belum sinkron</span>
                 )}
               </Row>
+              {deposit.isOpeningBalance && (
+                <p className="mt-2 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs text-amber-800">
+                  Saldo awal dari Accurate — faktur DP & penerimaannya ada di Accurate. Dipakai, di-refund, atau dibatalkan seperti biasa; tidak dikirim ulang.
+                </p>
+              )}
             </div>
             {/* FIN-040: info pengembalian uang DP */}
             {(deposit.status === "REFUNDED" || deposit.status === "CANCELLED") && (deposit.refundReason || deposit.refundedAmount) && (
@@ -299,7 +305,8 @@ export function DepositDetailPage() {
                             <RefreshCw className={`h-3.5 w-3.5 ${resyncPaymentMutation.isPending ? "animate-spin" : ""}`} />
                           </button>
                         )}
-                        {canEdit && (
+                        {/* FIN-041: penerimaan saldo awal = penerimaan asli di Accurate — tidak dihapus dari aplikasi */}
+                        {canEdit && !deposit.isOpeningBalance && (
                           <button
                             type="button"
                             onClick={() => setDeletePaymentTarget(p)}

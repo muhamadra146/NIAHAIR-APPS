@@ -161,4 +161,29 @@ describe('jurnal Accurate', () => {
     expect(line('potongan_lain')).toMatchObject({ amount: 100000, amountType: 'CREDIT' });
     expect(r.totalDebit).toBe(r.totalCredit);
   });
+
+  // Slip transisi (keputusan owner 2026-12-04): komisi sebelum aplikasi = akun yang sama dengan komisi
+  test('komisi sebelum aplikasi → Beban Tunjangan Lainnya (sama dengan komisi otomatis)', () => {
+    const GL = Object.fromEntries(
+      ['gaji', 'tunjangan_lain', 'hutang_pph21', 'kas_bank'].map((c, i) => [c, { category: c, glAccount: { number: `A${i}` } }]),
+    );
+    const it = (type, category, amount) => ({ type, category, label: category, amount: String(amount), quantity: null });
+    const r = buildJournalLines({
+      netSalary: '5150000', employee: { salarySettings: [SALARY] },
+      items: [it('INCOME', 'gaji', 4500000), it('INCOME', 'komisi', 800000), it('INCOME', 'komisi_sebelum', 350000), it('DEDUCTION', 'pph21', 500000)],
+    }, GL);
+    expect(r.unknownCategories).toEqual([]);
+    expect(r.lines.find((l) => l.accountNo === GL.tunjangan_lain.glAccount.number)).toMatchObject({ amount: 1150000, amountType: 'DEBIT' });
+  });
+});
+
+describe('komisi sebelum aplikasi', () => {
+  test('jenis item manual sah, penghasilan, menambah bruto PPh 21', () => {
+    expect(safeParse(createManualItemSchema, { category: 'komisi_sebelum', amount: 350000, notes: 'Komisi 1–9 Jan sebelum aplikasi' }).success).toBe(true);
+    const items = [
+      { type: 'INCOME', category: 'gaji', amount: '4500000' },
+      { type: 'INCOME', category: 'komisi_sebelum', amount: '350000' },
+    ];
+    expect(tax.computeTaxGross({ items, employer: {} })).toBe(4850000);
+  });
 });

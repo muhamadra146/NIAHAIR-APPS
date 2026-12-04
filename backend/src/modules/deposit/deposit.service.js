@@ -371,6 +371,11 @@ const resyncDeposit = async (id) => {
   const deposit = await findById(id);
   if (!deposit) throw new AppError("Deposit tidak ditemukan", StatusCodes.NOT_FOUND);
 
+  // FIN-041: saldo awal dari Accurate — faktur DP & penerimaannya sudah ada di Accurate, tidak dikirim ulang
+  if (deposit.isOpeningBalance) {
+    throw new AppError("Deposit saldo awal dari Accurate tidak dikirim ulang — faktur DP aslinya sudah ada di Accurate", StatusCodes.UNPROCESSABLE_ENTITY);
+  }
+
   if (deposit.accurateDepositId) {
     await updateDepositInAccurate(id);
     return { updated: true };

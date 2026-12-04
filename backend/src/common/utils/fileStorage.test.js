@@ -20,7 +20,7 @@ const ENV = {
   R2_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', R2_BUCKET: 'niahair-files',
 };
 const setEnv   = () => Object.assign(process.env, ENV);
-const clearEnv = () => Object.keys(ENV).concat('R2_URL_TTL_SECONDS').forEach((k) => delete process.env[k]);
+const clearEnv = () => Object.keys(ENV).concat('R2_URL_TTL_SECONDS', 'R2_KEY_PREFIX').forEach((k) => delete process.env[k]);
 
 const jpeg = (w, h, opts = {}) => {
   let img = sharp({ create: { width: w, height: h, channels: 3, background: '#c66' } });
@@ -173,6 +173,34 @@ describe('upload', () => {
     const cmd = send.mock.calls[0][0];
     expect(cmd).toBeInstanceOf(PutObjectCommand);
     expect(cmd.input).toMatchObject({ Bucket: 'niahair-files', Key: res.key, ContentType: 'image/jpeg' });
+  });
+
+  // Keputusan owner 2026-12-03: file dari laptop uji masuk folder uji/ di bucket yang sama
+  test('laptop uji (R2_KEY_PREFIX=uji/) → kunci diawali uji/, tetap dikenali, ditandatangani & bisa dihapus', async () => {
+    process.env.R2_KEY_PREFIX = 'uji/';
+    const res = await fs.upload({ folder: 'deposits', buffer: await jpeg(10, 10), mimetype: 'image/jpeg' });
+    expect(res.key).toMatch(/^uji\/deposits\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.jpg$/);
+    expect(fs.isR2Key(res.ref)).toBe(true);
+    expect(fs.signedUrl(res.ref)).toContain('/niahair-files/uji/deposits/');
+    await fs.remove(res.ref);
+    expect(send.mock.calls[1][0].input).toEqual({ Bucket: 'niahair-files', Key: res.key });
+  });
+
+  test('R2_KEY_PREFIX salah ketik → 503, tidak ada yang dikirim (file uji tidak boleh masuk folder asli)', async () => {
+    process.env.R2_KEY_PREFIX = 'Uji Coba/';
+    await expect(fs.upload({ folder: 'deposits', buffer: await jpeg(10, 10), mimetype: 'image/jpeg' }))
+      .rejects.toMatchObject({ statusCode: 503 });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  test('normalisasi awalan: kosong = tanpa awalan; garis miring dirapikan; huruf besar/spasi/bertingkat ditolak', () => {
+    expect(r2.normalizeKeyPrefix(undefined)).toBe('');
+    expect(r2.normalizeKeyPrefix('  ')).toBe('');
+    expect(r2.normalizeKeyPrefix('uji')).toBe('uji/');
+    expect(r2.normalizeKeyPrefix('/uji/')).toBe('uji/');
+    expect(r2.normalizeKeyPrefix('Uji')).toBeNull();
+    expect(r2.normalizeKeyPrefix('uji coba')).toBeNull();
+    expect(r2.normalizeKeyPrefix('a/b')).toBeNull();
   });
 
   test('R2 belum diatur → 503, tidak ada yang dikirim', async () => {

@@ -198,6 +198,53 @@ describe('assignMembership', () => {
     expect(prisma.$transaction).toHaveBeenCalled();
     expect(result).toMatchObject({ id: 'cm1' });
   });
+
+  // CRM-014 (keputusan owner 2026-12-04): member lama — masa berlaku ikut tanggal beli asli
+  describe('tanggal mulai (member lama)', () => {
+    let tx;
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date('2027-01-10T03:00:00Z'), doNotFake: ['nextTick', 'setImmediate'] }); // 10 Jan 2027 10:00 WIB
+      tx = {
+        customerMembership: { updateMany: jest.fn(), create: jest.fn().mockResolvedValue({ id: 'cm1', membership: MEMBERSHIP }) },
+        customer:           { update: jest.fn() },
+        membershipHistory:  { create: jest.fn() },
+      };
+      prisma.$transaction.mockImplementation((fn) => fn(tx));
+    });
+    afterEach(() => jest.useRealTimers());
+
+    test('Owner: tanggal mulai 15 Jun 2026 + 365 hari → berlaku sampai akhir 15 Jun 2027 WIB (bukan Jan 2028)', async () => {
+      await svc.assignMembership('c1', 'm1', 'u1', { startDate: '2026-06-15', actorRoleCode: 'OWNER' });
+      const data = tx.customerMembership.create.mock.calls[0][0].data;
+      expect(data.startDate.toISOString()).toBe('2026-06-14T17:00:00.000Z');   // 15 Jun 2026 00:00 WIB
+      expect(data.endDate.toISOString()).toBe('2027-06-15T16:59:59.999Z');     // 15 Jun 2027 23:59:59 WIB
+      expect(tx.membershipHistory.create.mock.calls[0][0].data.startDate).toEqual(data.startDate);
+    });
+
+    test('tanpa tanggal mulai → mulai hari ini (perilaku lama)', async () => {
+      await svc.assignMembership('c1', 'm1', 'u1', { actorRoleCode: 'MANAGER' });
+      const data = tx.customerMembership.create.mock.calls[0][0].data;
+      expect(data.startDate.toISOString()).toBe('2027-01-10T03:00:00.000Z');
+      expect(data.endDate.toISOString()).toBe('2028-01-10T16:59:59.999Z');
+    });
+
+    test('Manager mengisi tanggal mulai → 403', async () => {
+      await expect(svc.assignMembership('c1', 'm1', 'u1', { startDate: '2026-06-15', actorRoleCode: 'MANAGER' }))
+        .rejects.toMatchObject({ statusCode: 403, message: 'Tanggal mulai hanya boleh diisi Owner atau Super Admin' });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    test('tanggal mulai di masa depan → ditolak', async () => {
+      await expect(svc.assignMembership('c1', 'm1', 'u1', { startDate: '2027-01-11', actorRoleCode: 'SUPER_ADMIN' }))
+        .rejects.toMatchObject({ statusCode: 422, message: 'Tanggal mulai tidak boleh di masa depan' });
+    });
+
+    test('masa berlaku sudah habis → ditolak, tidak ditetapkan', async () => {
+      await expect(svc.assignMembership('c1', 'm1', 'u1', { startDate: '2025-12-01', actorRoleCode: 'OWNER' }))
+        .rejects.toMatchObject({ statusCode: 422, message: 'Dengan tanggal mulai 01/12/2025, masa berlaku paket ini sudah habis pada 01/12/2026 — tidak perlu ditetapkan' });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+  });
 });
 
 // ── cancelMembership ───────────────────────────────────────────────────

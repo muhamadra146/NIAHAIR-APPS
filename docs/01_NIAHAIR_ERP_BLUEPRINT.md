@@ -6908,6 +6908,8 @@ Retention.
 
 30 Hari.
 
+Ditambah backup bulanan (backup pertama yang berhasil setiap bulan) disimpan 12 bulan — keputusan owner 2026-12-04, agar kesalahan yang baru ketahuan setelah lebih dari 30 hari masih bisa dipulihkan. Rincian: ADR-102.
+
 Cloudflare R2.
 
 Tidak termasuk backup database.

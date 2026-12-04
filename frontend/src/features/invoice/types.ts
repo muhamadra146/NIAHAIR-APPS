@@ -142,6 +142,8 @@ export interface Deposit {
   remainingAmount:       string;
   accurateDepositId:     string | null | undefined;
   accurateDepositNumber: string | null | undefined;
+  /** FIN-041: saldo awal yang ditarik dari Accurate — tidak dikirim ulang, pembayarannya tidak bisa dihapus */
+  isOpeningBalance?:     boolean;
   /** FIN-040: refund / batal setelah dibayar */
   refundedAmount?:              string | null;
   refundedAt?:                  string | null;

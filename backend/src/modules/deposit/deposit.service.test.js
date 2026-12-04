@@ -323,3 +323,24 @@ describe('deleteDeposit', () => {
     expect(repo.removeDeposit).toHaveBeenCalledWith('dep1');
   });
 });
+
+// ── FIN-041: deposit saldo awal dari Accurate tidak dikirim ulang ─────────────
+
+describe('resyncDeposit — saldo awal dari Accurate', () => {
+  const { resyncDeposit } = require('./deposit.service');
+  const { updateDepositInAccurate } = require('./deposit.sync.service');
+
+  test('ditolak: "Sinkron ulang" akan menimpa nominal faktur DP asli di Accurate', async () => {
+    repo.findById.mockResolvedValue({ id: 'dep1', status: 'PAID', amount: '700000', accurateDepositId: 61600, isOpeningBalance: true, invoiceDeposits: [] });
+    await expect(resyncDeposit('dep1')).rejects.toMatchObject({
+      statusCode: 422, message: expect.stringContaining('saldo awal dari Accurate tidak dikirim ulang'),
+    });
+    expect(updateDepositInAccurate).not.toHaveBeenCalled();
+  });
+
+  test('deposit biasa yang sudah di Accurate tetap bisa disinkron ulang', async () => {
+    repo.findById.mockResolvedValue({ id: 'dep2', status: 'PAID', amount: '500000', accurateDepositId: 61601, isOpeningBalance: false, invoiceDeposits: [] });
+    await expect(resyncDeposit('dep2')).resolves.toEqual({ updated: true });
+    expect(updateDepositInAccurate).toHaveBeenCalledWith('dep2');
+  });
+});

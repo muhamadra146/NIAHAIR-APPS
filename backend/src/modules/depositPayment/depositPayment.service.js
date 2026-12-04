@@ -140,6 +140,13 @@ const deleteDepositPayment = async (id) => {
   // dikembalikan ke UNPAID — riwayat pemakaian/refund jadi tidak konsisten (G1-05)
   const deposit = await findDepositForPayment(dp.depositId);
   if (deposit) {
+    // FIN-041: penerimaan saldo awal adalah penerimaan asli di Accurate — menghapusnya di sini ikut menghapus di Accurate
+    if (deposit.isOpeningBalance) {
+      throw new AppError(
+        "Pembayaran saldo awal dari Accurate tidak bisa dihapus dari aplikasi — urus langsung di Accurate",
+        StatusCodes.UNPROCESSABLE_ENTITY
+      );
+    }
     if (["REFUNDED", "CANCELLED"].includes(deposit.status)) {
       throw new AppError(
         "Pembayaran tidak bisa dihapus karena deposit sudah di-refund atau dibatalkan",

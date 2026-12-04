@@ -3,7 +3,7 @@ const AppError = require("../../common/errors/AppError");
 const repo = require("./payroll.repository");
 const {
   PTKP_LABEL, TAX_ITEM_CATEGORIES, GROSS_REDUCING_DEDUCTIONS,
-  computeAnnualTax, employeePensionContribution,
+  computeAnnualTax, employeePensionContribution, priorIncomeAsSlip,
 } = require("./payroll.tax");
 
 // ── Laporan PPh 21 / bahan e-Bupot Coretax (PAY-037) ──────────────────
@@ -125,11 +125,18 @@ const getAnnualReport = async ({ year, branchId }) => {
     repo.findTaxSetting(Number(year)),
   ]);
 
+  // Gaji Sebelum Aplikasi (PAY-041): masa yang dibayar di luar aplikasi ikut rincian A1 & hitung setahun
+  const employeeIds  = [...new Set(payrolls.map((p) => p.employee.id))];
+  const priorIncomes = (employeeIds.length ? await repo.findPriorIncomes({ employeeIds, year }) : null) ?? [];
+
   const rows = [];
   for (const slips of groupByEmployee(payrolls)) {
     const finalSlip = [...slips].reverse().find((s) => s.taxMethod === "ANNUAL");
     if (!finalSlip || !setting) continue;
-    const used   = slips.filter((s) => s.taxPeriod <= finalSlip.taxPeriod);
+    const priorOutside = priorIncomes
+      .filter((pi) => pi.employeeId === finalSlip.employee.id && pi.taxPeriod <= finalSlip.taxPeriod)
+      .map(priorIncomeAsSlip);
+    const used   = [...priorOutside, ...slips.filter((s) => s.taxPeriod <= finalSlip.taxPeriod)];
     const priors = used.filter((s) => s.id !== finalSlip.id);
 
     const calc = computeAnnualTax({

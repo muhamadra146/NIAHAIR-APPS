@@ -11,6 +11,7 @@ const findDepositForSync = (id) =>
       createdAt:             true,
       notes:                 true,
       accurateDepositId:     true,
+      isOpeningBalance:      true,   // FIN-041: saldo awal dari Accurate — tidak pernah dikirim ulang
       branchId:              true,   // needed for Accurate branch assignment on update
       customer: {
         select: {

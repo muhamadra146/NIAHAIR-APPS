@@ -6,7 +6,7 @@ const { resolveOrderBy } = require("../../utils/sort");
 const { wibDateStr, wibDayEnd } = require("../../utils/date");
 const { buildWorkPeriod, DEFAULT_PAY_DAY, isWorkPeriod } = require("../../utils/payPeriod");
 const { computeMealAllowance, computeTransportAllowance, computeProration, computeRangeProration, rangeProrationLabel, computeAlphaDays, countUnscheduledDays, isOutsideEmployment, computeEmployerBpjs, bpjsBaseOf, employerBpjsFields, PRESENT_STATUSES } = require("./payroll.calc");
-const { computePayrollTax, isTaxable, taxPeriodOf, TAX_ITEM_CATEGORIES } = require("./payroll.tax");
+const { computePayrollTax, isTaxable, taxPeriodOf, TAX_ITEM_CATEGORIES, priorIncomeAsSlip } = require("./payroll.tax");
 const repo            = require("./payroll.repository");
 const notification = require("../notification/notification.service");
 const { createSyncJob, retrySync } = require("../syncQueue/syncQueue.service");
@@ -270,10 +270,13 @@ const applyPayrollTax = async (built, { employeeId, periodEnd, salarySetting, em
   if (!isTaxable(periodEnd)) return { ...built, items, ...slipTotals([...items, ...manualItems]), taxFields: { ...NO_TAX_FIELDS, ...bpjsFields } };
 
   const year       = Number(taxPeriodOf(periodEnd).slice(0, 4));
-  const [setting, priorSlips] = await Promise.all([
+  const [setting, appSlips, priorIncomes] = await Promise.all([
     repo.findTaxSetting(year),
     repo.findTaxYearPayrolls(employeeId, year, excludeId),
+    repo.findPriorIncomes({ employeeId, year }),
   ]);
+  // Gaji Sebelum Aplikasi (PAY-041) ikut sebagai slip sebelumnya: bruto, iuran JHT/JP, PPh yang sudah dipotong
+  const priorSlips = [...(priorIncomes ?? []).map(priorIncomeAsSlip), ...(appSlips ?? [])];
   if (!setting) throw new AppError(`Tarif PPh 21 tahun ${year} belum diatur`, StatusCodes.UNPROCESSABLE_ENTITY);
 
   const allItems = [...items, ...manualItems];
@@ -548,8 +551,13 @@ const recalculate = async (id, userId) => {
   if (!salarySetting)
     throw new AppError("Pengaturan gaji aktif untuk karyawan ini belum ada", StatusCodes.BAD_REQUEST);
 
-  const { items, grossIncome, totalDeductions, netSalary, taxFields } = await applyPayrollTax(
+  // Koreksi Finance (PAY-040) diterapkan pada hasil hitung otomatis, SEBELUM PPh 21 & total dihitung
+  const { built, autoAmounts } = applyOverrides(
     buildItems(salarySetting, schedules, attendances, commissions, activeLoans, unusedLeavePayouts, approvedLatePermissions, holidays, omsetBonusTiers, branchOmset, existing.periodStart, existing.periodEnd, employment),
+    existing.overrides ?? [],
+  );
+  const { items, grossIncome, totalDeductions, netSalary, taxFields } = await applyPayrollTax(
+    built,
     {
       employeeId: existing.employeeId, periodEnd: existing.periodEnd, salarySetting, employment, excludeId: id,
       // Item manual (PAY-038) tetap ada saat dihitung ulang dan ikut total & PPh 21
@@ -561,6 +569,7 @@ const recalculate = async (id, userId) => {
   // Item, komisi terhubung, dan total disimpan dalam satu transaksi agar selalu konsisten
   const updated = await prisma.$transaction(async (tx) => {
     await repo.replaceAutoItems(id, items, tx);
+    await repo.updateOverrideAutoAmounts(id, autoAmounts, tx);
     // Lepas komisi yang tidak lagi memenuhi syarat, lalu hubungkan set terbaru
     await tx.commission.updateMany({
       where: { payrollId: id, status: "APPROVED", id: { notIn: commissionIds } },
@@ -593,6 +602,9 @@ const MANUAL_ITEM_TYPES = {
   thr:                 { type: "INCOME",    label: "THR" },
   bonus_insentif:      { type: "INCOME",    label: "Bonus / Insentif" },
   rapel:               { type: "INCOME",    label: "Rapel / Kekurangan Gaji" },
+  // Slip transisi (keputusan owner 2026-12-04): komisi treatment yang dikerjakan SEBELUM aplikasi dipakai —
+  // hanya angka uang di slip (faktur & stoknya sudah tercatat cara lama di Accurate)
+  komisi_sebelum:      { type: "INCOME",    label: "Komisi sebelum aplikasi" },
   koreksi_lebih_bayar: { type: "DEDUCTION", label: "Koreksi Kelebihan Bayar" },
   potongan_lain:       { type: "DEDUCTION", label: "Potongan Lainnya" },
 };
@@ -656,6 +668,94 @@ const deleteManualItem = async (id, itemId, userId) => {
       id: item.id, payrollId: id, type: item.type, category: item.category, label: item.label,
       amount: item.amount, isAuto: false, notes: item.notes, createdBy: item.createdBy ?? null, createdAt: item.createdAt,
     }),
+  );
+};
+
+// ── Koreksi komponen otomatis (PAY-040, keputusan owner 2026-12-04) ───────────
+// Finance boleh mengganti angka komponen yang BERGANTUNG ABSENSI pada slip Draft (mis. slip transisi saat
+// aplikasi mulai dipakai di tengah periode). Gaji pokok & tunjangan tetap dari Setting Gaji (dasar BPJS),
+// komisi lewat item "Komisi sebelum aplikasi", BPJS & PPh 21 selalu dihitung ulang otomatis.
+
+const OVERRIDABLE_COMPONENTS = {
+  makan:       { type: "INCOME",    label: "Uang Makan" },
+  transport:   { type: "INCOME",    label: "Tunjangan Transport" },
+  lembur:      { type: "INCOME",    label: "Lembur" },
+  libur_kerja: { type: "INCOME",    label: "Kerja di Hari Libur" },
+  absen:       { type: "DEDUCTION", label: "Potongan Alpha" },
+  terlambat:   { type: "DEDUCTION", label: "Potongan Terlambat" },
+};
+
+/**
+ * Terapkan koreksi Finance ke hasil buildItems. Komponen yang tidak muncul otomatis (angka 0) tetap bisa diisi.
+ * @returns {{ built, autoAmounts: Map<category, Decimal> }} autoAmounts = angka otomatis sebelum dikoreksi
+ */
+function applyOverrides(built, overrides = []) {
+  const autoAmounts = new Map();
+  if (!overrides.length) return { built, autoAmounts };
+  const items = [...built.items];
+  for (const o of overrides) {
+    const def = OVERRIDABLE_COMPONENTS[o.category];
+    if (!def) continue;
+    const idx  = items.findIndex((i) => i.isAuto && i.category === o.category);
+    const auto = idx >= 0 ? D(items[idx].amount) : D(0);
+    autoAmounts.set(o.category, auto);
+    // Jumlah × tarif tidak lagi cocok dengan angka koreksi → dikosongkan agar tidak menyesatkan
+    // Koreksi menjadi 0 → baris dibuang (jurnal & laporan tanpa baris Rp 0); catatan koreksinya tetap tampil di slip
+    const corrected = { type: def.type, category: o.category, amount: D(o.amount), quantity: null, rate: null, isAuto: true };
+    if (idx >= 0) {
+      if (corrected.amount.gt(0)) items[idx] = { ...items[idx], ...corrected };
+      else items.splice(idx, 1);
+    } else if (corrected.amount.gt(0)) {
+      items.push({ ...corrected, label: def.label });
+    }
+  }
+  return { built: { ...built, items }, autoAmounts };
+}
+
+const findDraftForOverride = async (id) => {
+  const payroll = await repo.findById(id);
+  if (!payroll) throw new AppError("Payroll tidak ditemukan", StatusCodes.NOT_FOUND);
+  if (payroll.status !== "DRAFT") {
+    throw new AppError("Komponen hanya bisa dikoreksi saat payroll Draft. Kembalikan ke Draft terlebih dahulu.", StatusCodes.UNPROCESSABLE_ENTITY);
+  }
+  return payroll;
+};
+
+const assertOverridable = (category) => {
+  if (!OVERRIDABLE_COMPONENTS[category]) {
+    throw new AppError(
+      "Komponen ini tidak bisa dikoreksi. Yang bisa: uang makan, transport, lembur, kerja hari libur, potongan alpha, potongan terlambat. Gaji pokok/tunjangan lewat Setting Gaji, komisi lewat item manual.",
+      StatusCodes.BAD_REQUEST,
+    );
+  }
+};
+
+/** Isi / ganti angka komponen; slip langsung dihitung ulang (PPh 21 & total) */
+const setOverride = async (id, category, { amount, reason }, userId) => {
+  assertOverridable(category);
+  const payroll  = await findDraftForOverride(id);
+  const previous = (payroll.overrides ?? []).find((o) => o.category === category);
+  const current  = payroll.items.find((i) => i.isAuto && i.category === category);
+  return withRecalculate(
+    id, userId,
+    () => repo.upsertOverride({
+      payrollId: id, category, amount: D(amount), reason, createdBy: userId ?? null,
+      autoAmount: previous ? D(previous.autoAmount) : D(current?.amount ?? 0),
+    }),
+    () => (previous ? repo.restoreOverride(previous) : repo.deleteOverride(id, category)),
+  );
+};
+
+/** Kembalikan komponen ke angka otomatis */
+const removeOverride = async (id, category, userId) => {
+  assertOverridable(category);
+  const payroll  = await findDraftForOverride(id);
+  const previous = (payroll.overrides ?? []).find((o) => o.category === category);
+  if (!previous) throw new AppError("Komponen ini belum dikoreksi", StatusCodes.NOT_FOUND);
+  return withRecalculate(
+    id, userId,
+    () => repo.deleteOverride(id, category),
+    () => repo.restoreOverride(previous),
   );
 };
 
@@ -1068,4 +1168,5 @@ module.exports = {
   getAll, getById, generate, previewPeriod, recalculate, submitForApproval, revertToDraft, approve,
   markAsPaid, retryAccurateSync, updateNotes, getMy, getBpjsReport, getIncomeRecap, bulkGenerate, deletePayroll,
   addManualItem, updateManualItem, deleteManualItem, MANUAL_ITEM_TYPES,
+  setOverride, removeOverride, applyOverrides, OVERRIDABLE_COMPONENTS,
 };

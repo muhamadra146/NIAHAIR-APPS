@@ -1,5 +1,5 @@
 const { success, created } = require("../../common/responses/apiResponse");
-const { getByEmployee, getActive, getById, createSetting, updateSetting } = require("./salary.service");
+const { getByEmployee, getActive, getById, createSetting, updateSetting, importSettings } = require("./salary.service");
 
 const getByEmployeeController = async (req, res, next) => {
   try {
@@ -36,4 +36,12 @@ const updateController = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-module.exports = { getByEmployeeController, getActiveController, getByIdController, createController, updateController };
+// Impor setting gaji dari Excel (EMP-037)
+const importController = async (req, res, next) => {
+  try {
+    const result = await importSettings(req.body.rows);
+    return created(res, result, `${result.count} setting gaji berhasil diimpor`);
+  } catch (err) { next(err); }
+};
+
+module.exports = { getByEmployeeController, getActiveController, getByIdController, createController, updateController, importController };

@@ -1,6 +1,8 @@
 const { StatusCodes } = require("http-status-codes");
 const AppError = require("../../common/errors/AppError");
 const repo     = require("./salary.repository");
+const { parseImportSalaryRows } = require("./salary.validation");
+const { sortImportErrors } = require("../../common/utils/importRows");
 
 const getByEmployee = async (employeeId) => {
   return repo.findByEmployee(employeeId);
@@ -30,9 +32,8 @@ const assertDateOrder = (effectiveDate, endDate) => {
   }
 };
 
-const createSetting = async (body) => {
-  assertDateOrder(body.effectiveDate, body.endDate);
-  const data = {
+// Data simpan setting gaji; isian kosong memakai nilai bawaan (dipakai form & impor Excel)
+const toSettingData = (body) => ({
     employeeId:                  body.employeeId,
     baseSalary:                  body.baseSalary,
     mealAllowancePerDay:         body.mealAllowancePerDay         ?? 0,
@@ -60,9 +61,11 @@ const createSetting = async (body) => {
     endDate:                     body.endDate ? new Date(body.endDate) : null,
     isActive:                    body.isActive ?? true,
     notes:                       body.notes ?? null,
-  };
+});
 
-  const setting = await repo.create(data);
+const createSetting = async (body) => {
+  assertDateOrder(body.effectiveDate, body.endDate);
+  const setting = await repo.create(toSettingData(body));
 
   // Deactivate all other active settings for this employee
   if (setting.isActive) {
@@ -110,4 +113,55 @@ const updateSetting = async (id, body) => {
   return updated;
 };
 
-module.exports = { getByEmployee, getActive, getById, createSetting, updateSetting };
+// ── Impor dari Excel (EMP-037, keputusan owner 2026-12-04) ───────────────────
+// - Hanya untuk karyawan aktif yang BELUM punya setting gaji aktif (setting lama tidak ditimpa;
+//   perubahan gaji tetap lewat halaman karyawan).
+// - Semua atau tidak sama sekali: ada satu kesalahan → tidak ada yang disimpan.
+
+const EXAMPLE_CODE_RE = /^contoh\b/i;
+
+const importSettings = async (rawRows) => {
+  const { rows, errors } = parseImportSalaryRows(rawRows);
+  const fail = (row, field, message) => errors.push({ row, field, message });
+
+  const employees = new Map((await repo.findEmployeesForImport()).map((e) => [e.employeeCode.toUpperCase(), e]));
+  const firstRow  = new Map();
+  const list = [];
+
+  for (const r of rows) {
+    if (EXAMPLE_CODE_RE.test(r.employeeCode)) {
+      fail(r.row, "Kode Karyawan", "Baris contoh dari template belum dihapus");
+      continue;
+    }
+    const emp = employees.get(r.employeeCode);
+    if (!emp) {
+      fail(r.row, "Kode Karyawan", `Karyawan dengan kode ${r.employeeCode} tidak ditemukan`);
+      continue;
+    }
+    if (!emp.isActive) fail(r.row, "Kode Karyawan", `${emp.name} (${emp.employeeCode}) sudah nonaktif`);
+    if (emp.salarySettings.length > 0) {
+      fail(r.row, "Kode Karyawan", `${emp.name} (${emp.employeeCode}) sudah punya setting gaji aktif — ubah lewat halaman karyawan`);
+    }
+    const prev = firstRow.get(r.employeeCode);
+    if (prev) fail(r.row, "Kode Karyawan", `Kode karyawan sama dengan baris ${prev}`);
+    else firstRow.set(r.employeeCode, r.row);
+
+    list.push(toSettingData({ ...r, employeeId: emp.id, isActive: true }));
+  }
+
+  if (errors.length > 0) {
+    throw new AppError(
+      `Ada ${errors.length} kesalahan di file. Belum ada setting gaji yang disimpan — perbaiki lalu impor ulang.`,
+      StatusCodes.UNPROCESSABLE_ENTITY,
+      sortImportErrors(errors),
+    );
+  }
+
+  const result = await repo.createManyForImport(list);
+  if (result.clash) {
+    throw new AppError("Ada setting gaji yang baru saja dibuat untuk salah satu karyawan di file. Tidak ada yang disimpan — silakan impor ulang.", StatusCodes.CONFLICT);
+  }
+  return { count: result.count };
+};
+
+module.exports = { getByEmployee, getActive, getById, createSetting, updateSetting, importSettings };

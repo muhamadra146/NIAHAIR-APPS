@@ -211,6 +211,15 @@ export const sidebarNav: NavItem[] = [
     group: "Keuangan",
   },
 
+  // Gaji Sebelum Aplikasi (PAY-041): bahan PPh 21 masa terakhir & A1
+  {
+    label: "Gaji Sebelum Aplikasi",
+    href:  "/payroll/prior-income",
+    icon:  FileText,
+    roles: [...ADMIN_ROLES, "FINANCE"],
+    group: "Keuangan",
+  },
+
   // ── Data ──────────────────────────────────────────────────────────────────
   {
     label:         "Pelanggan",
@@ -234,7 +243,8 @@ export const sidebarNav: NavItem[] = [
     href:          "/employees",
     icon:          UserCog,
     roles:         [...MANAGEMENT_ROLES, "OFFICE", "FINANCE"],
-    viewOnlyRoles: ["FINANCE"],
+    // EMP-036 (keputusan owner 2026-12-04): Office hanya lihat, Finance boleh tambah/ubah/impor
+    viewOnlyRoles: ["OFFICE"],
     group:         "Data",
   },
 

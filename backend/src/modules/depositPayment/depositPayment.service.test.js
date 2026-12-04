@@ -128,4 +128,14 @@ describe('deleteDepositPayment', () => {
     await svc.deleteDepositPayment('dp1');
     expect(deleteDepositPaymentFromAccurate).toHaveBeenCalledWith('acc123');
   });
+
+  // FIN-041: penerimaan saldo awal = penerimaan asli di Accurate
+  test('pembayaran deposit saldo awal dari Accurate tidak bisa dihapus (tidak menyentuh Accurate)', async () => {
+    repo.findById.mockResolvedValue({ ...DP, accurateReceiptId: 49403 });
+    repo.findDepositForPayment.mockResolvedValue({ id: 'd1', status: 'PAID', isOpeningBalance: true, _count: { invoiceDeposits: 0 } });
+    await expect(svc.deleteDepositPayment('dp1')).rejects.toMatchObject({
+      statusCode: 422, message: expect.stringContaining('saldo awal dari Accurate tidak bisa dihapus'),
+    });
+    expect(deleteDepositPaymentFromAccurate).not.toHaveBeenCalled();
+  });
 });

@@ -76,6 +76,7 @@ const findDepositForPayment = (id) =>
       status:    true,
       paidAt:    true,   // tanggal deposit (diisi user) — tanggal Faktur DP di Accurate
       createdAt: true,   // fallback tanggal deposit bila paidAt kosong
+      isOpeningBalance: true, // FIN-041: saldo awal dari Accurate — pembayarannya tidak boleh dihapus
       _count: { select: { invoiceDeposits: true } },
     },
   });

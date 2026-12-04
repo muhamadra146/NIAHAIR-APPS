@@ -1,5 +1,6 @@
-const { object, string, pipe, email, optional, nullable, boolean, minLength, maxLength, array, number, integer, minValue, maxValue, trim, toLowerCase, toUpperCase, check, regex, transform, picklist } = require("valibot");
+const { object, string, pipe, email, optional, nullable, boolean, minLength, maxLength, array, number, integer, minValue, maxValue, trim, toLowerCase, toUpperCase, check, regex, transform, picklist, record, unknown, union } = require("valibot");
 const { wibDateStr } = require("../../utils/date");
+const { parseImportRows } = require("../../common/utils/importRows");
 const { PHONE_REGEX, PHONE_MESSAGE, cleanPhone, isRealDate } = require("../customer/customer.fields");
 
 /** string kosong → null (kolom dikosongkan, B4) */
@@ -115,4 +116,104 @@ const updateEmployeeBranchesSchema = object({
   branchIds: array(pipe(string(), minLength(1, "Cabang wajib dipilih"))),
 });
 
-module.exports = { createEmployeeSchema, updateEmployeeSchema, updateEmployeeBranchesSchema };
+// ── Impor dari Excel (EMP-037, keputusan owner 2026-12-04) ───────────────────
+// Frontend membaca file Excel lalu mengirim baris apa adanya (teks); nama jabatan/cabang/divisi
+// dicocokkan ke data di service. Label = judul kolom di template agar pesan mudah dicari.
+
+const IMPORT_MAX_ROWS = 500;
+
+const importEnvelopeSchema = object({
+  rows: pipe(
+    array(record(string(), unknown()), "Data impor tidak valid"),
+    minLength(1, "File tidak berisi data karyawan"),
+    maxLength(IMPORT_MAX_ROWS, `Maksimal ${IMPORT_MAX_ROWS} baris sekali impor`),
+  ),
+});
+
+/** "Ya"/"Tidak" (tanpa beda huruf besar/kecil); kosong = null (pakai nilai bawaan) */
+const YES_NO = (label) => optional(nullable(pipe(
+  string(),
+  trim(),
+  toLowerCase(),
+  check((v) => ["", "ya", "tidak"].includes(v), `${label} harus "Ya" atau "Tidak"`),
+  transform((v) => (v === "" ? null : v === "ya")),
+)));
+
+const IMPORT_EMPLOYEE_CODE = optional(nullable(pipe(
+  string(),
+  trim(),
+  toUpperCase(),
+  maxLength(30, "Kode karyawan maksimal 30 karakter"),
+  regex(/^[A-Z0-9@._-]*$/, "Kode karyawan hanya boleh huruf, angka, titik, garis bawah, dan tanda hubung"),
+  emptyToNull,
+)));
+
+// "TK/0" atau "tk0" → "TK0"
+const IMPORT_PTKP = optional(nullable(pipe(
+  string(),
+  transform((v) => v.replace(/[\s/]/g, "").toUpperCase()),
+  emptyToNull,
+  nullable(picklist(["TK0", "TK1", "TK2", "TK3", "K0", "K1", "K2", "K3"], "Status PTKP harus salah satu dari TK0–TK3 atau K0–K3")),
+)));
+
+const TAX_TYPE_LABELS = { "tetap": "PERMANENT", "tidak tetap": "NON_PERMANENT" };
+const IMPORT_TAX_TYPE = optional(nullable(pipe(
+  string(),
+  trim(),
+  toLowerCase(),
+  check((v) => v === "" || v in TAX_TYPE_LABELS, 'Jenis pegawai harus "Tetap" atau "Tidak Tetap"'),
+  transform((v) => (v === "" ? null : TAX_TYPE_LABELS[v])),
+)));
+
+const IMPORT_PAY_DAY = optional(nullable(pipe(
+  union([number(), string()], "Tanggal gajian harus angka 1–31"),
+  transform((v) => (typeof v === "string" && v.trim() === "" ? null : Number(v))),
+  nullable(pipe(
+    number("Tanggal gajian harus angka 1–31"),
+    integer("Tanggal gajian harus angka 1–31"),
+    minValue(1, "Tanggal gajian harus angka 1–31"),
+    maxValue(31, "Tanggal gajian harus angka 1–31"),
+  )),
+)));
+
+const importEmployeeRowSchema = object({
+  row:               pipe(number(), integer(), minValue(1)),
+  // Kolom wajib yang tidak ada di file → "" agar pesannya "… wajib diisi"
+  name:              optional(NAME("Nama wajib diisi"), ""),
+  roleName:          optional(pipe(string("Jabatan wajib diisi"), trim(), minLength(1, "Jabatan wajib diisi"), maxLength(100, "Jabatan maksimal 100 karakter")), ""),
+  employeeCode:      IMPORT_EMPLOYEE_CODE,
+  homeBranchName:    optionalText(100, "Cabang utama"),
+  divisionName:      optionalText(100, "Divisi"),
+  isDivisionManager: YES_NO("Manager divisi"),
+  phone:             PHONE,
+  email:             EMAIL,
+  nikKtp:            NIK,
+  birthDate:         dateField("Tanggal lahir", { notFuture: true }),
+  hireDate:          dateField("Tanggal masuk"),
+  address:           optionalText(500, "Alamat"),
+  emergencyContact:  optionalText(150, "Kontak darurat"),
+  payDay:            IMPORT_PAY_DAY,
+  ptkpStatus:        IMPORT_PTKP,
+  taxEmploymentType: IMPORT_TAX_TYPE,
+  commissionEnabled: YES_NO("Dapat komisi"),
+});
+
+/** Judul kolom di template Excel untuk setiap field (dipakai di pesan kesalahan) */
+const IMPORT_EMPLOYEE_LABELS = {
+  name: "Nama", roleName: "Jabatan", employeeCode: "Kode Karyawan", homeBranchName: "Cabang Utama",
+  divisionName: "Divisi", isDivisionManager: "Manager Divisi", phone: "No. HP", email: "Email",
+  nikKtp: "NIK KTP", birthDate: "Tanggal Lahir", hireDate: "Tanggal Masuk", address: "Alamat",
+  emergencyContact: "Kontak Darurat", payDay: "Tanggal Gajian", ptkpStatus: "Status PTKP",
+  taxEmploymentType: "Jenis Pegawai", commissionEnabled: "Dapat Komisi",
+};
+
+/**
+ * Periksa format setiap baris. Hasil: baris yang lolos (sudah dirapikan) + daftar kesalahan
+ * { row, field, message } — row = nomor baris di Excel.
+ */
+const parseImportEmployeeRows = (rawRows) => parseImportRows(rawRows, importEmployeeRowSchema, IMPORT_EMPLOYEE_LABELS);
+
+module.exports = {
+  createEmployeeSchema, updateEmployeeSchema, updateEmployeeBranchesSchema,
+  importEnvelopeSchema, parseImportEmployeeRows, IMPORT_EMPLOYEE_LABELS, IMPORT_MAX_ROWS,
+};

@@ -3,7 +3,8 @@ const AppError = require("../../common/errors/AppError");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const prisma = require("../../config/prisma");
 const repo = require("./membership.repository");
-const { wibDayEnd, addDaysDateOnly } = require("../../utils/date");
+const { wibDayEnd, wibDayStart, wibDateStr, addDaysDateOnly } = require("../../utils/date");
+const { ROLES } = require("../../common/constants/role.constant");
 
 /** Filter status paket: "true"/"false" (query string) atau boolean; kosong/"all" = semua */
 const parseIsActive = (isActive) => {
@@ -160,7 +161,14 @@ const getCustomerMembership = async (customerId) => {
 const membershipEndDate = (start, durationDays) =>
   wibDayEnd(addDaysDateOnly(start, durationDays).toISOString().slice(0, 10));
 
-const assignMembership = async (customerId, membershipId, createdBy) => {
+// Tanggal mulai khusus member lama (CRM-014, keputusan owner 2026-12-04) — hanya Owner / Super Admin
+const START_DATE_ROLES = [ROLES.SUPER_ADMIN, ROLES.OWNER];
+const fmtDate = (date) => wibDateStr(date).split("-").reverse().join("/");
+
+const assignMembership = async (customerId, membershipId, createdBy, { startDate = null, actorRoleCode = null } = {}) => {
+  if (startDate && !START_DATE_ROLES.includes(actorRoleCode)) {
+    throw new AppError("Tanggal mulai hanya boleh diisi Owner atau Super Admin", StatusCodes.FORBIDDEN);
+  }
   const [customer, membership] = await Promise.all([
     prisma.customer.findUnique({ where: { id: customerId } }),
     repo.findById(membershipId),
@@ -172,8 +180,21 @@ const assignMembership = async (customerId, membershipId, createdBy) => {
     throw new AppError("Paket membership tidak aktif", StatusCodes.UNPROCESSABLE_ENTITY);
   }
 
-  const now     = new Date();
-  const endDate = membershipEndDate(now, membership.durationDays);
+  const now = new Date();
+  let start = now;
+  if (startDate) {
+    if (startDate > wibDateStr(now)) {
+      throw new AppError("Tanggal mulai tidak boleh di masa depan", StatusCodes.UNPROCESSABLE_ENTITY);
+    }
+    start = wibDayStart(startDate);
+  }
+  const endDate = membershipEndDate(start, membership.durationDays);
+  if (endDate <= now) {
+    throw new AppError(
+      `Dengan tanggal mulai ${fmtDate(start)}, masa berlaku paket ini sudah habis pada ${fmtDate(endDate)} — tidak perlu ditetapkan`,
+      StatusCodes.UNPROCESSABLE_ENTITY,
+    );
+  }
 
   return prisma.$transaction(async (tx) => {
     // Expire any existing active membership record
@@ -184,7 +205,7 @@ const assignMembership = async (customerId, membershipId, createdBy) => {
 
     // Create new CustomerMembership record
     const record = await tx.customerMembership.create({
-      data: { customerId, membershipId, startDate: now, endDate, status: "ACTIVE" },
+      data: { customerId, membershipId, startDate: start, endDate, status: "ACTIVE" },
       include: { membership: true },
     });
 
@@ -193,7 +214,7 @@ const assignMembership = async (customerId, membershipId, createdBy) => {
 
     // Log to history
     await tx.membershipHistory.create({
-      data: { customerId, membershipId, startDate: now, endDate, createdBy: createdBy ?? null },
+      data: { customerId, membershipId, startDate: start, endDate, createdBy: createdBy ?? null },
     });
 
     return record;

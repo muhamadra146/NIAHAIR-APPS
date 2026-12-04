@@ -6,6 +6,14 @@ const { S3Client } = require("@aws-sdk/client-s3");
 
 const DEFAULT_URL_TTL_SECONDS = 3600;
 
+// Awalan folder untuk lingkungan ini (keputusan owner 2026-12-03): laptop uji "uji/", server kosong,
+// agar file uji tidak tercampur file asli di bucket yang sama. Nilai tidak valid → null.
+const normalizeKeyPrefix = (value) => {
+  const v = (value ?? "").trim().replace(/^\/+|\/+$/g, "");
+  if (!v) return "";
+  return /^[a-z0-9-]+$/.test(v) ? `${v}/` : null;
+};
+
 const settings = () => {
   const accountId       = process.env.R2_ACCOUNT_ID?.trim();
   const accessKeyId     = process.env.R2_ACCESS_KEY_ID?.trim();
@@ -16,6 +24,7 @@ const settings = () => {
     accountId, accessKeyId, secretAccessKey, bucket,
     host:          accountId ? `${accountId}.r2.cloudflarestorage.com` : null,
     urlTtlSeconds: Number.isInteger(ttl) && ttl >= 60 && ttl <= 604800 ? ttl : DEFAULT_URL_TTL_SECONDS,
+    keyPrefix:     normalizeKeyPrefix(process.env.R2_KEY_PREFIX),
     isConfigured:  Boolean(accountId && accessKeyId && secretAccessKey && bucket),
   };
 };
@@ -41,4 +50,4 @@ const client = () => {
   return cachedClient;
 };
 
-module.exports = { settings, client, DEFAULT_URL_TTL_SECONDS };
+module.exports = { settings, client, normalizeKeyPrefix, DEFAULT_URL_TTL_SECONDS };

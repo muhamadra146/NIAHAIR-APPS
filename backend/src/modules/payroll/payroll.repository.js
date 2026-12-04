@@ -9,7 +9,8 @@ const ITEM_INCLUDE = {
   },
 };
 
-const PAYROLL_INCLUDE = {
+// Daftar payroll & slip "Gaji Saya": tanpa catatan koreksi Finance
+const LIST_INCLUDE = {
   employee: {
     select: {
       id: true, name: true, employeeCode: true,
@@ -21,8 +22,17 @@ const PAYROLL_INCLUDE = {
   ...ITEM_INCLUDE,
 };
 
+// Detail admin: + koreksi komponen otomatis oleh Finance (PAY-040)
+const PAYROLL_INCLUDE = {
+  ...LIST_INCLUDE,
+  overrides: {
+    orderBy: { category: "asc" },
+    include: { creator: { select: { id: true, email: true, employee: { select: { name: true } } } } },
+  },
+};
+
 const findAll = ({ skip, take, where, orderBy }) =>
-  prisma.payroll.findMany({ skip, take, where, orderBy: orderBy ?? { periodStart: "desc" }, include: PAYROLL_INCLUDE });
+  prisma.payroll.findMany({ skip, take, where, orderBy: orderBy ?? { periodStart: "desc" }, include: LIST_INCLUDE });
 
 const count = (where) => prisma.payroll.count({ where });
 
@@ -50,6 +60,31 @@ const create = (data) =>
 // db: klien prisma atau transaksi (tx) agar bisa dipakai dalam $transaction
 const update = (id, data, db = prisma) =>
   db.payroll.update({ where: { id }, data, include: PAYROLL_INCLUDE });
+
+// ── Koreksi komponen otomatis (PAY-040) ───────────────────────────────
+const upsertOverride = ({ payrollId, category, amount, autoAmount, reason, createdBy }) =>
+  prisma.payrollItemOverride.upsert({
+    where:  { payrollId_category: { payrollId, category } },
+    create: { payrollId, category, amount, autoAmount, reason, createdBy },
+    update: { amount, reason, createdBy },
+  });
+
+const deleteOverride = (payrollId, category) =>
+  prisma.payrollItemOverride.delete({ where: { payrollId_category: { payrollId, category } } });
+
+const restoreOverride = (o) =>
+  prisma.payrollItemOverride.upsert({
+    where:  { payrollId_category: { payrollId: o.payrollId, category: o.category } },
+    create: { id: o.id, payrollId: o.payrollId, category: o.category, amount: o.amount, autoAmount: o.autoAmount, reason: o.reason, createdBy: o.createdBy, createdAt: o.createdAt },
+    update: { amount: o.amount, autoAmount: o.autoAmount, reason: o.reason, createdBy: o.createdBy },
+  });
+
+/** Simpan angka otomatis terbaru per komponen yang dikoreksi (ditampilkan "diubah dari …") */
+const updateOverrideAutoAmounts = async (payrollId, autoAmounts, db = prisma) => {
+  for (const [category, autoAmount] of autoAmounts) {
+    await db.payrollItemOverride.update({ where: { payrollId_category: { payrollId, category } }, data: { autoAmount } });
+  }
+};
 
 // Replaces all auto items for a payroll then re-inserts
 const replaceAutoItems = async (payrollId, items, db = prisma) => {
@@ -188,7 +223,7 @@ const findByEmployee = ({ skip, take, where }) =>
   prisma.payroll.findMany({
     skip, take, where,
     orderBy: { periodStart: "desc" },
-    include: PAYROLL_INCLUDE,
+    include: LIST_INCLUDE,
   });
 
 const countByEmployee = (where) => prisma.payroll.count({ where });
@@ -295,6 +330,17 @@ const findTaxYearPayrolls = (employeeId, year, excludeId = null) =>
     orderBy: { periodStart: "asc" },
   });
 
+/** Gaji Sebelum Aplikasi (PAY-041) di tahun pajak tertentu — satu karyawan atau beberapa */
+const findPriorIncomes = ({ employeeId, employeeIds, year }) =>
+  prisma.payrollPriorIncome.findMany({
+    where: {
+      taxPeriod: { startsWith: `${year}-` },
+      ...(employeeId ? { employeeId } : {}),
+      ...(employeeIds ? { employeeId: { in: employeeIds } } : {}),
+    },
+    orderBy: { taxPeriod: "asc" },
+  });
+
 // Laporan PPh 21 / e-Bupot (PAY-037) — data karyawan untuk bukti potong
 const PPH21_REPORT_INCLUDE = {
   employee: {
@@ -375,8 +421,9 @@ module.exports = {
   findAll, count, findById, findByEmployeeAndPeriod, findOverlapping,
   findPreviousPayroll, findEmployeePayDay, findScheduleDates,
   create, update, replaceAutoItems, getGenerationData,
-  findByEmployee, countByEmployee, findBpjsData, findIncomeRecapData, findTaxSetting, findTaxYearPayrolls, findPph21ReportData, remove,
+  findByEmployee, countByEmployee, findBpjsData, findIncomeRecapData, findTaxSetting, findTaxYearPayrolls, findPriorIncomes, findPph21ReportData, remove,
   createItem, updateItem, deleteItem,
+  upsertOverride, deleteOverride, restoreOverride, updateOverrideAutoAmounts,
   findEmployeesForBulkGenerate, findPayrollSyncJobs,
   findJkpWageCap,
 };

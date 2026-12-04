@@ -161,6 +161,46 @@ describe("Ringkasan", () => {
   });
 });
 
+// ── Membership: tanggal mulai member lama (CRM-014, keputusan owner 2026-12-04) ──
+
+describe("Tetapkan membership — tanggal mulai", () => {
+  const PLAN = { id: "m2", name: "PLATINUM", price: "2000000", durationDays: 365, discountType: "PERCENTAGE", discountValue: "15" };
+  const NO_MEMBER = { activeMembership: null, activeRecord: null };
+
+  test("Owner: isi tanggal beli asli → terkirim & perkiraan 'berlaku sampai' tampil", async () => {
+    asRole("OWNER");
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    vi.mocked(useAssignMembership).mockReturnValue({ mutateAsync, isPending: false } as never);
+    vi.mocked(useCustomerMembership).mockReturnValue({ data: NO_MEMBER, isLoading: false } as never);
+    vi.mocked(useMemberships).mockReturnValue({ data: { data: [PLAN] } } as never);
+    renderTabs(FULL);
+
+    await userEvent.click(screen.getByRole("button", { name: "Tetapkan Membership" }));
+    await userEvent.selectOptions(screen.getByRole("combobox"), "m2");
+    const date = screen.getByLabelText(/Tanggal mulai/);
+    await userEvent.type(date, "2026-06-15");
+    expect(screen.getByText("Berlaku sampai 15 Jun 2027")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Tetapkan" }));
+    expect(mutateAsync).toHaveBeenCalledWith({ membershipId: "m2", startDate: "2026-06-15" });
+  });
+
+  test("Manager: tidak ada isian tanggal mulai — selalu mulai hari ini", async () => {
+    asRole("MANAGER");
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    vi.mocked(useAssignMembership).mockReturnValue({ mutateAsync, isPending: false } as never);
+    vi.mocked(useCustomerMembership).mockReturnValue({ data: NO_MEMBER, isLoading: false } as never);
+    vi.mocked(useMemberships).mockReturnValue({ data: { data: [PLAN] } } as never);
+    renderTabs(FULL);
+
+    await userEvent.click(screen.getByRole("button", { name: "Tetapkan Membership" }));
+    expect(screen.queryByLabelText(/Tanggal mulai/)).toBeNull();
+    await userEvent.selectOptions(screen.getByRole("combobox"), "m2");
+    await userEvent.click(screen.getByRole("button", { name: "Tetapkan" }));
+    expect(mutateAsync).toHaveBeenCalledWith({ membershipId: "m2", startDate: null });
+  });
+});
+
 // ── Riwayat Treatment ─────────────────────────────────────────────────
 
 describe("Riwayat Treatment", () => {

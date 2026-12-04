@@ -4407,7 +4407,12 @@ Terkait PPh 21:
 - Setting (`settings`) key `bpjs_jkp_wage_cap`: batas upah iuran JKP (rupiah bulat > 0, default 5000000 — PAY-039).
 - TaxSetting (`tax_settings`): satu baris per tahun pajak — PTKP, biaya jabatan, tabel Pasal 17 & TER A/B/C (JSON). Dipakai baris dengan tahun terbesar ≤ tahun masa pajak. Seed tahun 2024 (PP 58/2023).
 - PayrollGlAccount: kategori `hutang_pph21` (Utang PPh 21); item manual (PAY-038): `beban_thr`, `beban_bonus`, `beban_rapel`, `koreksi_gaji`, `potongan_lain`.
-- PayrollItem: item manual `isAuto = false` dengan `createdBy` (user) & `createdAt`; kategori `thr`, `bonus_insentif`, `rapel`, `koreksi_lebih_bayar`, `potongan_lain` (PAY-038).
+- PayrollItem: item manual `isAuto = false` dengan `createdBy` (user) & `createdAt`; kategori `thr`, `bonus_insentif`, `rapel`, `komisi_sebelum`, `koreksi_lebih_bayar`, `potongan_lain` (PAY-038).
+
+Koreksi komponen & Gaji Sebelum Aplikasi (keputusan owner 2026-12-04):
+
+- PayrollItemOverride (`payroll_item_overrides`, PAY-040): koreksi Finance atas komponen otomatis di slip Draft. Kolom: id, payrollId (hapus ikut payroll), category (`makan`, `transport`, `lembur`, `libur_kerja`, `absen`, `terlambat`), amount (Decimal 18,2 — angka yang dipakai slip), autoAmount (Decimal 18,2 — angka otomatis terakhir), reason (wajib), createdBy (user, boleh kosong), createdAt, updatedAt. Unik per (payrollId, category).
+- PayrollPriorIncome (`payroll_prior_incomes`, PAY-041): gaji yang dibayar di luar aplikasi per masa pajak, untuk PPh 21 masa terakhir & A1. Kolom: id, employeeId, taxPeriod ("YYYY-MM" = bulan gaji dibayar), salary, otherAllowance, insurancePremium, bonus, pensionContribution (iuran JHT + JP karyawan), pph21Withheld (semua Decimal 18,2, default 0), notes, createdBy, createdAt, updatedAt. Unik per (employeeId, taxPeriod); indeks taxPeriod. Tidak dijurnal ke Accurate.
 
 ---
 
@@ -6936,6 +6941,7 @@ refundPaymentMethodId — cara uang dikembalikan, dipilih kasir (FIN-040)
 accurateReturnId, accurateReturnNumber — Retur Penjualan dari Faktur Uang Muka di Accurate (FIN-040)
 
 accurateRefundReceiptId, accurateRefundReceiptNumber — Penerimaan Penjualan minus (uang keluar) di Accurate (FIN-040)
+isOpeningBalance — true = saldo awal yang ditarik dari Accurate (Faktur Uang Muka yang masih bersisa); tidak dikirim ulang ke Accurate, pembayarannya tidak bisa dihapus dari aplikasi (FIN-041, migration 20261204_deposit_opening_balance)
 
 Relationships
 

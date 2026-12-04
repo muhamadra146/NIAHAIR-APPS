@@ -11,6 +11,7 @@ const {
   getDepositSummary,
   resyncDeposit,
 } = require("./deposit.service");
+const { previewOpeningDeposits, pullOpeningDeposits } = require("./deposit.opening.service");
 
 const getAllController = async (req, res, next) => {
   try {
@@ -108,6 +109,21 @@ const resyncController = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+// Tarik Saldo DP dari Accurate (FIN-041): pratinjau hanya membaca, tarik menyimpan
+const previewOpeningController = async (req, res, next) => {
+  try {
+    const result = await previewOpeningDeposits();
+    return success(res, result, "Pratinjau saldo DP dari Accurate");
+  } catch (err) { next(err); }
+};
+
+const pullOpeningController = async (req, res, next) => {
+  try {
+    const result = await pullOpeningDeposits(req.user);
+    return success(res, result, `${result.pulledCount} saldo DP berhasil ditarik dari Accurate`);
+  } catch (err) { next(err); }
+};
+
 module.exports = {
   getAllController,
   getByIdController,
@@ -119,4 +135,6 @@ module.exports = {
   linkAppointmentController,
   summaryController,
   resyncController,
+  previewOpeningController,
+  pullOpeningController,
 };

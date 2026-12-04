@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   ChevronLeft, Plus, RefreshCw, CheckCircle2, Send, Banknote,
-  AlertCircle, Clock, Trash2, XCircle, RotateCcw,
+  AlertCircle, Clock, Trash2, XCircle, RotateCcw, PencilLine,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Button }        from "@/components/ui/button";
@@ -14,20 +14,22 @@ import { useAuthStore }  from "@/stores/authStore";
 import { useEmployees }  from "@/features/settings/hooks";
 import { useAllBranches } from "@/features/settings/hooks";
 import {
-  usePayrolls, useGeneratePayroll,
+  usePayrolls, usePayroll, useGeneratePayroll,
   useRecalculatePayroll, useSubmitPayroll, useApprovePayroll, useMarkPayrollAsPaid,
   useDeletePayroll, useBulkGeneratePayroll, usePayrollPeriodPreview,
   useRevertPayrollToDraft, useRetryPayrollSync,
   useAddPayrollItem, useUpdatePayrollItem, useDeletePayrollItem,
+  useSetPayrollOverride, useRemovePayrollOverride,
 } from "../hooks";
 import { payrollMonthLabel, payrollRangeLabel, payrollDayLabel, parsePayDay, payrollListMonth } from "../period";
 import { toast } from "@/lib/toast";
 import { filterInputCls } from "@/lib/ui-utils";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Payroll, PayrollStatus, PayrollItem, GeneratePayrollInput, BulkGenerateResult, PayrollPeriodPreview } from "../types";
-import { PTKP_SHORT, fmtTaxPeriod } from "../types";
+import type { Payroll, PayrollStatus, PayrollItem, GeneratePayrollInput, BulkGenerateResult, PayrollPeriodPreview, PayrollOverride, OverrideCategory } from "../types";
+import { PTKP_SHORT, fmtTaxPeriod, OVERRIDE_COMPONENTS } from "../types";
 import { ManualItemDialog } from "../components/ManualItemDialog";
+import { OverrideDialog } from "../components/OverrideDialog";
 import { WIB_TZ, toWibDateStr } from "@/lib/utils";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -420,20 +422,54 @@ function BulkGenerateDialog({ open, onClose, onGenerated }: {
 
 // ── Item breakdown table ──────────────────────────────────────────────────────
 
-function ItemTable({ items, type, editable = false, onEdit, onDelete }: {
+/** Catatan koreksi Finance di bawah baris komponen (PAY-040) */
+function OverrideNote({ override, editable, onOverride, onRevert }: {
+  override: PayrollOverride; editable: boolean;
+  onOverride?: (category: OverrideCategory) => void;
+  onRevert?:   (override: PayrollOverride) => void;
+}) {
+  return (
+    <>
+      <p className="text-xs text-amber-700">Otomatis {fmtRp(Number(override.autoAmount))} · {override.reason}</p>
+      <p className="text-[11px] text-slate-400">
+        Dikoreksi {override.creator?.employee?.name ?? override.creator?.email ?? "—"} · {fmtDate(override.updatedAt ?? override.createdAt)}
+      </p>
+      {editable && (
+        <div className="mt-1 flex gap-3 text-xs">
+          <button type="button" className="text-primary hover:underline" onClick={() => onOverride?.(override.category)}>Ubah koreksi</button>
+          <button type="button" className="text-red-500 hover:underline" onClick={() => onRevert?.(override)}>Kembalikan ke otomatis</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function ItemTable({ items, type, editable = false, onEdit, onDelete, overrides = [], onOverride, onRevert }: {
   items: PayrollItem[]; type: "INCOME" | "DEDUCTION";
-  /** Item manual (PAY-038) bisa diubah/dihapus saat Draft */
+  /** Item manual (PAY-038) bisa diubah/dihapus & komponen bisa dikoreksi (PAY-040) saat Draft */
   editable?: boolean;
   onEdit?:   (item: PayrollItem) => void;
   onDelete?: (item: PayrollItem) => void;
+  overrides?: PayrollOverride[];
+  onOverride?: (category: OverrideCategory) => void;
+  onRevert?:   (override: PayrollOverride) => void;
 }) {
   const rows = items.filter((i) => i.type === type);
-  if (rows.length === 0) return <p className="text-xs text-slate-400 py-2">Tidak ada item</p>;
+  const overrideOf = (category: string) => overrides.find((o) => o.category === category);
+  // Komponen yang dikoreksi menjadi 0 tidak punya baris di slip — tetap ditampilkan agar koreksinya terlihat
+  const zeroed = overrides.filter((o) =>
+    OVERRIDE_COMPONENTS.some((c) => c.value === o.category && c.type === type) && !rows.some((i) => i.isAuto && i.category === o.category));
+  if (rows.length === 0 && zeroed.length === 0) return <p className="text-xs text-slate-400 py-2">Tidak ada item</p>;
+
+  const correctedBadge = <span className="ml-2 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">Dikoreksi</span>;
 
   return (
     <table className="w-full text-sm">
       <tbody className="divide-y divide-slate-100">
-        {rows.map((item) => (
+        {rows.map((item) => {
+          const override    = item.isAuto ? overrideOf(item.category) : undefined;
+          const overridable = item.isAuto && OVERRIDE_COMPONENTS.some((c) => c.value === item.category);
+          return (
           <tr key={item.id}>
             <td className="py-2.5 pr-4">
               <p className="font-medium text-slate-800">
@@ -441,11 +477,16 @@ function ItemTable({ items, type, editable = false, onEdit, onDelete }: {
                 {!item.isAuto && (
                   <span className="ml-2 rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700">Manual</span>
                 )}
+                {override && correctedBadge}
               </p>
               {item.quantity != null && item.rate != null && (
                 <p className="text-xs text-slate-400">
                   {item.quantity} × {fmtRp(item.rate)}
                 </p>
+              )}
+              {override && <OverrideNote override={override} editable={editable} onOverride={onOverride} onRevert={onRevert} />}
+              {overridable && !override && editable && (
+                <button type="button" className="mt-1 text-xs text-primary hover:underline" onClick={() => onOverride?.(item.category as OverrideCategory)}>Koreksi</button>
               )}
               {!item.isAuto && (
                 <>
@@ -464,6 +505,19 @@ function ItemTable({ items, type, editable = false, onEdit, onDelete }: {
               )}
             </td>
             <td className="py-2.5 text-right tabular-nums font-semibold text-slate-800 align-top">{fmtRp(item.amount)}</td>
+          </tr>
+          );
+        })}
+        {zeroed.map((o) => (
+          <tr key={`override-${o.category}`}>
+            <td className="py-2.5 pr-4">
+              <p className="font-medium text-slate-800">
+                {OVERRIDE_COMPONENTS.find((c) => c.value === o.category)?.label ?? o.category}
+                {correctedBadge}
+              </p>
+              <OverrideNote override={o} editable={editable} onOverride={onOverride} onRevert={onRevert} />
+            </td>
+            <td className="py-2.5 text-right tabular-nums font-semibold text-slate-800 align-top">{fmtRp(0)}</td>
           </tr>
         ))}
       </tbody>
@@ -485,10 +539,16 @@ function PayrollDetail({ payroll, onBack }: { payroll: Payroll; onBack: () => vo
   const addItemMut    = useAddPayrollItem(payroll.id);
   const updateItemMut = useUpdatePayrollItem(payroll.id);
   const deleteItemMut = useDeletePayrollItem(payroll.id);
+  const setOverrideMut    = useSetPayrollOverride(payroll.id);
+  const removeOverrideMut = useRemovePayrollOverride(payroll.id);
   const [deleteOpen, setDeleteOpen] = useState(false);
   // Item manual (PAY-038): undefined = dialog tertutup, null = tambah baru
   const [itemDialog, setItemDialog]     = useState<PayrollItem | null | undefined>(undefined);
   const [deletingItem, setDeletingItem] = useState<PayrollItem | null>(null);
+  // Koreksi komponen (PAY-040): undefined = dialog tertutup, null = pilih komponen dari daftar
+  const [overrideDialog, setOverrideDialog]   = useState<OverrideCategory | null | undefined>(undefined);
+  const [revertingOverride, setRevertingOverride] = useState<PayrollOverride | null>(null);
+  const overrides = payroll.overrides ?? [];
   // Konfirmasi tindakan yang tidak bisa dibatalkan
   const [confirm, setConfirm] = useState<"approve" | "paid" | null>(null);
 
@@ -496,7 +556,8 @@ function PayrollDetail({ payroll, onBack }: { payroll: Payroll; onBack: () => vo
   const canApprove = user ? CAN_APPROVE.includes(user.roleCode) : false;
   const canSubmit  = user ? CAN_SUBMIT.includes(user.roleCode) : false;
   const isActing = recalcMut.isPending || submitMut.isPending || approveMut.isPending || paidMut.isPending
-    || deleteMut.isPending || revertMut.isPending || addItemMut.isPending || updateItemMut.isPending || deleteItemMut.isPending;
+    || deleteMut.isPending || revertMut.isPending || addItemMut.isPending || updateItemMut.isPending || deleteItemMut.isPending
+    || setOverrideMut.isPending || removeOverrideMut.isPending;
   const canEditItems = payroll.status === "DRAFT" && canSubmit;
   const isNegativeNet = Number(payroll.netSalary) < 0;
   // PPh 21 (PAY-037): slip kena pajak tapi status PTKP karyawan kosong → belum bisa disetujui
@@ -531,9 +592,14 @@ function PayrollDetail({ payroll, onBack }: { payroll: Payroll; onBack: () => vo
                 <RefreshCw className="h-3 w-3 mr-1" /> Hitung Ulang
               </Button>
               {canEditItems && (
-                <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setItemDialog(null)} disabled={isActing}>
-                  <Plus className="h-3 w-3 mr-1" /> Tambah Item
-                </Button>
+                <>
+                  <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setItemDialog(null)} disabled={isActing}>
+                    <Plus className="h-3 w-3 mr-1" /> Tambah Item
+                  </Button>
+                  <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setOverrideDialog(null)} disabled={isActing}>
+                    <PencilLine className="h-3 w-3 mr-1" /> Koreksi Komponen
+                  </Button>
+                </>
               )}
               <Button size="sm" className="rounded-lg" onClick={() => handle(submitMut.mutateAsync, "Dikirim untuk approval")} disabled={isActing}>
                 <Send className="h-3 w-3 mr-1" /> Submit Approval
@@ -596,7 +662,8 @@ function PayrollDetail({ payroll, onBack }: { payroll: Payroll; onBack: () => vo
         <Card className="rounded-2xl border-slate-100/80 bg-white shadow-sm">
           <CardContent className="p-4">
             <h4 className="text-sm font-semibold mb-3 text-emerald-700">Pendapatan</h4>
-            <ItemTable items={payroll.items} type="INCOME" editable={canEditItems} onEdit={setItemDialog} onDelete={setDeletingItem} />
+            <ItemTable items={payroll.items} type="INCOME" editable={canEditItems} onEdit={setItemDialog} onDelete={setDeletingItem}
+              overrides={overrides} onOverride={setOverrideDialog} onRevert={setRevertingOverride} />
             <div className="mt-3 pt-3 border-t border-slate-100 flex justify-between font-semibold text-sm">
               <span className="text-slate-600">Total</span>
               <span className="tabular-nums text-emerald-600">{fmtRp(payroll.grossIncome)}</span>
@@ -607,7 +674,8 @@ function PayrollDetail({ payroll, onBack }: { payroll: Payroll; onBack: () => vo
         <Card className="rounded-2xl border-slate-100/80 bg-white shadow-sm">
           <CardContent className="p-4">
             <h4 className="text-sm font-semibold mb-3 text-red-600">Potongan</h4>
-            <ItemTable items={payroll.items} type="DEDUCTION" editable={canEditItems} onEdit={setItemDialog} onDelete={setDeletingItem} />
+            <ItemTable items={payroll.items} type="DEDUCTION" editable={canEditItems} onEdit={setItemDialog} onDelete={setDeletingItem}
+              overrides={overrides} onOverride={setOverrideDialog} onRevert={setRevertingOverride} />
             <div className="mt-3 pt-3 border-t border-slate-100 flex justify-between font-semibold text-sm">
               <span className="text-slate-600">Total</span>
               <span className="tabular-nums text-red-500">{fmtRp(payroll.totalDeductions)}</span>
@@ -767,6 +835,43 @@ function PayrollDetail({ payroll, onBack }: { payroll: Payroll; onBack: () => vo
             : handle(() => addItemMut.mutateAsync(input), "Item ditambahkan, payroll dihitung ulang")}
         />
       )}
+      {/* Koreksi komponen otomatis (PAY-040) */}
+      {overrideDialog !== undefined && (
+        <OverrideDialog
+          key={overrideDialog ?? "pick"}
+          open
+          category={overrideDialog}
+          items={payroll.items}
+          overrides={overrides}
+          isPending={setOverrideMut.isPending}
+          onClose={() => setOverrideDialog(undefined)}
+          onSubmit={(category, input) =>
+            handle(() => setOverrideMut.mutateAsync({ category, input }), "Koreksi disimpan, payroll dihitung ulang")}
+        />
+      )}
+      <Dialog open={!!revertingOverride} onOpenChange={(v) => { if (!v) setRevertingOverride(null); }}>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-xl sm:rounded-lg">
+          <DialogHeader>
+            <DialogTitle>Kembalikan ke Otomatis</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-slate-600">
+            Hapus koreksi <strong>{OVERRIDE_COMPONENTS.find((c) => c.value === revertingOverride?.category)?.label}</strong>
+            {revertingOverride && ` (${fmtRp(Number(revertingOverride.amount))})`}? Angkanya kembali dihitung dari absensi
+            dan payroll dihitung ulang.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setRevertingOverride(null)} disabled={removeOverrideMut.isPending}>Batal</Button>
+            <Button variant="destructive" size="sm" disabled={removeOverrideMut.isPending}
+              onClick={async () => {
+                if (!revertingOverride) return;
+                const ok = await handle(() => removeOverrideMut.mutateAsync(revertingOverride.category), "Dikembalikan ke otomatis, payroll dihitung ulang");
+                if (ok) setRevertingOverride(null);
+              }}>
+              {removeOverrideMut.isPending ? "Memproses…" : "Kembalikan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!deletingItem} onOpenChange={(v) => { if (!v) setDeletingItem(null); }}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-xl sm:rounded-lg">
           <DialogHeader>
@@ -895,9 +1000,12 @@ export function PayrollPage() {
   });
 
   const payrolls = data?.data ?? [];
+  // Detail diambil terpisah: memuat koreksi komponen (PAY-040) yang tidak ada di daftar
+  const { data: detail } = usePayroll(selectedPayroll?.id ?? "");
 
   if (selectedPayroll) {
-    const latest = payrolls.find((p) => p.id === selectedPayroll.id) ?? selectedPayroll;
+    const latest = (detail?.id === selectedPayroll.id ? detail : undefined)
+      ?? payrolls.find((p) => p.id === selectedPayroll.id) ?? selectedPayroll;
     return (
       <PageContainer>
         <PayrollDetail payroll={latest} onBack={() => setSelected(null)} />

@@ -46,8 +46,10 @@ const getCustomerMembershipController = async (req, res, next) => {
 
 const assignMembershipController = async (req, res, next) => {
   try {
-    const { membershipId } = req.body;
-    const result = await svc.assignMembership(req.params.customerId, membershipId, req.user?.id);
+    const { membershipId, startDate } = req.body;
+    const result = await svc.assignMembership(req.params.customerId, membershipId, req.user?.id, {
+      startDate, actorRoleCode: req.user?.roleCode,
+    });
     return created(res, result, "Membership berhasil ditetapkan ke pelanggan");
   } catch (err) { next(err); }
 };

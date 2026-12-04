@@ -40,6 +40,7 @@ import { MyPayslipPage }             from "@/features/payroll/pages/MyPayslipPag
 import { BpjsReportPage }           from "@/features/payroll/pages/BpjsReportPage";
 import { IncomeRecapPage }          from "@/features/payroll/pages/IncomeRecapPage";
 import { Pph21ReportPage }          from "@/features/payroll/pages/Pph21ReportPage";
+import { PriorIncomePage }          from "@/features/payroll/pages/PriorIncomePage";
 import { PengajuanPage }             from "@/features/attendance/pages/PengajuanPage";
 import { ComplaintPage }             from "@/features/complaint/pages/ComplaintPage";
 import { GenerateKomisiPage }           from "@/features/invoice/pages/GenerateKomisiPage";
@@ -227,6 +228,7 @@ export const router = createBrowserRouter([
               { path: "/payroll/bpjs", element: <BpjsReportPage /> },
               { path: "/payroll/income-recap", element: <IncomeRecapPage /> },
               { path: "/payroll/pph21", element: <Pph21ReportPage /> },
+              { path: "/payroll/prior-income", element: <PriorIncomePage /> },
             ],
           },
 

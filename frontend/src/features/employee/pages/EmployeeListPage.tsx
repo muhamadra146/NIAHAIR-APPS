@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, Search, ChevronRight, Eye, EyeOff, Building2, Trash2, AlertTriangle } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { Plus, Search, ChevronRight, Eye, EyeOff, Building2, Trash2, AlertTriangle, FileSpreadsheet } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,8 +15,11 @@ import { isFullAccess } from "@/lib/access";
 import { useViewOnly } from "@/hooks/useViewOnly";
 import { fetchAllBranches } from "@/features/settings/api/branch.api";
 import { useEmployees, useCreateEmployee, useUploadEmployeeFiles, useDeactivateEmployee, useDeleteEmployee, useReactivateEmployee } from "../hooks";
-import { updateEmployeeBranches } from "../api";
+import { updateEmployeeBranches, fetchEmployeeRoles, fetchEmployees, importEmployees, importSalarySettings, type ImportRows } from "../api";
+import { fetchDivisions } from "@/features/division/api";
 import { EmployeeCreateForm } from "../components/EmployeeForm";
+import { ImportExcelDialog } from "../components/ImportExcelDialog";
+import { downloadImportTemplate, type ImportKind } from "../employeeImport";
 import type { CreateEmployeeFormValues } from "../schemas/employee.schema";
 import type { Employee } from "../types";
 import { canEditBranchAccess, toCreateEmployeeInput, uploadMsg } from "../employeeInput";
@@ -73,6 +76,41 @@ export function EmployeeListPage() {
   const navigate            = useNavigate();
 
   const canDelete = ["SUPER_ADMIN", "OWNER"].includes(user?.role?.code ?? "");
+  // Impor Excel (EMP-037): karyawan = yang boleh menambah karyawan (bukan view-only); setting gaji = SALARY roles
+  const canImportSalary = ["SUPER_ADMIN", "OWNER", "FINANCE"].includes(user?.role?.code ?? "");
+  const [importKind, setImportKind] = useState<ImportKind | null>(null);
+  const queryClient = useQueryClient();
+
+  async function downloadTemplate(kind: ImportKind) {
+    if (kind === "employee") {
+      const [roles, allBranches, divisions] = await Promise.all([fetchEmployeeRoles(), fetchAllBranches(), fetchDivisions()]);
+      await downloadImportTemplate("employee", {
+        roles:     roles.filter((r) => r.isActive).map((r) => r.name),
+        branches:  allBranches.filter((b) => b.isActive).map((b) => b.name),
+        divisions: divisions.filter((d) => d.isActive).map((d) => d.name),
+      });
+      return;
+    }
+    const { data: active } = await fetchEmployees({ limit: 2000, isActive: true });
+    await downloadImportTemplate("salary", {
+      employees: active
+        .map((e) => ({ code: e.employeeCode, name: e.name }))
+        .sort((a, b) => a.code.localeCompare(b.code)),
+    });
+  }
+
+  async function runImport(kind: ImportKind, rows: ImportRows): Promise<number> {
+    if (kind === "employee") {
+      const res = await importEmployees(rows);
+      await queryClient.invalidateQueries({ queryKey: ["employees"] });
+      toast.success(`${res.count} karyawan berhasil diimpor. Akun login dibuat satu per satu di Pengaturan → User.`, { duration: 8000 });
+      return res.count;
+    }
+    const res = await importSalarySettings(rows);
+    await queryClient.invalidateQueries({ queryKey: ["salary-settings"] });
+    toast.success(`${res.count} setting gaji berhasil diimpor`);
+    return res.count;
+  }
 
   const employees  = data?.data ?? [];
   const meta       = data?.meta;
@@ -125,11 +163,27 @@ export function EmployeeListPage() {
           : "Kelola data karyawan"
       }
       action={
-        !isViewOnly ? (
-          <Button onClick={() => { setFormError(null); setFormOpen(true); }} size="sm">
-            <Plus className="mr-2 h-4 w-4" />
-            Tambah Karyawan
-          </Button>
+        !isViewOnly || canImportSalary ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {canImportSalary && (
+              <Button variant="outline" size="sm" onClick={() => setImportKind("salary")}>
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                Impor Setting Gaji
+              </Button>
+            )}
+            {!isViewOnly && (
+              <Button variant="outline" size="sm" onClick={() => setImportKind("employee")}>
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                Impor Karyawan
+              </Button>
+            )}
+            {!isViewOnly && (
+              <Button onClick={() => { setFormError(null); setFormOpen(true); }} size="sm">
+                <Plus className="mr-2 h-4 w-4" />
+                Tambah Karyawan
+              </Button>
+            )}
+          </div>
         ) : undefined
       }
     >
@@ -423,6 +477,22 @@ export function EmployeeListPage() {
         isPending={createMutation.isPending}
         error={formError}
       />
+
+      {importKind && (
+        <ImportExcelDialog
+          key={importKind}
+          open
+          onOpenChange={(o) => { if (!o) setImportKind(null); }}
+          kind={importKind}
+          unit={importKind === "employee" ? "karyawan" : "setting gaji"}
+          title={importKind === "employee" ? "Impor Karyawan dari Excel" : "Impor Setting Gaji dari Excel"}
+          description={importKind === "employee"
+            ? "Untuk menambah banyak karyawan baru sekaligus. Karyawan yang kode, email, atau NIK-nya sudah terdaftar akan ditolak — data lama tidak ditimpa."
+            : "Untuk karyawan aktif yang belum punya setting gaji aktif. Perubahan gaji karyawan lama tetap lewat halaman karyawan."}
+          onDownloadTemplate={() => downloadTemplate(importKind)}
+          onImport={(rows) => runImport(importKind, rows)}
+        />
+      )}
     </PageContainer>
   );
 }
