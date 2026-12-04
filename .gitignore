@@ -20,6 +20,9 @@ frontend/node_modules/
 backend/.env
 frontend/.env
 
+# Catatan pribadi owner (rencana server, token, tugas keamanan) — repo publik
+CATATAN_PRODUCTION.md
+
 
 # =====================================================
 # LOG FILES
