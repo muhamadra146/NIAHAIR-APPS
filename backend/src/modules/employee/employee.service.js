@@ -131,6 +131,30 @@ const getById = async (id, actor = null) => {
 
 const getNextCode = async () => generateNextCode();
 
+// ── Unduh file KTP / kontrak (no. 28) ─────────────────────────────────
+// Bucket R2 privat tanpa CORS → halaman tidak bisa fetch file. Backend memberi link unduhan
+// sementara (Content-Disposition: attachment) — hanya untuk yang boleh melihat file (EMP-029).
+const FILE_KINDS = {
+  ktp:      { field: "ktpFileUrl",      label: "KTP" },
+  contract: { field: "contractFileUrl", label: "Kontrak" },
+};
+
+const getFileDownload = async (id, kind, actor = null) => {
+  const spec = FILE_KINDS[kind];
+  if (!spec) throw new AppError("Jenis file tidak dikenal", StatusCodes.BAD_REQUEST);
+  const employee = await findById(id);
+  if (!employee) throw new AppError("Karyawan tidak ditemukan", StatusCodes.NOT_FOUND);
+  if (!(canViewFull(actor) || (actor?.employeeId && actor.employeeId === employee.id))) {
+    throw new AppError("Anda tidak memiliki akses ke file karyawan ini", StatusCodes.FORBIDDEN);
+  }
+  const ref = employee[spec.field];
+  if (!ref) throw new AppError(`File ${spec.label} belum diunggah`, StatusCodes.NOT_FOUND);
+  const fileName = `${spec.label}_${employee.employeeCode}_${employee.name}`;
+  const url = fileStorage.signedDownloadUrl(ref, fileName);
+  if (!url) throw new AppError("File tidak bisa diunduh: penyimpanan file belum diatur atau file lama. Hubungi admin.", StatusCodes.SERVICE_UNAVAILABLE);
+  return { url };
+};
+
 // ── Divisi & manager divisi ──────────────────────────────────────────
 // Hanya Owner / Super Admin yang boleh mengisi divisi & tanda manager divisi.
 // Manager divisi wajib punya divisi dan cabang utama (wewenang = divisi + cabangnya).
@@ -439,4 +463,4 @@ const deleteEmployee = async (id) => {
   return hardDelete(id);
 };
 
-module.exports = { getAll, getById, getNextCode, createEmployee, importEmployees, updateEmployee, uploadEmployeeFiles, updateEmployeeBranches, deactivateEmployee, deleteEmployee };
+module.exports = { getAll, getById, getNextCode, getFileDownload, createEmployee, importEmployees, updateEmployee, uploadEmployeeFiles, updateEmployeeBranches, deactivateEmployee, deleteEmployee };

@@ -1,10 +1,19 @@
 const { success, created } = require("../../common/responses/apiResponse");
-const { getAll, getById, getNextCode, createEmployee, importEmployees, updateEmployee, uploadEmployeeFiles, updateEmployeeBranches, deactivateEmployee, deleteEmployee } = require("./employee.service");
+const { getAll, getById, getNextCode, getFileDownload, createEmployee, importEmployees, updateEmployee, uploadEmployeeFiles, updateEmployeeBranches, deactivateEmployee, deleteEmployee } = require("./employee.service");
 
 const getNextCodeController = async (req, res, next) => {
   try {
     const code = await getNextCode();
     return success(res, { code }, "Next employee code generated");
+  } catch (err) {
+    next(err);
+  }
+};
+
+const fileDownloadController = async (req, res, next) => {
+  try {
+    const result = await getFileDownload(req.params.id, req.params.kind, req.user);
+    return success(res, result, "Link unduhan dibuat");
   } catch (err) {
     next(err);
   }
@@ -109,4 +118,4 @@ const deleteController = async (req, res, next) => {
   }
 };
 
-module.exports = { getNextCodeController, getAllController, getByIdController, createController, importController, updateController, uploadFilesController, updateBranchesController, deactivateController, deleteController };
+module.exports = { getNextCodeController, getAllController, getByIdController, fileDownloadController, createController, importController, updateController, uploadFilesController, updateBranchesController, deactivateController, deleteController };

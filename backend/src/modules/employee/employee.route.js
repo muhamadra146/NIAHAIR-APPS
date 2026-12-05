@@ -14,6 +14,7 @@ const {
   getNextCodeController,
   getAllController,
   getByIdController,
+  fileDownloadController,
   createController,
   importController,
   updateController,
@@ -35,6 +36,8 @@ router.post("/",   authenticate, authorize(...EMPLOYEE_WRITE_ROLES), uploadEmplo
 // Impor dari Excel (EMP-037) — hanya karyawan baru, semua atau tidak sama sekali
 router.post("/import", authenticate, authorize(...EMPLOYEE_WRITE_ROLES), validate(importEnvelopeSchema), importController);
 router.get("/:id", authenticate, getByIdController);
+// Link unduhan file KTP / kontrak — hak akses dicek di service (sama dengan melihat file, EMP-029)
+router.get("/:id/files/:kind/download", authenticate, fileDownloadController);
 router.put("/:id", authenticate, authorize(...EMPLOYEE_WRITE_ROLES), uploadEmployee.fields([{ name: "ktpFile", maxCount: 1 }, { name: "contractFile", maxCount: 1 }]), validate(updateEmployeeSchema), updateController);
 
 router.patch("/:id/files",      authenticate, authorize(...EMPLOYEE_WRITE_ROLES), uploadEmployee.fields([{ name: "ktpFile", maxCount: 1 }, { name: "contractFile", maxCount: 1 }]), uploadFilesController);

@@ -8163,6 +8163,8 @@ File hanya dapat dibuka melalui link sementara yang dibuat sistem untuk pengguna
 
 Link sementara kedaluwarsa (bawaan 1 jam).
 
+**Unduh file** (rencana production no. 28, 2026-12-05): halaman tidak boleh mengambil file langsung dari R2 (bucket tidak mengizinkan CORS). Tombol Download meminta **link unduhan** ke backend — link sementara 5 menit dengan perintah simpan (`attachment`) dan nama file yang rapi, mis. `KTP_EMP021_Nama.pdf`. Hak akses sama dengan melihat file (file karyawan: EMP-029 — Super Admin, Owner, Manager, Office, Finance, atau karyawan itu sendiri).
+
 ---
 
 # INT-014

@@ -30,6 +30,27 @@ export async function fetchEmployee(id: string): Promise<Employee> {
   return data.data;
 }
 
+export type EmployeeFileKind = "ktp" | "contract";
+
+/**
+ * Link unduhan sementara file KTP / kontrak (no. 28). Bucket R2 tidak mengizinkan fetch dari
+ * halaman (CORS), jadi backend memberi link yang membuat browser langsung menyimpan file.
+ */
+export async function fetchEmployeeFileDownloadUrl(id: string, kind: EmployeeFileKind): Promise<string> {
+  const { data } = await api.get<ApiResponse<{ url: string }>>(`/employees/${id}/files/${kind}/download`);
+  return data.data.url;
+}
+
+/** Mulai unduhan di tab yang sama (respons "attachment" tidak meninggalkan halaman) */
+export function startDownload(url: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
 export async function createEmployee(input: CreateEmployeeInput): Promise<Employee> {
   const { data } = await api.post<ApiResponse<Employee>>("/employees", input);
   return data.data;

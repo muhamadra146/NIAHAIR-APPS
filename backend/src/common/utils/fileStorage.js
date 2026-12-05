@@ -130,7 +130,9 @@ const rfc3986 = (str) =>
 const hmac   = (key, data) => crypto.createHmac("sha256", key).update(data).digest();
 const sha256 = (data) => crypto.createHash("sha256").update(data).digest("hex");
 
-const presignGet = ({ host, bucket, key, accessKeyId, secretAccessKey, expiresIn, date }) => {
+// responseParams: penimpa header respons GetObject yang ikut ditandatangani,
+// mis. { "response-content-disposition": "attachment; filename=\"a.pdf\"" } (link unduhan)
+const presignGet = ({ host, bucket, key, accessKeyId, secretAccessKey, expiresIn, date, responseParams = {} }) => {
   const amzDate = date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const day     = amzDate.slice(0, 8);
   const scope   = `${day}/auto/s3/aws4_request`;
@@ -143,6 +145,7 @@ const presignGet = ({ host, bucket, key, accessKeyId, secretAccessKey, expiresIn
     "X-Amz-Expires":        String(expiresIn),
     "X-Amz-SignedHeaders":  "host",
     "x-id":                 "GetObject",
+    ...responseParams,
   };
   const query = Object.keys(params).sort().map((k) => `${rfc3986(k)}=${rfc3986(params[k])}`).join("&");
   const canonicalRequest = ["GET", path, query, `host:${host}\n`, "host", "UNSIGNED-PAYLOAD"].join("\n");
@@ -171,6 +174,40 @@ const signedUrl = (ref, now = Date.now()) => {
     secretAccessKey: s.secretAccessKey,
     expiresIn:       Math.min(s.urlTtlSeconds + SIGN_WINDOW_SECONDS, MAX_EXPIRES_SECONDS),
     date:            new Date(windowStart * 1000),
+  });
+};
+
+/** Nama file aman untuk header: huruf/angka/titik/strip/garis bawah saja (spasi → _) */
+const safeFileName = (name) =>
+  String(name ?? "")
+    .normalize("NFKD").replace(/[̀-ͯ]/g, "")
+    .replace(/\s+/g, "_").replace(/[^A-Za-z0-9._-]/g, "").replace(/_+/g, "_")
+    .slice(0, 120) || "file";
+
+/**
+ * Link UNDUHAN sementara: R2 mengirim file dengan Content-Disposition "attachment" sehingga
+ * browser langsung menyimpannya dengan nama yang ditentukan — tanpa fetch dari halaman
+ * (bucket tidak mengizinkan CORS) dan tanpa jendela baru. Ekstensi mengikuti file aslinya.
+ * Referensi bukan R2 / R2 belum diatur → null.
+ */
+const signedDownloadUrl = (ref, fileName, now = Date.now()) => {
+  if (typeof ref !== "string" || !ref.startsWith(REF_PREFIX)) return null;
+  const key = toKey(ref);
+  if (!KEY_RE.test(key)) return null;
+  const s = r2.settings();
+  if (!s.isConfigured) return null;
+  const ext  = key.slice(key.lastIndexOf("."));
+  const base = safeFileName(fileName).replace(/\.(pdf|jpg|jpeg)$/i, "");
+  return presignGet({
+    host:            s.host,
+    bucket:          s.bucket,
+    key,
+    accessKeyId:     s.accessKeyId,
+    secretAccessKey: s.secretAccessKey,
+    // Link unduhan dipakai seketika → masa berlaku pendek (5 menit)
+    expiresIn:       300,
+    date:            new Date(Math.floor(now / 1000) * 1000),
+    responseParams:  { "response-content-disposition": `attachment; filename="${base}${ext}"` },
   });
 };
 
@@ -249,7 +286,7 @@ const multerStorage = ({ folder, maxSize, allowPdf = false }) => ({
 
 module.exports = {
   REF_PREFIX, IMAGE_MIMES, PDF_MIME,
-  isR2Key, upload, remove, signedUrl, signFileRefs, multerStorage,
+  isR2Key, upload, remove, signedUrl, signedDownloadUrl, signFileRefs, multerStorage,
   // untuk tes
-  presignGet, prepareFile,
+  presignGet, prepareFile, safeFileName,
 };

@@ -73,6 +73,33 @@ describe('link sementara (Signature V4)', () => {
     expect(new URL(fs.signedUrl(`r2://${KEY}`)).searchParams.get('X-Amz-Expires')).toBe(String(3600 + 900));
   });
 
+  // No. 28: link unduhan — R2 mengirim "attachment" sehingga browser langsung menyimpan file
+  test('link unduhan: tanda tangan sama dengan library resmi AWS (ResponseContentDisposition)', async () => {
+    const date = new Date('2026-12-05T08:00:00Z');
+    const disposition = 'attachment; filename="KTP_EMP021_Sari_Dewi.pdf"';
+    const client = new S3Client({
+      region: 'auto', endpoint: 'https://acc123.r2.cloudflarestorage.com', forcePathStyle: true,
+      credentials: { accessKeyId: ENV.R2_ACCESS_KEY_ID, secretAccessKey: ENV.R2_SECRET_ACCESS_KEY },
+      requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
+    });
+    const official = new URL(await getSignedUrl(client,
+      new GetObjectCommand({ Bucket: 'niahair-files', Key: KEY, ResponseContentDisposition: disposition }),
+      { expiresIn: 300, signingDate: date }));
+    const ours = new URL(fs.signedDownloadUrl(`r2://${KEY}`, 'KTP EMP021 Sári Dewi', date.getTime()));
+    expect(ours.pathname).toBe(official.pathname);
+    expect(Object.fromEntries(ours.searchParams)).toEqual(Object.fromEntries(official.searchParams));
+  });
+
+  test('link unduhan: nama file dirapikan, ekstensi mengikuti file asli; bukan file R2 → null', () => {
+    const url = new URL(fs.signedDownloadUrl('r2://employees/2026/11/0b6f2a52-1c1e-4b6e-9a1e-2f9d1c3e4a5b.jpg', 'Kontrak/../"Budi" Santoso.pdf'));
+    expect(url.searchParams.get('response-content-disposition')).toBe('attachment; filename="Kontrak..Budi_Santoso.jpg"');
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
+    expect(fs.signedDownloadUrl('https://contoh.id/a.pdf', 'x')).toBeNull();
+    expect(fs.signedDownloadUrl('r2://employees/../rahasia.pdf', 'x')).toBeNull();
+    clearEnv();
+    expect(fs.signedDownloadUrl(`r2://${KEY}`, 'x')).toBeNull();
+  });
+
   test('URL biasa (bukan r2://) dikembalikan apa adanya; kunci asing / R2 belum diatur → null', () => {
     const old = 'https://contoh.id/foto/a.jpg';
     expect(fs.signedUrl(old)).toBe(old);

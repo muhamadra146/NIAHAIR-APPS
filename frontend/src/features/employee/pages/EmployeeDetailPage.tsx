@@ -30,6 +30,7 @@ import {
   useCreateSalarySetting,
   useUpdateSalarySetting,
 } from "../hooks";
+import { fetchEmployeeFileDownloadUrl, startDownload, type EmployeeFileKind } from "../api";
 import { EmployeeUpdateForm } from "../components/EmployeeForm";
 import { SalarySettingForm } from "../components/SalarySettingForm";
 import { OmsetBonusTierTab } from "../../settings/components/omsetBonusTier/OmsetBonusTierTab";
@@ -100,24 +101,19 @@ export function EmployeeDetailPage() {
   const [ssOpen, setSsOpen]       = useState(false);
   const [ssError, setSsError]     = useState<string | null>(null);
   const [editSs, setEditSs]       = useState<SalarySetting | null>(null);
-  const [viewFile, setViewFile]   = useState<{ url: string; label: string } | null>(null);
+  const [viewFile, setViewFile]   = useState<{ url: string; label: string; kind: EmployeeFileKind } | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
-  async function handleFileDownload(url: string, label: string) {
-    const filename = label.replace(/\s+/g, "_") + (isPdfUrl(url) ? ".pdf" : ".jpg");
+  // No. 28: dulu fetch langsung ke R2 → diblokir CORS, lalu jatuh ke tab baru (sering diblokir
+  // popup). Sekarang backend memberi link unduhan "attachment" → browser langsung menyimpan file.
+  async function handleFileDownload(kind: EmployeeFileKind) {
+    setDownloading(true);
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("fetch failed");
-      const blob = await res.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = objectUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(objectUrl);
-    } catch {
-      window.open(url, "_blank", "noopener,noreferrer");
+      startDownload(await fetchEmployeeFileDownloadUrl(id!, kind));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengunduh file");
+    } finally {
+      setDownloading(false);
     }
   }
 
@@ -373,7 +369,7 @@ export function EmployeeDetailPage() {
                 label="Foto KTP"
                 value={
                   employee.ktpFileUrl
-                    ? <button onClick={() => setViewFile({ url: employee.ktpFileUrl!, label: "Foto KTP" })} className="text-sm font-medium text-primary underline hover:opacity-70">Lihat File</button>
+                    ? <button onClick={() => setViewFile({ url: employee.ktpFileUrl!, label: "Foto KTP", kind: "ktp" })} className="text-sm font-medium text-primary underline hover:opacity-70">Lihat File</button>
                     : null
                 }
               />
@@ -382,7 +378,7 @@ export function EmployeeDetailPage() {
                 label="File Kontrak"
                 value={
                   employee.contractFileUrl
-                    ? <button onClick={() => setViewFile({ url: employee.contractFileUrl!, label: "File Kontrak" })} className="text-sm font-medium text-primary underline hover:opacity-70">Lihat File</button>
+                    ? <button onClick={() => setViewFile({ url: employee.contractFileUrl!, label: "File Kontrak", kind: "contract" })} className="text-sm font-medium text-primary underline hover:opacity-70">Lihat File</button>
                     : null
                 }
               />
@@ -535,10 +531,11 @@ export function EmployeeDetailPage() {
               {viewFile && (
                 <button
                   type="button"
-                  onClick={() => handleFileDownload(viewFile.url, viewFile.label)}
-                  className="text-xs text-muted-foreground hover:text-foreground underline mr-6"
+                  disabled={downloading}
+                  onClick={() => handleFileDownload(viewFile.kind)}
+                  className="text-xs text-muted-foreground hover:text-foreground underline mr-6 disabled:opacity-50"
                 >
-                  Download
+                  {downloading ? "Menyiapkan…" : "Download"}
                 </button>
               )}
             </div>
