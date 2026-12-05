@@ -1,6 +1,6 @@
 import { api } from "@/lib/axios";
 import type { ApiResponse, PaginatedResponse } from "@/types/api";
-import type { Payroll, GeneratePayrollInput, PayrollListParams, BpjsReportResult, BpjsReportParams, IncomeRecapResult, IncomeRecapParams, Pph21MonthlyResult, Pph21AnnualResult, ManualItemInput, BulkGenerateInput, BulkGenerateResult, PayrollPeriodPreview, PayrollPeriodPreviewParams, OverrideCategory, OverrideInput, PriorIncome, PriorIncomeInput, PriorIncomeUpdateInput, PriorIncomeListResult } from "../types";
+import type { Payroll, GeneratePayrollInput, PayrollListParams, BpjsReportResult, BpjsReportParams, IncomeRecapResult, IncomeRecapParams, Pph21MonthlyResult, Pph21AnnualResult, CoretaxXmlParams, CoretaxXmlResult, ManualItemInput, BulkGenerateInput, BulkGenerateResult, PayrollPeriodPreview, PayrollPeriodPreviewParams, OverrideCategory, OverrideInput, PriorIncome, PriorIncomeInput, PriorIncomeUpdateInput, PriorIncomeListResult } from "../types";
 
 export const deletePayroll = async (id: string): Promise<void> => {
   await api.delete(`/payroll/${id}`);
@@ -131,6 +131,12 @@ export const fetchPph21Monthly = async (params: { taxPeriod: string; branchId?: 
 
 export const fetchPph21Annual = async (params: { year: string; branchId?: string }): Promise<Pph21AnnualResult> => {
   const { data } = await api.get<ApiResponse<Pph21AnnualResult>>("/payroll/pph21-report/annual", { params });
+  return data.data;
+};
+
+/** File XML impor bukti potong Coretax + isi tiap bukti potong (untuk Excel pengecekan) */
+export const fetchPph21CoretaxXml = async (params: CoretaxXmlParams): Promise<CoretaxXmlResult> => {
+  const { data } = await api.get<ApiResponse<CoretaxXmlResult>>("/payroll/pph21-report/coretax-xml", { params });
   return data.data;
 };
 

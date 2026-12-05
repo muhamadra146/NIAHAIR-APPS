@@ -311,6 +311,13 @@ const findJkpWageCap = async () => {
 
 // ── PPh 21 (PAY-037) ──────────────────────────────────────────────────
 
+// ID TKU pemotong untuk file XML Coretax (Pengaturan → Tarif PPh 21, key pph21_id_tku); null bila belum diisi
+const PPH21_ID_TKU_KEY = "pph21_id_tku";
+const findPph21IdTku = async () => {
+  const row = await prisma.setting.findUnique({ where: { key: PPH21_ID_TKU_KEY } });
+  return row && /^\d{22}$/.test(row.value) ? row.value : null;
+};
+
 // Tarif tahun pajak: baris dengan tahun terbesar ≤ tahun masa pajak
 const findTaxSetting = (year) =>
   prisma.taxSetting.findFirst({ where: { year: { lte: year } }, orderBy: { year: "desc" } });
@@ -425,5 +432,5 @@ module.exports = {
   createItem, updateItem, deleteItem,
   upsertOverride, deleteOverride, restoreOverride, updateOverrideAutoAmounts,
   findEmployeesForBulkGenerate, findPayrollSyncJobs,
-  findJkpWageCap,
+  findJkpWageCap, findPph21IdTku,
 };

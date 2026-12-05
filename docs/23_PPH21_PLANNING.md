@@ -111,7 +111,7 @@ Bruto setahun (semua masa dalam tahun itu)
 - Slip & Slip Saya: baris "PPh 21" di potongan + keterangan kategori TER/tarif (atau "Hitung ulang tahunan" di masa terakhir).
 - Jurnal Penggajian (PAY-025): **Kredit Utang PPh 21** sebesar PPh; Kas tetap = gaji bersih. Akun dipilih di pengaturan akun payroll; bila belum diisi, jurnal ditolak dengan pesan jelas.
 - Rekap Penghasilan: tambah kolom JKK, JKM, Bruto Pajak, PPh 21.
-- Laporan PPh 21 bulanan (per masa) dan tahunan (bahan bukti potong A1), export CSV. Lapor tetap manual di Coretax.
+- Laporan PPh 21 bulanan (per masa) dan tahunan (bukti potong A1): file XML impor Coretax + Excel untuk dicek (keputusan owner 2026-12-04). Finance mengunggah file di Coretax.
 
 ### 3.10 Setting yang bisa diubah tanpa ubah kode
 - Tabel TER A/B/C, tarif Pasal 17, nilai PTKP, batas biaya jabatan.
@@ -159,8 +159,9 @@ Catatan: contoh video mengurangkan BPJS Kesehatan karyawan (hasil 11.703.000 / D
 | 6 | Unit test ✅ (contoh Dani, TER A/B/C, resign, lebih potong, masa sama, tidak tetap). Uji paralel (mode uji coba + Lembar Uji Coba) **dihapus 2026-11-14** atas keputusan owner — perhitungan dinyatakan final | ✅ selesai |
 | 7 | Insentif DTP 2027 — diabaikan dulu (keputusan owner 2026-11-06) | ditunda |
 | 8 | Pengaturan → Tarif PPh 21: ubah PTKP, biaya jabatan, Pasal 17, TER A/B/C; tambah tahun pajak baru | ✅ selesai 2026-11-06 |
+| 9 | File XML impor Coretax (BPMP, BP21, BPA1) sesuai template resmi DJP + Excel cek; ID TKU pemotong di Pengaturan → Tarif PPh 21 (key `pph21_id_tku`); kode BP21 jadi 21-100-35 | ✅ selesai 2026-12-04 |
 
-**Catatan template Coretax:** nama kolom export mengikuti field template impor bukti potong Coretax (TaxPeriodMonth, CounterpartTin, StatusTaxExemption, TaxObjectCode, Gross, Rate, IDPlaceOfBusinessActivity, WithholdingDate, …). Template Coretax bisa berubah — cocokkan dengan template terbaru sebelum unggah.
+**Catatan template Coretax (dicocokkan 2026-12-04):** struktur XML diambil dari template & converter resmi DJP di pajak.go.id → Kenali Coretax → Template XML dan Konverter Excel ke XML (diperbarui 20 Nov 2026): BPMP v.3 (`MmPayrollBulk`), BP21 v.4 (`Bp21Bulk`), BPA1 (`A1Bulk`). Urutan elemen mengikuti `xsd:sequence` skema di dalam converter (`xl/xmlMaps.xml`); hasil aplikasi sudah divalidasi terhadap skema itu (data contoh & slip lokal). Catatan: contoh resmi bpmp.xml memakai fasilitas `ETC` padahal skema BPMP menulis `ECT` — tidak berpengaruh karena aplikasi selalu `N/A`. Template DJP bisa berubah — bila Coretax menolak file, unduh converter terbaru dan cocokkan ulang `payroll.coretax.service.js`.
 
 ---
 

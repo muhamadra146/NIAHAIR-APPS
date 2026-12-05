@@ -123,6 +123,21 @@ export async function exportXLSX(
   URL.revokeObjectURL(url);
 }
 
+// ── File teks (mis. XML impor Coretax) ────────────────────────────────────────
+
+/** Unduh teks apa adanya (tanpa BOM) sebagai file */
+export function downloadTextFile(content: string, filename: string, mimeType = "text/plain") {
+  const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement("a");
+  a.href     = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 // ── Format helpers untuk export ───────────────────────────────────────────────
 
 export function fmtExportCurrency(n: number | string | null | undefined): string {

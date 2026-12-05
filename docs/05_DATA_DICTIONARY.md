@@ -4405,6 +4405,7 @@ Terkait PPh 21:
 - Employee: ptkpStatus (TK0–TK3, K0–K3; kosong = belum diisi), taxEmploymentType (PERMANENT / NON_PERMANENT).
 - EmployeeSalarySettings: bpjsJkkEmployerPercent, bpjsJkmEmployerPercent, bpjsJkpEmployerPercent (default 0); bpjsBaseSalary (Dasar Upah BPJS, Decimal 18,2, boleh kosong = gaji pokok penuh — PAY-039).
 - Setting (`settings`) key `bpjs_jkp_wage_cap`: batas upah iuran JKP (rupiah bulat > 0, default 5000000 — PAY-039).
+- Setting (`settings`) key `pph21_id_tku`: ID TKU pemotong PPh 21 untuk file XML Coretax — 22 digit angka (NPWP perusahaan 16 digit + kode TKU 6 digit; titik/strip/spasi dibuang saat disimpan). 16 digit pertama = NPWP pemotong (PAY-037). Diubah Super Admin & Owner.
 - TaxSetting (`tax_settings`): satu baris per tahun pajak — PTKP, biaya jabatan, tabel Pasal 17 & TER A/B/C (JSON). Dipakai baris dengan tahun terbesar ≤ tahun masa pajak. Seed tahun 2024 (PP 58/2023).
 - PayrollGlAccount: kategori `hutang_pph21` (Utang PPh 21); item manual (PAY-038): `beban_thr`, `beban_bonus`, `beban_rapel`, `koreksi_gaji`, `potongan_lain`.
 - PayrollItem: item manual `isAuto = false` dengan `createdBy` (user) & `createdAt`; kategori `thr`, `bonus_insentif`, `rapel`, `komisi_sebelum`, `koreksi_lebih_bayar`, `potongan_lain` (PAY-038).

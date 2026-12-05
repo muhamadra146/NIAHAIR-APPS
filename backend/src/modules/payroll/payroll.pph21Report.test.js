@@ -61,7 +61,7 @@ describe('bulanan (masa berlaku)', () => {
     ]);
     const r = await svc.getMonthlyReport({ taxPeriod: '2027-12' });
     expect(r.data.map((d) => [d.employee.name, d.document, d.taxObjectCode])).toEqual([
-      ['Dani', 'A1', '21-100-01'], ['Eka', 'BP21', '21-100-03'],
+      ['Dani', 'A1', '21-100-01'], ['Eka', 'BP21', '21-100-35'],
     ]);
   });
 
@@ -92,6 +92,7 @@ describe('A1 tahunan', () => {
       lines: { salary: 180000000, otherAllowance: 0, insurancePremium: 0, bonus: 0 },
       gross: 180000000, positionCost: 6000000, pension: 1560000, neto: 172440000,
       ptkp: 54000000, pkp: 118440000, annualTax: 11766000, withheldBefore: 9900000, finalPeriodTax: 1866000,
+      withholdingDate: '2027-12-01',
     });
   });
 

@@ -8,6 +8,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { isFullAccess } from "@/lib/access";
 import { useTaxSettings, useSaveTaxSetting } from "../../hooks";
 import type { TaxBracket, TaxSetting, TaxSettingInput } from "../../types";
+import { CoretaxIdTkuCard } from "./CoretaxIdTkuCard";
 
 // Tarif & PTKP PPh 21 per tahun pajak (PAY-037). Payroll memakai tahun terbesar ≤ tahun masa pajak.
 // Super Admin & Owner mengubah; Finance hanya melihat (sama dengan Akun Gaji).
@@ -185,6 +186,8 @@ export function TaxSettingTab() {
           PTKP, biaya jabatan, tarif Pasal 17, dan tabel TER per tahun pajak. Payroll memakai tahun terbesar yang tidak melebihi tahun masa pajak.
         </p>
       </div>
+
+      <CoretaxIdTkuCard />
 
       <div className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs text-blue-800">
         <Info className="h-4 w-4 shrink-0 mt-0.5" />

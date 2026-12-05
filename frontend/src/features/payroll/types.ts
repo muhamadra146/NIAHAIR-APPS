@@ -340,12 +340,40 @@ export interface Pph21AnnualRow {
   annualTax:      number;
   withheldBefore: number;
   finalPeriodTax: number;
+  withholdingDate: string;
 }
 
 export interface Pph21AnnualResult {
   year:   number;
   data:   Pph21AnnualRow[];
   totals: { gross: number; annualTax: number };
+}
+
+// File XML impor bukti potong Coretax (template DJP: BPMP v.3, BP21 v.4, BPA1)
+export type CoretaxDocument = "BPMP" | "BP21" | "BPA1";
+
+export interface CoretaxXmlParams {
+  document:   CoretaxDocument;
+  taxPeriod?: string;
+  year?:      string;
+  branchId?:  string;
+}
+
+export interface CoretaxRecord {
+  employee: { id: string; name: string; employeeCode: string | null };
+  /** Isi bukti potong dengan nama elemen XML Coretax (urutan = urutan kolom converter DJP) */
+  fields:   Record<string, string | number | null>;
+  /** Angka hitungan aplikasi untuk dicek (tidak masuk XML) */
+  check:    Record<string, number>;
+}
+
+export interface CoretaxXmlResult {
+  document: CoretaxDocument;
+  fileName: string;
+  xml:      string;
+  count:    number;
+  records:  CoretaxRecord[];
+  skipped:  { employee: string; reason: string }[];
 }
 
 // Rekap Penghasilan (bahan PPh 21) — satu baris per karyawan

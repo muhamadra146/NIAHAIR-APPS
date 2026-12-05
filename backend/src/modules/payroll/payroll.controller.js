@@ -1,6 +1,7 @@
 const { success, created } = require("../../common/responses/apiResponse");
 const svc = require("./payroll.service");
 const pph21Svc = require("./payroll.pph21.service");
+const coretaxSvc = require("./payroll.coretax.service");
 
 const getAllController = async (req, res, next) => {
   try {
@@ -161,6 +162,14 @@ const getPph21AnnualController = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+// File XML impor bukti potong Coretax (BPMP / BP21 per masa, BPA1 per tahun)
+const getPph21CoretaxXmlController = async (req, res, next) => {
+  try {
+    const result = await coretaxSvc.buildCoretaxXml(req.query);
+    return success(res, result, "File XML Coretax dibuat");
+  } catch (err) { next(err); }
+};
+
 const deleteController = async (req, res, next) => {
   try {
     const result = await svc.deletePayroll(req.params.id);
@@ -171,7 +180,7 @@ const deleteController = async (req, res, next) => {
 module.exports = {
   getAllController, getByIdController, generateController, bulkGenerateController, previewPeriodController,
   recalculateController, submitController, revertToDraftController, approveController, markAsPaidController,
-  retrySyncController, updateNotesController, getMyController, getBpjsReportController, getIncomeRecapController, getPph21MonthlyController, getPph21AnnualController, deleteController,
+  retrySyncController, updateNotesController, getMyController, getBpjsReportController, getIncomeRecapController, getPph21MonthlyController, getPph21AnnualController, getPph21CoretaxXmlController, deleteController,
   addManualItemController, updateManualItemController, deleteManualItemController,
   setOverrideController, removeOverrideController,
 };

@@ -5806,10 +5806,14 @@ Dasar: PP 58/2023, PMK 168/2023, tarif Pasal 17 UU HPP.
 **Pengaturan:** tabel TER, tarif Pasal 17, PTKP, dan batas biaya jabatan disimpan per tahun pajak di database (bukan di kode). Diubah di Pengaturan → Tarif PPh 21 oleh Super Admin & Owner; Finance hanya melihat (sama dengan Akun Gaji). Payroll memakai tahun terbesar ≤ tahun masa pajak. Tabel harus urut (batas atas naik, tarif tidak turun, baris terakhir tanpa batas). Perubahan hanya berlaku untuk payroll yang dibuat/dihitung ulang sesudahnya.
 
 **Laporan PPh 21** (Keuangan → Laporan PPh 21, SA/Owner/Finance), bahan e-Bupot Coretax dari slip disetujui/dibayar:
-- Bulanan per masa pajak: BPMP (pegawai tetap, kode objek 21-100-01) dan BP21 (tidak tetap, 21-100-03). Slip masa terakhir dilaporkan lewat A1.
+- Bulanan per masa pajak: BPMP (pegawai tetap, kode objek 21-100-01) dan BP21 (tidak tetap, 21-100-35 = upah pegawai tidak tetap dibayar bulanan, sesuai daftar referensi converter DJP; sebelumnya tertulis 21-100-03 yang tidak ada di daftar Coretax). Slip masa terakhir dilaporkan lewat A1.
 - Tahunan: A1 untuk karyawan dengan slip masa terakhir — rincian gaji, tunjangan lainnya, premi BPJS perusahaan, bonus, biaya jabatan, iuran JHT/JP, neto, PTKP, PKP, PPh setahun, PPh dipotong sebelumnya, PPh masa terakhir.
 - Masa sebelum Januari 2027: tidak ada PPh 21 (laporan kosong). Mode uji coba (2026-11-06) dihapus atas keputusan owner 2026-11-14 — perhitungan sudah final.
-- Export CSV; pelaporan tetap manual di Coretax.
+- **File XML impor Coretax** (keputusan owner 2026-12-04): XML BPMP / BP21 per masa dan BPA1 per tahun, dibuat dari slip disetujui/dibayar sesuai filter cabang. Format mengikuti template & converter resmi DJP (pajak.go.id → Kenali Coretax → Template XML dan Konverter Excel ke XML: BPMP v.3, BP21 v.4, BPA1 — diperbarui 20 Nov 2026). Excel berisi data yang sama untuk dicek (kolom sama dengan converter DJP + kolom cek). Finance mengunggah file di Coretax.
+- Isian tetap di file: WNI (Resident), tanpa fasilitas (N/A). A1: FullYear bila masa 1–12, selain itu PartialYear (tidak disetahunkan); bekerja di satu pemberi kerja (No); tanpa gross up; PPh yang sudah dipotong diisi 0 (petunjuk converter DJP — Coretax mengambilnya dari BPMP). BP21: ID TKU penerima = NIK + 000000, norma 100%, dokumen dasar = bukti pembayaran (nomor GAJI-kode karyawan-masa).
+- **ID TKU pemotong** (22 digit = NPWP perusahaan 16 digit + kode TKU 6 digit, kantor pusat 000000) diisi Owner/Super Admin di Pengaturan → Tarif PPh 21; berlaku untuk semua pengguna. 16 digit pertama dipakai sebagai NPWP pemotong.
+- File tidak dibuat bila ada karyawan tanpa NIK 16 digit, tanpa status PTKP, atau tanpa jabatan — daftar namanya ditampilkan. Karyawan dengan bruto Rp0 dilewati (tidak ada bukti potong).
+- Template DJP bisa berubah: bila Coretax menolak file, cocokkan ulang dengan converter terbaru.
 
 Insentif PPh 21 DTP 2027 ditangani setelah PMK terbit.
 

@@ -1,24 +1,27 @@
 import { useState } from "react";
-import { Download, Info } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, Download, FileSpreadsheet, Info, X } from "lucide-react";
 import { PageContainer }  from "@/components/layout/PageContainer";
 import { Button }         from "@/components/ui/button";
-import { Input }          from "@/components/ui/input";
 import { useAllBranches } from "@/features/settings/hooks";
+import { fetchAppSetting, PPH21_ID_TKU_KEY } from "@/features/settings/api/appSetting.api";
 import { useAuthStore }   from "@/stores/authStore";
-import { exportXLSX }     from "@/lib/export";
+import { exportXLSX, downloadTextFile, type XlsxColumn } from "@/lib/export";
+import { toast }          from "@/lib/toast";
 import { toWibDateStr }   from "@/lib/utils";
 import { usePph21Monthly, usePph21Annual } from "../hooks";
-import type { Pph21MonthlyResult, Pph21AnnualResult } from "../types";
+import { fetchPph21CoretaxXml } from "../api/payroll.api";
+import type { CoretaxDocument, CoretaxXmlResult } from "../types";
 import { fmtTaxPeriod } from "../types";
 
-// Laporan PPh 21 (PAY-037) — bahan bukti potong e-Bupot di Coretax.
+// Laporan PPh 21 (PAY-037) — bukti potong e-Bupot di Coretax.
 //   Bulanan : BPMP (pegawai tetap, masa Jan–Nov) / BP21 (tidak tetap)
 //   Tahunan : A1 (masa terakhir: Desember / resign)
 //   PPh 21 berlaku mulai masa Januari 2027; masa sebelumnya kosong (mode uji coba dihapus 2026-11-14)
-// Pelaporan tetap dilakukan manual di Coretax; file Excel disalin ke template impor Coretax.
+// File XML dibuat backend sesuai template resmi DJP (BPMP v.3, BP21 v.4, BPA1) lalu diunggah ke Coretax.
+// Excel berisi data yang sama untuk dicek; ID TKU pemotong diisi di Pengaturan → Tarif PPh 21.
 
 const PPH21_START_PERIOD = "2027-01";
-const TKU_STORAGE_KEY    = "niahair-pph21-id-tku";
 
 const fmtRp = (n: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(n);
@@ -33,100 +36,108 @@ const filterCls =
 const thCls = "px-3 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap";
 const tdCls = "px-3 py-3 whitespace-nowrap";
 
-const readTku = () => {
-  try { return localStorage.getItem(TKU_STORAGE_KEY) ?? ""; } catch { return ""; }
-};
-const writeTku = (v: string) => {
-  try { localStorage.setItem(TKU_STORAGE_KEY, v); } catch { /* penyimpanan browser tidak tersedia */ }
+// ── Excel pengecekan ──────────────────────────────────────────────────────────
+// Kolom = kolom converter resmi DJP (judul & urutan sama, key = nama elemen XML), lalu kolom bantu
+// untuk dicek (tidak ada di template). Isinya sama persis dengan file XML.
+
+const CORETAX_COLUMNS: Record<CoretaxDocument, XlsxColumn[]> = {
+  BPMP: [
+    { key: "TaxPeriodMonth",            header: "Masa Pajak",           type: "number" },
+    { key: "TaxPeriodYear",             header: "Tahun Pajak",          type: "number" },
+    { key: "CounterpartOpt",            header: "Status Pegawai" },
+    { key: "CounterpartTin",            header: "NPWP/NIK/TIN",         type: "text", width: 20 },
+    { key: "CounterpartPassport",       header: "Nomor Passport" },
+    { key: "StatusTaxExemption",        header: "Status" },
+    { key: "Position",                  header: "Posisi",               width: 18 },
+    { key: "TaxCertificate",            header: "Sertifikat/Fasilitas" },
+    { key: "TaxObjectCode",             header: "Kode Objek Pajak",     type: "text" },
+    { key: "Gross",                     header: "Penghasilan Kotor",    type: "money" },
+    { key: "Rate",                      header: "Tarif",                type: "number" },
+    { key: "IDPlaceOfBusinessActivity", header: "ID TKU",               type: "text", width: 26 },
+    { key: "WithholdingDate",           header: "Tgl Pemotongan",       type: "text" },
+  ],
+  BP21: [
+    { key: "TaxPeriodMonth",                             header: "Masa Pajak",                  type: "number" },
+    { key: "TaxPeriodYear",                              header: "Tahun Pajak",                 type: "number" },
+    { key: "CounterpartTin",                             header: "NPWP",                        type: "text", width: 20 },
+    { key: "IDPlaceOfBusinessActivityOfIncomeRecipient", header: "ID TKU Penerima Penghasilan", type: "text", width: 26 },
+    { key: "StatusTaxExemption",                         header: "Status PTKP" },
+    { key: "TaxCertificate",                             header: "Fasilitas" },
+    { key: "TaxObjectCode",                              header: "Kode Objek Pajak",            type: "text" },
+    { key: "Gross",                                      header: "Penghasilan",                 type: "money" },
+    { key: "Deemed",                                     header: "Deemed",                      type: "number" },
+    { key: "Rate",                                       header: "Tarif",                       type: "number" },
+    { key: "Document",                                   header: "Jenis Dok. Referensi" },
+    { key: "DocumentNumber",                             header: "Nomor Dok. Referensi",        type: "text", width: 24 },
+    { key: "DocumentDate",                               header: "Tanggal Dok. Referensi",      type: "text" },
+    { key: "IDPlaceOfBusinessActivity",                  header: "ID TKU Pemotong",             type: "text", width: 26 },
+    { key: "WithholdingDate",                            header: "Tanggal Pemotongan",          type: "text" },
+  ],
+  BPA1: [
+    { key: "WorkForSecondEmployer",        header: "Pemberi Kerja Selanjutnya" },
+    { key: "TaxPeriodMonthStart",          header: "Masa Pajak Awal",                    type: "number" },
+    { key: "TaxPeriodMonthEnd",            header: "Masa Pajak Akhir",                   type: "number" },
+    { key: "TaxPeriodYear",                header: "Tahun Pajak",                        type: "number" },
+    { key: "CounterpartOpt",               header: "WNI/WNA" },
+    { key: "CounterpartPassport",          header: "No. Paspor" },
+    { key: "CounterpartTin",               header: "NPWP",                               type: "text", width: 20 },
+    { key: "TaxExemptOpt",                 header: "Status PTKP" },
+    { key: "CounterpartPosition",          header: "Posisi",                             width: 18 },
+    { key: "TaxObjectCode",                header: "Kode Objek Pajak",                   type: "text" },
+    { key: "StatusOfWithholding",          header: "Status Bukti Potong" },
+    { key: "NumberOfMonths",               header: "Jumlah Bulan Bekerja",               type: "number" },
+    { key: "SalaryPensionJhtTht",          header: "Gaji",                               type: "money" },
+    { key: "GrossUpOpt",                   header: "Opsi Gross Up" },
+    { key: "IncomeTaxBenefit",             header: "Tunjangan PPh",                      type: "money" },
+    { key: "OtherBenefit",                 header: "Tunjangan Lainnya / Lembur",         type: "money" },
+    { key: "Honorarium",                   header: "Honorarium",                         type: "money" },
+    { key: "InsurancePaidByEmployer",      header: "Asuransi",                           type: "money" },
+    { key: "Natura",                       header: "Natura",                             type: "money" },
+    { key: "TantiemBonusThr",              header: "Tantiem, Bonus, Gratifikasi, THR",   type: "money" },
+    { key: "PensionContributionJhtThtFee", header: "Iuran Pensiun atau Biaya THT/JHT",   type: "money" },
+    { key: "Zakat",                        header: "Zakat",                              type: "money" },
+    { key: "PrevWhTaxSlip",                header: "Nomor Bukti Potong Sebelumnya" },
+    { key: "TaxCertificate",               header: "Fasilitas Pajak" },
+    { key: "Article21IncomeTax",           header: "PPh Pasal 21*",                      type: "money" },
+    { key: "IDPlaceOfBusinessActivity",    header: "ID TKU Pemotong",                    type: "text", width: 26 },
+    { key: "WithholdingDate",              header: "Tanggal Pemotongan",                 type: "text" },
+  ],
 };
 
-// ── Export ────────────────────────────────────────────────────────────────────
+const MONTHLY_CHECK: XlsxColumn[] = [{ key: "chk_pph21", header: "PPh 21 hitungan aplikasi (cek)", type: "money" }];
+const CHECK_COLUMNS: Record<CoretaxDocument, XlsxColumn[]> = {
+  BPMP: MONTHLY_CHECK,
+  BP21: MONTHLY_CHECK,
+  BPA1: [
+    { key: "chk_gross",          header: "Bruto Setahun (cek)",            type: "money" },
+    { key: "chk_positionCost",   header: "Biaya Jabatan (cek)",            type: "money" },
+    { key: "chk_neto",           header: "Neto Setahun (cek)",             type: "money" },
+    { key: "chk_ptkp",           header: "PTKP (cek)",                     type: "money" },
+    { key: "chk_pkp",            header: "PKP (cek)",                      type: "money" },
+    { key: "chk_annualTax",      header: "PPh 21 Setahun (cek)",           type: "money" },
+    { key: "chk_withheldBefore", header: "Dipotong Masa Sebelumnya (cek)", type: "money" },
+    { key: "chk_finalPeriodTax", header: "PPh Masa Terakhir (cek)",        type: "money" },
+  ],
+};
 
-/** Kolom mengikuti template impor bukti potong bulanan Coretax (nama field Coretax di dalam kurung) */
-function exportMonthly(data: Pph21MonthlyResult, document: "BPMP" | "BP21", idTku: string) {
-  const [year, month] = data.taxPeriod.split("-");
-  const rows = data.data.filter((r) => r.document === document).map((r) => ({
-    month:    Number(month),
-    year:     Number(year),
-    opt:      "Resident",
-    tin:      r.employee.nikKtp ?? "",
-    name:     r.employee.name,
-    ptkp:     r.ptkpLabel ?? "",
-    position: r.employee.position ?? "",
-    facility: "N/A",
-    code:     r.taxObjectCode,
-    gross:    Math.round(r.gross),
-    rate:     r.terRate,
-    pph21:    Math.round(r.pph21),
-    tku:      idTku,
-    date:     r.withholdingDate,
+function exportCoretaxExcel(res: CoretaxXmlResult, baseName: string) {
+  const rows = res.records.map((r) => ({
+    ...r.fields,
+    name:         r.employee.name,
+    employeeCode: r.employee.employeeCode,
+    ...Object.fromEntries(Object.entries(r.check).map(([k, v]) => [`chk_${k}`, Math.round(v)])),
   }));
-  return exportXLSX(rows, `ebupot-${document.toLowerCase()}-${data.taxPeriod}`, [
-    { key: "month",    header: "Masa Pajak (TaxPeriodMonth)",                 type: "number" },
-    { key: "year",     header: "Tahun Pajak (TaxPeriodYear)",                 type: "number" },
-    { key: "opt",      header: "Status Penerima (CounterpartOpt)" },
-    { key: "tin",      header: "NIK/NPWP (CounterpartTin)",                   type: "text", width: 20 },
-    { key: "name",     header: "Nama",                                        width: 28 },
-    { key: "ptkp",     header: "Status PTKP (StatusTaxExemption)" },
-    { key: "position", header: "Jabatan (Position)" },
-    { key: "facility", header: "Fasilitas (TaxCertificate)" },
-    { key: "code",     header: "Kode Objek Pajak (TaxObjectCode)",            type: "text" },
-    { key: "gross",    header: "Penghasilan Bruto (Gross)",                   type: "money" },
-    { key: "rate",     header: "Tarif TER % (Rate)",                          type: "number" },
-    { key: "pph21",    header: "PPh 21 Dipotong",                             type: "money" },
-    { key: "tku",      header: "ID TKU Pemotong (IDPlaceOfBusinessActivity)", type: "text", width: 26 },
-    { key: "date",     header: "Tanggal Pemotongan (WithholdingDate)",        type: "text" },
-  ], { sheetName: document });
+  return exportXLSX(rows, `${baseName}-cek`, [
+    ...CORETAX_COLUMNS[res.document],
+    { key: "name",         header: "Nama (cek)",          width: 28 },
+    { key: "employeeCode", header: "Kode Karyawan (cek)", type: "text" },
+    ...CHECK_COLUMNS[res.document],
+  ], { sheetName: res.document });
 }
 
-function exportA1(data: Pph21AnnualResult, idTku: string) {
-  const rows = data.data.map((r) => ({
-    tin:      r.employee.nikKtp ?? "",
-    name:     r.employee.name,
-    ptkp:     r.ptkpLabel ?? "",
-    position: r.employee.position ?? "",
-    code:     r.taxObjectCode,
-    from:     Number(r.periodFrom.slice(5)),
-    to:       Number(r.periodTo.slice(5)),
-    salary:   Math.round(r.lines.salary),
-    other:    Math.round(r.lines.otherAllowance),
-    premium:  Math.round(r.lines.insurancePremium),
-    bonus:    Math.round(r.lines.bonus),
-    gross:    Math.round(r.gross),
-    posCost:  Math.round(r.positionCost),
-    pension:  Math.round(r.pension),
-    neto:     Math.round(r.neto),
-    ptkpAmt:  r.ptkp,
-    pkp:      r.pkp,
-    annual:   r.annualTax,
-    before:   Math.round(r.withheldBefore),
-    final:    Math.round(r.finalPeriodTax),
-    tku:      idTku,
-  }));
-  return exportXLSX(rows, `ebupot-a1-${data.year}`, [
-    { key: "tin",      header: "NIK/NPWP",                                type: "text", width: 20 },
-    { key: "name",     header: "Nama",                                    width: 28 },
-    { key: "ptkp",     header: "Status PTKP" },
-    { key: "position", header: "Jabatan" },
-    { key: "code",     header: "Kode Objek Pajak",                        type: "text" },
-    { key: "from",     header: "Masa Awal",                               type: "number" },
-    { key: "to",       header: "Masa Akhir",                              type: "number" },
-    { key: "salary",   header: "1. Gaji",                                 type: "money" },
-    { key: "other",    header: "3. Tunjangan Lainnya, Lembur, dsb.",      type: "money" },
-    { key: "premium",  header: "5. Premi Asuransi dibayar Pemberi Kerja", type: "money" },
-    { key: "bonus",    header: "7. Tantiem, Bonus, THR",                  type: "money" },
-    { key: "gross",    header: "8. Jumlah Penghasilan Bruto",             type: "money" },
-    { key: "posCost",  header: "9. Biaya Jabatan",                        type: "money" },
-    { key: "pension",  header: "10. Iuran Pensiun/JHT",                   type: "money" },
-    { key: "neto",     header: "14. Penghasilan Neto Setahun",            type: "money" },
-    { key: "ptkpAmt",  header: "PTKP",                                    type: "money" },
-    { key: "pkp",      header: "PKP Setahun",                             type: "money" },
-    { key: "annual",   header: "PPh 21 Terutang Setahun",                 type: "money" },
-    { key: "before",   header: "PPh 21 Dipotong Masa Sebelumnya",         type: "money" },
-    { key: "final",    header: "PPh 21 Masa Terakhir",                    type: "money" },
-    { key: "tku",      header: "ID TKU Pemotong",                         type: "text", width: 26 },
-  ], { sheetName: `A1 ${data.year}` });
-}
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+type ServerError = { response?: { data?: { message?: string; errors?: { message: string }[] } } };
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
@@ -144,10 +155,58 @@ export function Pph21ReportPage() {
   const [taxPeriod, setTaxPeriod] = useState(today.slice(0, 7));
   const [year,      setYear]      = useState(yearOptions[0] ?? "2027");
   const [branchId,  setBranchId]  = useState(sessionBranchId ?? "");
-  const [idTku,     setIdTku]     = useState(readTku);
+  const [busy,      setBusy]      = useState<string | null>(null);
+  const [problems,  setProblems]  = useState<{ title: string; items: string[] } | null>(null);
 
   const monthly = usePph21Monthly({ taxPeriod, branchId: branchId || undefined }, tab === "monthly");
   const annual  = usePph21Annual({ year, branchId: branchId || undefined }, tab === "annual");
+  const tkuQuery = useQuery({
+    queryKey: ["app-setting", PPH21_ID_TKU_KEY],
+    queryFn:  () => fetchAppSetting(PPH21_ID_TKU_KEY),
+  });
+  const idTku = tkuQuery.data?.value && /^\d{22}$/.test(tkuQuery.data.value) ? tkuQuery.data.value : null;
+
+  // File XML (unggah ke Coretax) atau Excel pengecekan — isi sama, dari backend
+  async function runExport(document: CoretaxDocument, format: "xml" | "xlsx") {
+    setBusy(`${document}-${format}`);
+    setProblems(null);
+    try {
+      const res = await fetchPph21CoretaxXml(
+        document === "BPA1"
+          ? { document, year, branchId: branchId || undefined }
+          : { document, taxPeriod, branchId: branchId || undefined },
+      );
+      const branchName = branches.find((b) => b.id === branchId)?.name;
+      const baseName   = res.fileName.replace(/\.xml$/, "") + (branchName ? `-${slug(branchName)}` : "");
+      if (format === "xml") {
+        downloadTextFile(res.xml, `${baseName}.xml`, "application/xml");
+        toast.success(`${res.count} bukti potong ${document} — ${baseName}.xml`);
+      } else {
+        await exportCoretaxExcel(res, baseName);
+      }
+      if (res.skipped.length > 0) {
+        toast.warning(`Tidak dibuatkan bukti potong (bruto Rp0): ${res.skipped.map((s) => s.employee).join(", ")}`, { duration: 10000 });
+      }
+    } catch (err) {
+      const data  = (err as ServerError).response?.data;
+      const items = (data?.errors ?? []).map((e) => e.message);
+      if (items.length > 0) setProblems({ title: data?.message ?? "Data belum lengkap", items });
+      else toast.error(data?.message ?? (err as Error).message ?? "Gagal membuat file");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const exportButtons = (document: CoretaxDocument, label: string, disabled: boolean) => (
+    <div className="flex gap-1.5">
+      <Button size="sm" className="gap-1.5" disabled={disabled || !idTku || busy !== null} onClick={() => runExport(document, "xml")}>
+        <Download className="h-4 w-4" /> {busy === `${document}-xml` ? "Membuat…" : `XML ${label}`}
+      </Button>
+      <Button variant="outline" size="sm" className="gap-1.5" disabled={disabled || !idTku || busy !== null} onClick={() => runExport(document, "xlsx")}>
+        <FileSpreadsheet className="h-4 w-4" /> {busy === `${document}-xlsx` ? "Membuat…" : `Excel ${label}`}
+      </Button>
+    </div>
+  );
 
   const beforeStart = taxPeriod < PPH21_START_PERIOD;
   const mData = monthly.data;
@@ -162,7 +221,7 @@ export function Pph21ReportPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Laporan PPh 21</h1>
-          <p className="text-sm text-muted-foreground">Bahan bukti potong e-Bupot di Coretax — bulanan (BPMP / BP21) dan tahunan (A1)</p>
+          <p className="text-sm text-muted-foreground">File XML bukti potong e-Bupot untuk Coretax — bulanan (BPMP / BP21) dan tahunan (A1)</p>
         </div>
 
         {/* Tabs */}
@@ -196,32 +255,14 @@ export function Pph21ReportPage() {
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </div>
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1">ID TKU Pemotong</p>
-            <Input
-              value={idTku} placeholder="NPWP perusahaan + 000000 (22 digit)" inputMode="numeric" maxLength={22}
-              onChange={(e) => { setIdTku(e.target.value); writeTku(e.target.value); }}
-              className="h-9 w-64 rounded-xl"
-            />
-          </div>
           <div className="ml-auto flex flex-wrap gap-2">
             {tab === "monthly" && mData && (
               <>
-                <Button variant="outline" size="sm" className="gap-1.5" disabled={bpmpCount === 0} onClick={() => exportMonthly(mData, "BPMP", idTku)}>
-                  <Download className="h-4 w-4" /> Export BPMP
-                </Button>
-                {bp21Count > 0 && (
-                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => exportMonthly(mData, "BP21", idTku)}>
-                    <Download className="h-4 w-4" /> Export BP21
-                  </Button>
-                )}
+                {exportButtons("BPMP", "BPMP", bpmpCount === 0)}
+                {bp21Count > 0 && exportButtons("BP21", "BP21", false)}
               </>
             )}
-            {tab === "annual" && aData && (
-              <Button variant="outline" size="sm" className="gap-1.5" disabled={aData.data.length === 0} onClick={() => exportA1(aData, idTku)}>
-                <Download className="h-4 w-4" /> Export A1
-              </Button>
-            )}
+            {tab === "annual" && aData && exportButtons("BPA1", "A1", aData.data.length === 0)}
           </div>
         </div>
 
@@ -229,14 +270,38 @@ export function Pph21ReportPage() {
         <div className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs text-blue-800">
           <Info className="h-4 w-4 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p>Dari slip yang sudah <strong>disetujui/dibayar</strong>. File Excel disalin ke template impor bukti potong di Coretax (nama field Coretax tertera di judul kolom) — cocokkan dengan template terbaru dari Coretax sebelum diunggah. Pelaporan tetap dilakukan di Coretax.</p>
+            <p>
+              Dari slip yang sudah <strong>disetujui/dibayar</strong>. <strong>XML</strong> diunggah ke Coretax (menu eBupot → Impor Data);
+              formatnya mengikuti template resmi DJP (BPMP v.3, BP21 v.4, BPA1 — diperbarui 20 Nov 2026).
+              <strong> Excel</strong> berisi data yang sama untuk dicek sebelum diunggah.
+            </p>
             {tab === "monthly"
               ? <p>Masa Januari–November: bukti potong bulanan (BPMP pegawai tetap, BP21 tidak tetap). Masa terakhir (Desember / resign) dilaporkan lewat bukti potong A1 — lihat tab Tahunan.</p>
-              : <p>A1 dibuat untuk karyawan tetap yang sudah punya slip masa terakhir (Desember atau resign) di tahun ini.</p>}
+              : <p>A1 dibuat untuk karyawan tetap yang sudah punya slip masa terakhir (Desember atau resign) di tahun ini. PPh yang sudah dipotong diisi 0 sesuai petunjuk DJP — Coretax mengambilnya dari BPMP yang sudah dilaporkan.</p>}
+            <p>File mengikuti filter cabang. Pilih <strong>Semua Cabang</strong> agar semua karyawan masuk satu file.</p>
+            {idTku
+              ? <p>ID TKU pemotong: <span className="font-medium tabular-nums">{idTku}</span> (Pengaturan → Tarif PPh 21)</p>
+              : !tkuQuery.isLoading && <p className="font-medium text-amber-700">ID TKU pemotong belum diisi — Owner/Super Admin mengisinya di Pengaturan → Tarif PPh 21. Tanpa itu file XML belum bisa dibuat.</p>}
             {missingNik > 0 && <p className="font-medium text-amber-700">{missingNik} karyawan belum punya NIK — lengkapi di data karyawan.</p>}
-            {!idTku && <p className="font-medium text-amber-700">Isi ID TKU pemotong (NPWP perusahaan 16 digit + 000000) agar kolomnya terisi di file Excel.</p>}
           </div>
         </div>
+
+        {/* Kekurangan data dari server — file belum dibuat */}
+        {problems && (
+          <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{problems.title} — file belum dibuat</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">
+                {problems.items.map((m) => <li key={m}>{m}</li>)}
+              </ul>
+              <p className="mt-1 text-xs">Lengkapi di data karyawan, lalu klik lagi.</p>
+            </div>
+            <button type="button" onClick={() => setProblems(null)} className="text-amber-700 hover:text-amber-900" aria-label="Tutup">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
         {tab === "monthly" && a1InMonth > 0 && (
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">

@@ -12,10 +12,10 @@ const {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Kode objek pajak e-Bupot 21
+// Kode objek pajak bukti potong 21 — sesuai daftar referensi converter resmi DJP (BPMP v.3, BP21 v.4)
 const TAX_OBJECT_CODE = {
   PERMANENT:     "21-100-01", // penghasilan pegawai tetap
-  NON_PERMANENT: "21-100-03", // upah pegawai tidak tetap
+  NON_PERMANENT: "21-100-35", // upah pegawai tidak tetap yang dibayarkan secara bulanan (TER)
 };
 
 const num = (v) => Number(v ?? 0);
@@ -181,6 +181,7 @@ const getAnnualReport = async ({ year, branchId }) => {
       withheldBefore: round2(calc.withheld),
       // PPh masa terakhir yang tersimpan di slip (minus = lebih potong dikembalikan)
       finalPeriodTax: num(finalSlip.pph21),
+      withholdingDate: payDateOf(finalSlip.periodEnd),
     });
   }
 
