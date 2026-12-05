@@ -142,7 +142,9 @@ function SummaryTab({ params }: { params: Parameters<typeof useSummaryReport>[0]
           icon={<TrendingUp className="h-4 w-4" />}
           label="Pendapatan"
           value={formatCurrency(data.invoices.totalRevenue)}
-          sub="dari invoice lunas"
+          sub={Number(data.invoices.returnTotal ?? 0) > 0
+            ? `invoice lunas ${formatCurrency(data.invoices.grossRevenue ?? 0)} − retur ${formatCurrency(data.invoices.returnTotal ?? 0)}`
+            : "dari invoice lunas"}
           color="text-green-600"
         />
         <StatCard
@@ -248,10 +250,17 @@ function RevenueTab({ params }: { params: Parameters<typeof useRevenueReport>[0]
 
   const maxRevenue = data.length > 0 ? Math.max(...data.map((d) => Number(d.revenue))) : 1;
   const totalRevenue = data.reduce((sum, d) => sum + Number(d.revenue), 0);
+  // FIN-042: retur mengurangi pendapatan pada tanggal retur
+  const totalReturn = data.reduce((sum, d) => sum + Number(d.returnAmount ?? 0), 0);
+  const hasReturn   = totalReturn > 0;
 
   function handleExport() {
     exportCSV(
-      data.map((d) => ({ Tanggal: fmtExportDate(d.date), Invoice: d.invoiceCount, Pendapatan: fmtExportCurrency(d.revenue) })),
+      data.map((d) => ({
+        Tanggal: fmtExportDate(d.date), Invoice: d.invoiceCount,
+        ...(hasReturn ? { "Invoice Lunas": fmtExportCurrency(d.grossRevenue ?? d.revenue), Retur: fmtExportCurrency(d.returnAmount ?? 0) } : {}),
+        Pendapatan: fmtExportCurrency(d.revenue),
+      })),
       `laporan-pendapatan-${params?.startDate ?? "all"}-${params?.endDate ?? "all"}`,
     );
   }
@@ -271,7 +280,10 @@ function RevenueTab({ params }: { params: Parameters<typeof useRevenueReport>[0]
       {/* Total */}
       <Card>
         <CardContent className="pt-4 pb-4 flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">Total Pendapatan ({data.length} hari)</span>
+          <span className="text-sm text-muted-foreground">
+            Total Pendapatan ({data.length} hari)
+            {hasReturn && <span className="block text-xs">sudah dikurangi retur {formatCurrency(totalReturn)}</span>}
+          </span>
           <div className="flex items-center gap-3">
             <span className="text-2xl font-bold text-green-600">{formatCurrency(totalRevenue)}</span>
             <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={handleExport}>
@@ -289,7 +301,7 @@ function RevenueTab({ params }: { params: Parameters<typeof useRevenueReport>[0]
         <CardContent className="pb-4">
           <div className="space-y-2">
             {data.map((d) => {
-              const pct = maxRevenue > 0 ? Math.round((Number(d.revenue) / maxRevenue) * 100) : 0;
+              const pct = maxRevenue > 0 ? Math.max(0, Math.round((Number(d.revenue) / maxRevenue) * 100)) : 0;
               return (
                 <div key={d.date} className="flex items-center gap-3">
                   <span className="text-xs text-muted-foreground w-20 shrink-0">{formatShortDate(d.date)}</span>
@@ -315,6 +327,7 @@ function RevenueTab({ params }: { params: Parameters<typeof useRevenueReport>[0]
                 <tr className="border-b border-border bg-muted/50">
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Tanggal</th>
                   <th className="px-4 py-3 text-right font-medium text-muted-foreground">Invoice</th>
+                  {hasReturn && <th className="px-4 py-3 text-right font-medium text-muted-foreground">Retur</th>}
                   <th className="px-4 py-3 text-right font-medium text-muted-foreground">Pendapatan</th>
                 </tr>
               </thead>
@@ -323,12 +336,18 @@ function RevenueTab({ params }: { params: Parameters<typeof useRevenueReport>[0]
                   <tr key={d.date} className="border-b border-border hover:bg-muted/30">
                     <td className="px-4 py-2.5 text-muted-foreground">{formatShortDate(d.date)}</td>
                     <td className="px-4 py-2.5 text-right">{d.invoiceCount}</td>
-                    <td className="px-4 py-2.5 text-right font-medium text-green-700">{formatCurrency(d.revenue)}</td>
+                    {hasReturn && (
+                      <td className="px-4 py-2.5 text-right text-orange-700">
+                        {Number(d.returnAmount ?? 0) > 0 ? `− ${formatCurrency(d.returnAmount ?? 0)}` : "—"}
+                      </td>
+                    )}
+                    <td className={`px-4 py-2.5 text-right font-medium ${Number(d.revenue) < 0 ? "text-orange-700" : "text-green-700"}`}>{formatCurrency(d.revenue)}</td>
                   </tr>
                 ))}
                 <tr className="bg-muted/50 font-semibold">
                   <td className="px-4 py-2.5">Total</td>
                   <td className="px-4 py-2.5 text-right">{data.reduce((s, d) => s + d.invoiceCount, 0)}</td>
+                  {hasReturn && <td className="px-4 py-2.5 text-right text-orange-700">− {formatCurrency(totalReturn)}</td>}
                   <td className="px-4 py-2.5 text-right text-green-700">{formatCurrency(totalRevenue)}</td>
                 </tr>
               </tbody>
@@ -615,6 +634,7 @@ function SalesByItemTab({ params }: { params: Parameters<typeof useSalesByItem>[
         Nama:      r.name,
         Kategori:  r.categoryName ?? "",
         Qty:       r.totalQty,
+        "Qty Diretur": r.returnedQty ?? 0,
         Revenue:   fmtExportCurrency(r.totalRevenue),
         "Inv Count": r.invoiceCount,
         "Kumulatif %": r.cumPct,
@@ -673,16 +693,18 @@ function SalesByItemTab({ params }: { params: Parameters<typeof useSalesByItem>[
     let base = data;
     if (selectedParent)   base = base.filter((r) => r.parentCategoryId === selectedParent);
     if (selectedCategory) base = base.filter((r) => r.categoryId === selectedCategory);
-    const total = base.reduce((s, r) => s + r.totalQty, 0);
+    // Qty bersih bisa minus (item yang hanya diretur pada periode, FIN-042) → tidak dihitung di Pareto
+    const total = base.reduce((s, r) => s + Math.max(0, r.totalQty), 0);
     let cum = 0;
     return base.map((r) => {
-      cum += r.totalQty;
+      cum += Math.max(0, r.totalQty);
       return { ...r, cumPct: total > 0 ? Math.round((cum / total) * 1000) / 10 : 0 };
     });
   })();
 
   const totalQty     = filtered.reduce((s, r) => s + r.totalQty, 0);
   const totalRevenue = filtered.reduce((s, r) => s + Number(r.totalRevenue), 0);
+  const totalReturnedRevenue = filtered.reduce((s, r) => s + Number(r.returnedRevenue ?? 0), 0);
 
   // Pareto chart — top 20 items max for readability
   const chartData = filtered.slice(0, 20).map((r) => ({
@@ -785,7 +807,9 @@ function SalesByItemTab({ params }: { params: Parameters<typeof useSalesByItem>[
               <span className="text-xs font-medium">Total Revenue</span>
             </div>
             <p className="text-xl font-bold">{formatCurrency(totalRevenue)}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">dari invoice lunas</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {totalReturnedRevenue > 0 ? `invoice lunas, dikurangi retur ${formatCurrency(totalReturnedRevenue)}` : "dari invoice lunas"}
+            </p>
           </CardContent>
         </Card>
         <Card>
@@ -895,6 +919,11 @@ function SalesByItemTab({ params }: { params: Parameters<typeof useSalesByItem>[
                     </td>
                     <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-indigo-700">
                       {r.totalQty.toLocaleString("id-ID")}
+                      {Number(r.returnedQty ?? 0) > 0 && (
+                        <span className="block text-[11px] font-normal text-orange-700">
+                          diretur {Number(r.returnedQty).toLocaleString("id-ID")}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-green-700">
                       {formatCurrency(r.totalRevenue)}
@@ -1314,9 +1343,10 @@ function CustomerAnalyticsTab({ params }: { params: ReportParams }) {
         Telepon:         c.customer?.mobilePhone ?? "",
         Kunjungan:       c.visitCount,
         "Total Belanja": fmtExportCurrency(c.totalSpent),
+        "Retur":         fmtExportCurrency(c.returnTotal ?? 0),
         "Avg/Kunjungan": fmtExportCurrency(c.avgSpentPerVisit),
-        "Pertama":       fmtExportDate(c.firstVisit),
-        "Terakhir":      fmtExportDate(c.lastVisit),
+        "Pertama":       c.firstVisit ? fmtExportDate(c.firstVisit) : "",
+        "Terakhir":      c.lastVisit ? fmtExportDate(c.lastVisit) : "",
       })),
       `laporan-customer-analytics-${params.startDate ?? "all"}-${params.endDate ?? "all"}`,
     );
@@ -1334,7 +1364,7 @@ function CustomerAnalyticsTab({ params }: { params: ReportParams }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: "Total Customer",   value: String(summary.totalCustomers), sub: "memiliki transaksi",   color: "text-purple-600",  icon: <Crown className="h-4 w-4" /> },
-          { label: "Total Revenue",    value: formatCurrency(summary.totalRevenue), sub: "dari invoice lunas", color: "text-emerald-600", icon: <TrendingUp className="h-4 w-4" /> },
+          { label: "Total Revenue",    value: formatCurrency(summary.totalRevenue), sub: Number(summary.returnTotal ?? 0) > 0 ? `invoice lunas − retur ${formatCurrency(summary.returnTotal ?? 0)}` : "dari invoice lunas", color: "text-emerald-600", icon: <TrendingUp className="h-4 w-4" /> },
           { label: "Rata-rata / Cust", value: formatCurrency(summary.avgPerCustomer), sub: "per customer", color: "text-blue-600",    icon: <Users className="h-4 w-4" /> },
           { label: "Total Transaksi",  value: String(summary.totalInvoices), sub: "invoice lunas", color: "text-amber-600",  icon: <Receipt className="h-4 w-4" /> },
         ].map(({ label, value, sub, color, icon }) => (
@@ -1389,10 +1419,17 @@ function CustomerAnalyticsTab({ params }: { params: ReportParams }) {
                         {c.customer?.mobilePhone && <p className="text-xs text-muted-foreground">{c.customer.mobilePhone}</p>}
                       </td>
                       <td className="px-4 py-2.5 text-right font-medium tabular-nums">{c.visitCount}</td>
-                      <td className="px-4 py-2.5 text-right font-bold tabular-nums text-green-700">{formatCurrency(c.totalSpent)}</td>
+                      <td className="px-4 py-2.5 text-right font-bold tabular-nums text-green-700">
+                        {formatCurrency(c.totalSpent)}
+                        {Number(c.returnTotal ?? 0) > 0 && (
+                          <span className="block text-[11px] font-normal text-orange-700">retur {formatCurrency(c.returnTotal ?? 0)}</span>
+                        )}
+                      </td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-blue-600">{formatCurrency(c.avgSpentPerVisit)}</td>
                       <td className="px-4 py-2.5 text-right text-xs text-muted-foreground">
-                        {new Date(c.lastVisit).toLocaleDateString("id-ID", { timeZone: WIB_TZ, day: "2-digit", month: "short", year: "2-digit" })}
+                        {c.lastVisit
+                          ? new Date(c.lastVisit).toLocaleDateString("id-ID", { timeZone: WIB_TZ, day: "2-digit", month: "short", year: "2-digit" })
+                          : "—"}
                       </td>
                     </tr>
                   ))

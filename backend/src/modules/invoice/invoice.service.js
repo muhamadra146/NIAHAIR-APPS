@@ -57,6 +57,7 @@ const { isMemberDiscountEligible, memberLineDiscount } = require("../membership/
 const { findById: findMembershipById } = require("../membership/membership.repository");
 const { findJobQtyLimitViolations } = require("../commission/commission.calc");
 const { computeDocumentTax }        = require("../../utils/tax");
+const { assertNoActiveReturn, assertNoReturnHistory } = require("../salesReturn/salesReturn.guard");
 
 const D = (v) => new Prisma.Decimal(String(v));
 
@@ -551,6 +552,7 @@ const updateInvoice = async (id, body, userId) => {
   if (existing.status === "PAID") {
     throw new AppError("Invoice yang sudah lunas tidak bisa diubah", StatusCodes.UNPROCESSABLE_ENTITY);
   }
+  await assertNoReturnHistory(id, "diubah"); // FIN-042: baris invoice dirujuk riwayat retur
 
   // Block edit if commissions already generated
   const commissionCount = await prisma.commission.count({ where: { invoiceId: id } });
@@ -667,6 +669,7 @@ const applyDepositToInvoice = async (invoiceId, { depositId, amount }, userId) =
       StatusCodes.UNPROCESSABLE_ENTITY
     );
   }
+  await assertNoActiveReturn(invoiceId, "dipasang DP"); // FIN-042
 
   const deposit = await findDepositForApply(depositId);
   if (!deposit) throw new AppError("Deposit tidak ditemukan", StatusCodes.NOT_FOUND);
@@ -885,6 +888,7 @@ const cancelInvoice = async (id, userId) => {
   if (invoice.status === "CANCELLED") {
     throw new AppError("Invoice sudah dibatalkan", StatusCodes.UNPROCESSABLE_ENTITY);
   }
+  await assertNoActiveReturn(id, "dibatalkan"); // FIN-042
 
   // Ikuti Accurate: invoice yang masih punya pembayaran tidak bisa dibatalkan (keputusan user 2026-10-17).
   // Deposit (DP) bukan pembayaran — batal dengan DP saja tetap boleh (DP dilepas).
@@ -960,6 +964,7 @@ const deleteInvoice = async (id) => {
   if (invoice.status === "PAID") {
     throw new AppError("Invoice yang sudah lunas tidak dapat dihapus", StatusCodes.UNPROCESSABLE_ENTITY);
   }
+  await assertNoReturnHistory(id, "dihapus"); // FIN-042: baris invoice dirujuk riwayat retur
 
   const paymentCount = await countPaymentsByInvoice(id);
   if (paymentCount > 0) {

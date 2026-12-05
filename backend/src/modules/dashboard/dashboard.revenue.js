@@ -3,7 +3,8 @@
 // ── Pendapatan kotor & bersih (FIN-039, keputusan user 2026-10-14) ────────────
 //
 // Kotor  = uang yang dibayar client pada tanggal bayar:
-//          pembayaran invoice + pembayaran DP − uang DP yang dikembalikan.
+//          pembayaran invoice + pembayaran DP − uang DP yang dikembalikan
+//          − uang retur penjualan yang dikembalikan (FIN-042, tanggal retur).
 //          Bagian invoice yang dibayar pakai DP tidak dihitung lagi.
 // Bersih sebelum komisi = Kotor − PPN − Ongkos PP − 50% Charge Lembur − komisi tim Home Service
 // Bersih setelah komisi = Bersih sebelum komisi − komisi staf lainnya (kecuali ditolak)
@@ -55,6 +56,26 @@ function invoiceComponents(invoice, codes) {
 const DEDUCTION_KEYS = ["tax", "ongkosPP", "lemburTeam", "hsTeam", "commission"];
 const zeroDeductions = () => Object.fromEntries(DEDUCTION_KEYS.map((k) => [k, 0]));
 
+/**
+ * Potongan yang ikut kembali saat uang retur penjualan dikembalikan (FIN-042), bernilai minus.
+ * Dihitung dari baris yang diretur: PPN, Ongkos PP, dan 50% Charge Lembur (nilai tanpa PPN),
+ * sebanding uang yang dikembalikan ÷ nilai retur (retur pada invoice Sebagian sebagian menutup
+ * sisa tagihan, bukan uang keluar). Komisi tidak ikut: potongan komisi diputuskan Finance (27f B)
+ * dan sudah tercermin di data komisi invoice.
+ */
+function salesReturnDeductions(ret, codes) {
+  const returned = num(ret.returnAmount);
+  const ratio    = returned > 0 ? num(ret.refundAmount) / returned : 0;
+  const netOf    = (set) => ret.items
+    .filter((i) => set.has(i.item.itemCode))
+    .reduce((s, i) => s + num(i.amount) - num(i.taxAmount), 0);
+  const d = zeroDeductions();
+  d.tax        = -round2(num(ret.taxAmount) * ratio);
+  d.ongkosPP   = -round2(netOf(codes.ongkosPP) * ratio);
+  d.lemburTeam = -round2(netOf(codes.chargeLembur) * LEMBUR_TEAM_SHARE * ratio);
+  return d;
+}
+
 /** Potongan sebanding untuk sejumlah uang yang terkait invoice */
 function proportionalDeductions(amount, comp) {
   if (!(comp.grandTotal > 0)) return zeroDeductions();
@@ -80,7 +101,7 @@ function makeRow({ type, date, ref, invoiceId = null, invoiceNo = null, depositI
  * Susun baris pendapatan dari semua kejadian uang dalam periode.
  * @returns {{ rows: object[], summary: object, daily: object[] }}
  */
-function buildRevenue({ invoicePayments, depositPayments, depositApplications, depositRefunds, invoices, codes }) {
+function buildRevenue({ invoicePayments, depositPayments, depositApplications, depositRefunds, salesReturnRefunds = [], invoices, codes }) {
   const comps = new Map(invoices.map((inv) => [inv.id, invoiceComponents(inv, codes)]));
   const compOf = (id) => comps.get(id) ?? { grandTotal: 0, commissionPending: false };
   const rows = [];
@@ -113,6 +134,14 @@ function buildRevenue({ invoicePayments, depositPayments, depositApplications, d
       depositId: r.id, customer: r.customer, gross: -num(r.refundedAmount), deductions: zeroDeductions(),
     }));
   }
+  // FIN-042: uang retur penjualan yang dikembalikan mengurangi pendapatan pada tanggal retur
+  for (const r of salesReturnRefunds) {
+    rows.push(makeRow({
+      type: "SALES_RETURN", date: r.returnDate, ref: r.returnNo,
+      invoiceId: r.invoiceId, invoiceNo: r.invoice?.invoiceNo, customer: r.invoice?.customer,
+      gross: -num(r.refundAmount), deductions: salesReturnDeductions(r, codes),
+    }));
+  }
 
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.type.localeCompare(b.type));
 
@@ -132,6 +161,8 @@ function buildRevenue({ invoicePayments, depositPayments, depositApplications, d
       depositPaymentCount: depositPayments.length,
       refunds:             -sumType("DEPOSIT_REFUND"),
       refundCount:         depositRefunds.length,
+      salesReturns:        -sumType("SALES_RETURN"),
+      salesReturnCount:    salesReturnRefunds.length,
     },
     commissionPendingInvoices: pendingInvoices.size,
   };

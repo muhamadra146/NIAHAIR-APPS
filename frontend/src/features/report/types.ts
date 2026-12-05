@@ -2,7 +2,11 @@ export interface SummaryReport {
   invoices: {
     total:        number;
     paid:         number;
+    /** Pendapatan bersih = invoice lunas − retur pada periode (FIN-042) */
     totalRevenue: number | string;
+    grossRevenue?: number;
+    returnTotal?:  number;
+    returnCount?:  number;
   };
   deposits: {
     total:       number;
@@ -24,7 +28,11 @@ export interface SummaryReport {
 export interface DailyRevenue {
   date:         string;
   invoiceCount: number;
+  /** Pendapatan bersih hari itu = invoice lunas − retur (FIN-042) */
   revenue:      number | string;
+  grossRevenue?: number;
+  returnAmount?: number;
+  returnCount?:  number;
 }
 
 export interface CommissionByEmployee {
@@ -46,8 +54,11 @@ export interface SalesByItem {
   categoryName:       string | null;
   parentCategoryId:   string | null;
   parentCategoryName: string | null;
+  /** Qty & nilai bersih setelah retur pada periode (FIN-042) */
   totalQty:           number;
   totalRevenue:       number | string;
+  returnedQty?:       number;
+  returnedRevenue?:   number;
   invoiceCount:       number;
   cumPct:             number;
 }
@@ -132,8 +143,11 @@ export interface CustomerAnalyticsRow {
   totalSpent:       number;
   visitCount:       number;
   avgSpentPerVisit: number;
-  firstVisit:       string;
-  lastVisit:        string;
+  /** null bila pelanggan hanya punya retur pada periode (FIN-042) */
+  firstVisit:       string | null;
+  lastVisit:        string | null;
+  /** FIN-042: retur pelanggan pada periode (sudah dikurangkan dari totalSpent) */
+  returnTotal?:     number;
 }
 
 export interface CustomerAnalytics {
@@ -142,6 +156,7 @@ export interface CustomerAnalytics {
     totalRevenue:   number;
     avgPerCustomer: number;
     totalInvoices:  number;
+    returnTotal?:   number;
   };
   topCustomers: CustomerAnalyticsRow[];
 }

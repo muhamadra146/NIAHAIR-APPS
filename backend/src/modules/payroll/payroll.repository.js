@@ -101,7 +101,7 @@ const getGenerationData = async (employeeId, branchId, periodStart, periodEnd, p
   // kolom tanggal-saja (workDate, date, visitDate) tetap pakai periodStart/periodEnd.
   const tsRange = { gte: wibDayStart(periodStart), lte: wibDayEnd(periodEnd) };
 
-  const [salarySetting, schedules, attendances, commissions, activeLoans, approvedLatePermissions, holidays, omsetBonusTiers, branchOmsetAggregate] = await Promise.all([
+  const [salarySetting, schedules, attendances, commissions, activeLoans, approvedLatePermissions, holidays, omsetBonusTiers, branchOmsetAggregate, branchReturnAggregate] = await Promise.all([
     // Active salary setting
     prisma.employeeSalarySettings.findFirst({
       where: { employeeId, isActive: true },
@@ -189,6 +189,17 @@ const getGenerationData = async (employeeId, branchId, periodStart, periodEnd, p
       },
       _sum: { grandTotal: true },
     }),
+
+    // FIN-042 (keputusan owner 2026-12-05, 27h): nilai retur penjualan cabang pada periode
+    // (menurut tanggal retur) mengurangi omset
+    prisma.salesReturn.aggregate({
+      where: {
+        branchId,
+        status:     "POSTED",
+        returnDate: tsRange,
+      },
+      _sum: { returnAmount: true },
+    }),
   ]);
 
   // Payroll bulan kerja Desember (PAY-001: dinamai dari bulan mulai periode): fetch ANNUAL leave quotas with payout rate > 0
@@ -208,7 +219,8 @@ const getGenerationData = async (employeeId, branchId, periodStart, periodEnd, p
     });
   }
 
-  const branchOmset = Number(branchOmsetAggregate._sum?.grandTotal ?? 0);
+  const branchOmset = Number(branchOmsetAggregate._sum?.grandTotal ?? 0)
+    - Number(branchReturnAggregate?._sum?.returnAmount ?? 0);
 
   // Tanggal masuk / resign untuk gaji proporsional (PAY-001); status PTKP & jenis pegawai untuk PPh 21 (PAY-037)
   const employment = await prisma.employee.findUnique({

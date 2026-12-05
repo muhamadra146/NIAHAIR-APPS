@@ -4,6 +4,12 @@
 // item yang dapat diskon member → dipakai yang NOMINALNYA lebih besar, tidak ditumpuk.
 // Create dan update memakai perhitungan yang sama (computeInvoiceLines).
 
+// FIN-042: penjaga retur penjualan — invoice di test ini tidak punya retur
+jest.mock("../salesReturn/salesReturn.guard", () => ({
+  assertNoActiveReturn: jest.fn().mockResolvedValue(undefined),
+  hasActiveReturn:      jest.fn().mockResolvedValue(false),
+  assertNoReturnHistory: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('./invoice.repository', () => ({
   findById:              jest.fn(),
   findCustomerById:      jest.fn(),

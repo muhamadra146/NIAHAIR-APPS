@@ -332,6 +332,9 @@ export function FinanceDashboardPage() {
                     <Line label={`Pembayaran invoice (${data.income.breakdown.invoicePaymentCount})`} value={data.income.breakdown.invoicePayments} />
                     <Line label={`Pembayaran DP (${data.income.breakdown.depositPaymentCount})`} value={data.income.breakdown.depositPayments} />
                     <Line label={`DP dikembalikan (${data.income.breakdown.refundCount})`} value={data.income.breakdown.refunds} negative />
+                    {(data.income.breakdown.salesReturnCount ?? 0) > 0 && (
+                      <Line label={`Retur penjualan, uang kembali (${data.income.breakdown.salesReturnCount})`} value={data.income.breakdown.salesReturns ?? 0} negative />
+                    )}
                     <Line label="Pendapatan kotor" value={data.income.gross} strong className="border-t pt-2" />
                     <p className="pt-1 text-xs text-muted-foreground">
                       Bagian invoice yang dibayar pakai DP tidak dihitung lagi — DP sudah masuk saat dibayar client.

@@ -46,16 +46,17 @@ const assertDateRange = (startDate, endDate) => {
 
 /** Semua kejadian uang client dalam periode → baris pendapatan kotor/bersih */
 const getRevenue = async (params) => {
-  const [invoicePayments, depositPayments, depositApplications, depositRefunds, codes] = await Promise.all([
+  const [invoicePayments, depositPayments, depositApplications, depositRefunds, salesReturnRefunds, codes] = await Promise.all([
     repo.findInvoicePayments(params),
     repo.findDepositPayments(params),
     repo.findDepositApplications(params),
     repo.findDepositRefunds(params),
+    repo.findSalesReturnRefunds(params),
     loadCodes(),
   ]);
   const invoiceIds = [...new Set([...invoicePayments, ...depositApplications].map((r) => r.invoiceId))];
   const invoices   = await repo.findInvoicesForRevenue(invoiceIds);
-  return buildRevenue({ invoicePayments, depositPayments, depositApplications, depositRefunds, invoices, codes });
+  return buildRevenue({ invoicePayments, depositPayments, depositApplications, depositRefunds, salesReturnRefunds, invoices, codes });
 };
 
 /**

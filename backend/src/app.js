@@ -70,6 +70,7 @@ const purchaseRouter                = require("./modules/purchase/purchase.route
 const complaintRouter               = require("./modules/complaint/complaint.route");
 const productionRouter              = require("./modules/production/production.route");
 const purchaseReturnRouter          = require("./modules/purchaseReturn/purchaseReturn.route");
+const salesReturnRouter             = require("./modules/salesReturn/salesReturn.route");
 const dashboardRouter               = require("./modules/dashboard/dashboard.route");
 const payrollGlAccountRouter        = require("./modules/payrollGlAccount/payrollGlAccount.route");
 const taxSettingRouter              = require("./modules/taxSetting/taxSetting.route");
@@ -192,6 +193,7 @@ v1.use("/purchase-invoices",                    purchaseRouter);
 v1.use("/complaints",                           complaintRouter);
 v1.use("/production-orders",                    productionRouter);
 v1.use("/purchase-returns",                     purchaseReturnRouter);
+v1.use("/sales-returns",                        salesReturnRouter);
 v1.use("/dashboard",                            dashboardRouter);
 v1.use("/stock-opnames",                        stockOpnameRouter);
 v1.use("/employees/:employeeId/omset-bonus-tiers", omsetBonusTierRouter);

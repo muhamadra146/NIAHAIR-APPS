@@ -114,6 +114,9 @@ export interface Invoice {
   totalDeposit:        string;
   paidAmount:          string;
   outstandingAmount:   string;
+  /** FIN-042: total retur penjualan & uang yang dikembalikan (Penerimaan minus) */
+  returnTotal?:        string;
+  refundTotal?:        string;
   status:              InvoiceStatus;
   taxable:             boolean;
   inclusiveTax:        boolean;

@@ -20,7 +20,8 @@ jest.mock('../../config/prisma', () => {
     holiday:                { findMany: jest.fn().mockResolvedValue([]) },
     employeeOmsetBonusTier: { findMany: jest.fn().mockResolvedValue([]) },
     invoice:                { aggregate: jest.fn().mockResolvedValue({ _sum: { grandTotal: 0 } }) },
-    employee:               { findUnique: jest.fn().mockResolvedValue({ hireDate: null, resignDate: null }) },
+    salesReturn:            { aggregate: jest.fn().mockResolvedValue({ _sum: { returnAmount: null } }) },
+    employee:              { findUnique: jest.fn().mockResolvedValue({ hireDate: null, resignDate: null }) },
     $transaction:           jest.fn((fn) => fn(tx)),
   };
 });

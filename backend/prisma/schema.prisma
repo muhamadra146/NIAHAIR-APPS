@@ -106,6 +106,7 @@ model Branch {
   sickLeaves         SickLeave[]
   complaints         Complaint[]
   productionOrders   ProductionOrder[]
+  salesReturns       SalesReturn[]
 
   @@map("branches")
 }
@@ -341,6 +342,7 @@ model Employee {
   productionQCs       ProductionQC[]       @relation("ProductionQCEmployee")
   productionTimelines ProductionTimeline[] @relation("ProductionTimelineCreatedBy")
   purchaseReturns     PurchaseReturn[]     @relation("PurchaseReturnCreator")
+  salesReturns        SalesReturn[]        @relation("SalesReturnCreator")
 
   stockOpnamesCreated StockOpname[] @relation("StockOpnameCreatedBy")
   stockOpnamesPosted  StockOpname[] @relation("StockOpnamePostedBy")
@@ -518,6 +520,7 @@ model Customer {
   treatmentSessions TreatmentSession[]
   customerNotes     CustomerNote[]
   consultationNotes ClientConsultationNote[]
+  salesReturns      SalesReturn[]
 
   @@index([membershipId])
   @@index([name])
@@ -649,6 +652,7 @@ model Unit {
   productionItems      ProductionItem[]
   productionMaterials  ProductionMaterial[]
   purchaseReturnItems  PurchaseReturnItem[]
+  salesReturnItems     SalesReturnItem[]
 
   @@index([name])
   @@map("units")
@@ -709,6 +713,7 @@ model Item {
   productionItems      ProductionItem[]
   productionMaterials  ProductionMaterial[]
   purchaseReturnItems  PurchaseReturnItem[]
+  salesReturnItems     SalesReturnItem[]
 
   @@index([itemType])
   @@index([categoryId])
@@ -788,6 +793,7 @@ enum InventoryReferenceType {
   INVOICE
   PURCHASE_RECEIPT
   PURCHASE_RETURN
+  SALES_RETURN
   TRANSFER
   TREATMENT
   PRODUCTION
@@ -983,6 +989,7 @@ model InventoryMovement {
   productionItem     ProductionItem?
   productionMaterial ProductionMaterial?
   purchaseReturnItem PurchaseReturnItem?
+  salesReturnItem    SalesReturnItem?
   stockOpnameItem    StockOpnameItem?    @relation("OpnameMovement")
 
   @@index([inventoryId])
@@ -1588,6 +1595,8 @@ model PaymentMethod {
 
   depositRefunds Deposit[] @relation("DepositRefundPaymentMethod")
 
+  salesReturnRefunds SalesReturn[] @relation("SalesReturnRefundPaymentMethod")
+
   @@index([cashAccountId])
   @@map("payment_methods")
 }
@@ -1642,6 +1651,11 @@ model Invoice {
 
   commissionSkipped Boolean @default(false)
 
+  // FIN-042: total retur penjualan (POSTED) & uang yang dikembalikan lewat Penerimaan minus.
+  // grandTotal / paidAmount tidak diubah oleh retur; sisa tagihan = grandTotal − DP − dibayar − (retur − dikembalikan)
+  returnTotal Decimal @default(0) @db.Decimal(18, 2)
+  refundTotal Decimal @default(0) @db.Decimal(18, 2)
+
   createdByEmployeeId String?
 
   createdAt DateTime @default(now())
@@ -1668,6 +1682,8 @@ model Invoice {
   consultationNote ClientConsultationNote?
 
   complaints Complaint[]
+
+  salesReturns SalesReturn[]
 
   @@index([customerId])
   @@index([branchId])
@@ -1726,6 +1742,8 @@ model InvoiceItem {
   unit Unit @relation(fields: [unitId], references: [id])
 
   commissions Commission[]
+
+  salesReturnItems SalesReturnItem[]
 
   @@index([invoiceId])
   @@index([itemId])
@@ -3536,6 +3554,124 @@ model PurchaseReturnItem {
   @@index([purchaseReturnId])
   @@index([itemId])
   @@map("purchase_return_items")
+}
+
+// =====================================================
+// SALES RETURNS (FIN-042) — retur dari invoice, pola Accurate:
+// Retur Penjualan "dari Faktur" + Penerimaan Penjualan minus (uang kembali)
+// =====================================================
+
+enum SalesReturnStatus {
+  PENDING // tersimpan, dokumen Accurate belum lengkap (gagal di tengah) — Kirim ulang / Batalkan
+  POSTED
+  CANCELLED // dibatalkan Super Admin / Owner — dokumen Accurate dihapus, stok dibalik; data tetap untuk audit
+}
+
+// "Pengembalian Barang" di Accurate (returnStatusType)
+enum SalesReturnGoodsStatus {
+  RETURNED
+  NOT_RETURNED
+  PARTIALLY_RETURNED
+}
+
+// Tinjauan komisi retur jasa oleh Finance (27f B: potongan komisi diputuskan manual)
+enum SalesReturnCommissionReview {
+  NOT_NEEDED
+  PENDING
+  DONE
+}
+
+model SalesReturn {
+  id         String   @id @default(uuid())
+  returnNo   String   @unique
+  invoiceId  String
+  branchId   String
+  customerId String
+  returnDate DateTime
+
+  reason      String
+  goodsStatus SalesReturnGoodsStatus
+  status      SalesReturnStatus      @default(PENDING)
+
+  // Nilai retur = harga yang dibayar client untuk bagian yang diretur (setelah diskon, termasuk PPN)
+  returnAmount Decimal @db.Decimal(18, 2)
+  taxAmount    Decimal @default(0) @db.Decimal(18, 2)
+  // Uang yang dikembalikan (Penerimaan minus) = nilai retur − sisa tagihan sebelum retur
+  refundAmount          Decimal @default(0) @db.Decimal(18, 2)
+  refundPaymentMethodId String?
+
+  accurateReturnId            Int?    @unique
+  accurateReturnNumber        String?
+  accurateRefundReceiptId     Int?    @unique
+  accurateRefundReceiptNumber String?
+
+  commissionReview      SalesReturnCommissionReview @default(NOT_NEEDED)
+  commissionReviewedBy  String?
+  commissionReviewedAt  DateTime?
+  commissionReviewNotes String?
+
+  createdByEmployeeId String?
+  createdBy           String?
+
+  cancelledAt  DateTime?
+  cancelledBy  String?
+  cancelReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  invoice             Invoice           @relation(fields: [invoiceId], references: [id])
+  branch              Branch            @relation(fields: [branchId], references: [id])
+  customer            Customer          @relation(fields: [customerId], references: [id])
+  refundPaymentMethod PaymentMethod?    @relation("SalesReturnRefundPaymentMethod", fields: [refundPaymentMethodId], references: [id])
+  createdByEmployee   Employee?         @relation("SalesReturnCreator", fields: [createdByEmployeeId], references: [id])
+  items               SalesReturnItem[]
+
+  @@index([invoiceId])
+  @@index([branchId])
+  @@index([customerId])
+  @@index([status])
+  @@index([returnDate])
+  @@index([commissionReview])
+  @@map("sales_returns")
+}
+
+model SalesReturnItem {
+  id            String @id @default(uuid())
+  salesReturnId String
+  invoiceItemId String
+  itemId        String
+  unitId        String
+
+  // Qty diretur dalam satuan baris invoice. Bahan baku ikut sebanding dengan qty layanan.
+  qty Decimal @db.Decimal(18, 4)
+
+  // Bagian nilai retur (harga dibayar client, termasuk PPN). Bahan baku = 0 (nilainya di baris layanan).
+  amount    Decimal @default(0) @db.Decimal(18, 2)
+  taxAmount Decimal @default(0) @db.Decimal(18, 2)
+
+  isMaterial    Boolean @default(false)
+  // Barang / bahan baku kembali ke stok (Accurate: returnDetailStatusType)
+  goodsReturned Boolean @default(false)
+
+  // Diskon nominal yang dikirim ke Accurate untuk baris ini — retur terakhir sebuah baris
+  // mengambil sisa diskon faktur sehingga total retur = total faktur
+  accurateCashDiscount Decimal @default(0) @db.Decimal(18, 2)
+
+  inventoryMovementId String? @unique
+
+  createdAt DateTime @default(now())
+
+  salesReturn       SalesReturn        @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
+  invoiceItem       InvoiceItem        @relation(fields: [invoiceItemId], references: [id])
+  item              Item               @relation(fields: [itemId], references: [id])
+  unit              Unit               @relation(fields: [unitId], references: [id])
+  inventoryMovement InventoryMovement? @relation(fields: [inventoryMovementId], references: [id])
+
+  @@index([salesReturnId])
+  @@index([invoiceItemId])
+  @@index([itemId])
+  @@map("sales_return_items")
 }
 
 // =====================================================

@@ -6819,6 +6819,8 @@ status
 
 notes
 
+returnTotal, refundTotal — total retur penjualan POSTED & uang yang dikembalikan lewat Penerimaan minus (FIN-042, migration 20261205_sales_return). grandTotal / paidAmount tidak diubah oleh retur; sisa tagihan = grandTotal − DP − dibayar − (returnTotal − refundTotal)
+
 createdByEmployeeId
 
 createdAt
@@ -6834,6 +6836,14 @@ Invoice
 InvoiceItem
 
 (1:N)
+
+Invoice
+
+↓
+
+SalesReturn
+
+(1:N, FIN-042)
 
 Invoice
 
@@ -7091,6 +7101,92 @@ Refund tidak menghapus Payment.
 Refund menghasilkan transaksi baru.
 
 Audit wajib disimpan.
+
+Refund invoice dilakukan lewat Retur Penjualan (11.12a, FIN-042); refund DP lewat Deposit (FIN-040).
+
+---
+
+# 11.12a Model : SalesReturn (`sales_returns`)
+
+Purpose
+
+Retur penjualan dari invoice (barang & jasa) — pola Accurate: Retur Penjualan "dari Faktur" + Penerimaan Penjualan minus (FIN-042, migration 20261205_sales_return).
+
+Business Identifier
+
+returnNo — RJ-YYYYMMDD-NNNN (tanggal WIB)
+
+Fields
+
+invoiceId, branchId, customerId
+
+returnDate — tanggal retur (hari dibuat); dasar Pendapatan Kotor & omset bonus Manager
+
+reason — alasan, wajib; menjadi keterangan Retur & Penerimaan di Accurate
+
+goodsStatus — Pengembalian Barang: RETURNED / NOT_RETURNED / PARTIALLY_RETURNED (Accurate returnStatusType)
+
+status — PENDING (dokumen Accurate belum lengkap) / POSTED / CANCELLED (dibatalkan SA/Owner, data tetap untuk audit)
+
+returnAmount — nilai retur = harga yang dibayar client untuk bagian yang diretur (setelah diskon, termasuk PPN)
+
+taxAmount — bagian PPN di nilai retur
+
+refundAmount — uang dikembalikan = nilai retur − sisa tagihan sebelum retur
+
+refundPaymentMethodId — kas/bank uang keluar (Metode Pembayaran → akun kas/bank Accurate)
+
+accurateReturnId, accurateReturnNumber — Retur Penjualan di Accurate
+
+accurateRefundReceiptId, accurateRefundReceiptNumber — Penerimaan Penjualan minus di Accurate
+
+commissionReview — NOT_NEEDED / PENDING / DONE; commissionReviewedBy, commissionReviewedAt, commissionReviewNotes — tinjauan komisi oleh Finance (potongan komisi tidak otomatis)
+
+createdBy (user), createdByEmployeeId
+
+cancelledAt, cancelledBy, cancelReason
+
+Relationships
+
+Invoice
+
+↓
+
+SalesReturn
+
+↓
+
+SalesReturnItem
+
+(1:N)
+
+Business Rules
+
+Lihat FIN-042. Retur yang masih berlaku (PENDING / POSTED) menahan qty dan mengunci invoice (tidak bisa diubah, dibatalkan, dihapus, dibayar, dipasang DP, dihapus pembayarannya, atau dikirim ulang ke Accurate). Retur yang dibatalkan tetap disimpan; invoice yang pernah diretur tidak bisa diubah / dihapus (baris invoice dirujuk sales_return_items).
+
+---
+
+# 11.12b Model : SalesReturnItem (`sales_return_items`)
+
+Purpose
+
+Baris retur penjualan.
+
+Fields
+
+salesReturnId, invoiceItemId, itemId, unitId
+
+qty — qty diretur dalam satuan baris invoice (4 desimal). Bahan baku layanan ikut sebanding qty layanan
+
+amount, taxAmount — bagian nilai retur (bahan baku = 0; nilainya di baris layanan)
+
+isMaterial — baris bahan baku yang ikut diretur bersama layanannya
+
+goodsReturned — barang / bahan baku kembali ke stok (gudang asal penjualan)
+
+accurateCashDiscount — diskon nominal yang dikirim ke Accurate; retur terakhir sebuah baris mengambil sisa diskon faktur
+
+inventoryMovementId — gerakan stok RETURN (referenceType SALES_RETURN) saat barang kembali ke stok
 
 ---
 

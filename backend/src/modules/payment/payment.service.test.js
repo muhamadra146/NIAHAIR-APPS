@@ -7,6 +7,12 @@
  * Mock: repository + side-effect services. Prisma.Decimal is real (via @prisma/client).
  */
 
+// FIN-042: penjaga retur penjualan — invoice di test ini tidak punya retur
+jest.mock("../salesReturn/salesReturn.guard", () => ({
+  assertNoActiveReturn: jest.fn().mockResolvedValue(undefined),
+  hasActiveReturn:      jest.fn().mockResolvedValue(false),
+  assertNoReturnHistory: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('./payment.repository', () => ({
   findAll:                jest.fn(),
   count:                  jest.fn(),
@@ -195,6 +201,22 @@ describe('deletePayment', () => {
 
     await expect(deletePayment('pay1', 'u1')).rejects.toMatchObject({ statusCode: 422 });
     expect(deletePaymentFromAccurate).toHaveBeenCalledWith(49402);
+    expect(repo.deleteWithTransaction).not.toHaveBeenCalled();
+  });
+
+  // FIN-042: retur & penerimaan minusnya di Accurate bergantung pada pembayaran invoice
+  test('should_keep_payment_when_invoice_has_sales_return', async () => {
+    const { assertNoActiveReturn } = require('../salesReturn/salesReturn.guard');
+    const { deletePaymentFromAccurate } = require('./payment.sync.service');
+    repo.findById.mockResolvedValue({ id: 'pay1', invoiceId: 'inv1', accurateReceiptId: 49402 });
+    repo.findInvoiceForDelete.mockResolvedValue({
+      id: 'inv1', status: 'PAID', paidAmount: '500000', _count: { commissions: 0 },
+    });
+    assertNoActiveReturn.mockRejectedValueOnce(new AppError('Invoice ini punya retur penjualan, jadi tidak bisa dihapus pembayarannya.', 422));
+
+    await expect(deletePayment('pay1', 'u1')).rejects.toThrow(/punya retur penjualan/);
+    expect(assertNoActiveReturn).toHaveBeenCalledWith('inv1', 'dihapus pembayarannya');
+    expect(deletePaymentFromAccurate).not.toHaveBeenCalled();
     expect(repo.deleteWithTransaction).not.toHaveBeenCalled();
   });
 

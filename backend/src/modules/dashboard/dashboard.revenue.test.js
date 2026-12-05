@@ -98,3 +98,39 @@ describe('buildRevenue', () => {
     expect(build({ invoicePayments: [late] }).rows[0].date).toBe('2026-10-10');
   });
 });
+
+// FIN-042: uang retur penjualan yang dikembalikan mengurangi pendapatan pada tanggal retur
+describe('retur penjualan', () => {
+  const salesReturn = (o = {}) => ({
+    id: 'ret1', returnNo: 'RJ-20261020-0001', returnDate: new Date('2026-10-20T10:00:00+07:00'),
+    returnAmount: o.returnAmount ?? 1550000, refundAmount: o.refundAmount ?? 1550000, taxAmount: o.taxAmount ?? 50000,
+    invoiceId: 'inv1', invoice: { invoiceNo: 'INV-1', customer: { name: 'Ani' } },
+    items: o.items ?? [
+      { amount: 950000, taxAmount: 50000, item: { itemCode: 'COLOR' } },
+      { amount: 100000, taxAmount: 0, item: { itemCode: 'PP' } },
+      { amount: 300000, taxAmount: 0, item: { itemCode: 'HS' } },
+      { amount: 200000, taxAmount: 0, item: { itemCode: 'LEMBUR' } },
+    ],
+  });
+
+  test('retur penuh setelah lunas: kotor 0; PPN, Ongkos PP, 50% lembur ikut kembali; komisi tidak', () => {
+    const { rows, summary } = build({ invoicePayments: [pay(1550000, '2026-10-10')], salesReturnRefunds: [salesReturn()] });
+    const ret = rows.find((r) => r.type === 'SALES_RETURN');
+    expect(ret).toMatchObject({ date: '2026-10-20', ref: 'RJ-20261020-0001', invoiceNo: 'INV-1', gross: -1550000 });
+    expect(ret.deductions).toEqual({ tax: -50000, ongkosPP: -100000, lemburTeam: -100000, hsTeam: 0, commission: 0 });
+    expect(summary.gross).toBe(0);
+    // Komisi (HS 225.000 + staf 90.000) tetap menjadi beban sampai Finance memotongnya
+    expect(summary.netAfter).toBe(-315000);
+    expect(summary.breakdown).toMatchObject({ salesReturns: 1550000, salesReturnCount: 1 });
+  });
+
+  test('retur pada invoice Sebagian: potongan hanya sebanding uang yang benar-benar dikembalikan', () => {
+    const ret = salesReturn({
+      returnAmount: 200000, refundAmount: 50000, taxAmount: 0,
+      items: [{ amount: 200000, taxAmount: 0, item: { itemCode: 'PP' } }],
+    });
+    const row = build({ salesReturnRefunds: [ret] }).rows[0];
+    expect(row.gross).toBe(-50000);
+    expect(row.deductions.ongkosPP).toBe(-50000);
+  });
+});

@@ -97,6 +97,29 @@ const findDepositRefunds = ({ branchId, startDate, endDate }) =>
     orderBy: { refundedAt: "asc" },
   });
 
+/**
+ * Uang yang dikembalikan lewat retur penjualan (FIN-042) pada tanggal retur. Hanya retur POSTED
+ * dengan uang kembali; retur yang menutup sisa tagihan saja tidak mengeluarkan uang.
+ */
+const findSalesReturnRefunds = ({ branchId, startDate, endDate }) =>
+  prisma.salesReturn.findMany({
+    where:   {
+      status:       "POSTED",
+      refundAmount: { gt: 0 },
+      ...(branchId ? { branchId } : {}),
+      ...dateWhere("returnDate", startDate, endDate),
+    },
+    select:  {
+      id: true, returnNo: true, returnDate: true, returnAmount: true, refundAmount: true, taxAmount: true, invoiceId: true,
+      invoice: { select: { invoiceNo: true, customer: CUSTOMER } },
+      items: {
+        where:  { isMaterial: false },
+        select: { amount: true, taxAmount: true, item: { select: { itemCode: true } } },
+      },
+    },
+    orderBy: { returnDate: "asc" },
+  });
+
 /** Rincian invoice untuk menghitung porsi bersih: item, PPN, dan komisi (kecuali ditolak) */
 const findInvoicesForRevenue = (ids) =>
   ids.length === 0 ? Promise.resolve([]) : prisma.invoice.findMany({
@@ -242,6 +265,7 @@ module.exports = {
   findDepositPayments,
   findDepositApplications,
   findDepositRefunds,
+  findSalesReturnRefunds,
   findInvoicesForRevenue,
   getPurchaseSummary,
   findPurchases,

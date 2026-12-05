@@ -34,6 +34,9 @@ export interface IncomeSummary {
     depositPaymentCount: number;
     refunds:             number;
     refundCount:         number;
+    /** FIN-042: uang retur penjualan yang dikembalikan (tanggal retur) */
+    salesReturns?:       number;
+    salesReturnCount?:   number;
   };
   /** Invoice yang Input Pekerjaan-nya belum diisi — komisinya belum ikut dipotong */
   commissionPendingInvoices: number;
@@ -75,7 +78,7 @@ export interface FinanceDashboardData {
   dailyTrend:  DailyTrendPoint[];
 }
 
-export type IncomeRowType = "INVOICE_PAYMENT" | "DEPOSIT_PAYMENT" | "DEPOSIT_APPLIED" | "DEPOSIT_REFUND";
+export type IncomeRowType = "INVOICE_PAYMENT" | "DEPOSIT_PAYMENT" | "DEPOSIT_APPLIED" | "DEPOSIT_REFUND" | "SALES_RETURN";
 
 export interface IncomeRow {
   type:         IncomeRowType;

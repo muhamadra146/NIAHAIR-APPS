@@ -494,10 +494,41 @@ const getCustomerAnalytics = async ({ branchId, startDate, endDate }) => {
       totalInvoices:   invoices.length,
     },
     topCustomers: sorted.slice(0, 30),
+    // Semua pelanggan (bukan hanya 30 teratas) — dasar pengurangan retur di report.service (FIN-042)
+    customers:    sorted,
   };
 };
 
+// ── Retur penjualan (FIN-042) ─────────────────────────────────────────────────
+
+/** Retur penjualan POSTED pada periode menurut tanggal retur — pengurang omzet di laporan */
+const findPostedReturns = ({ branchId, startDate, endDate }) =>
+  prisma.salesReturn.findMany({
+    where: {
+      status: "POSTED",
+      ...(branchId ? { branchId } : {}),
+      ...dateWhere(startDate, endDate, "returnDate"),
+    },
+    select: {
+      id: true, returnNo: true, returnDate: true, returnAmount: true, customerId: true, invoiceId: true,
+      customer: { select: { id: true, name: true, customerNo: true, mobilePhone: true } },
+      items: {
+        select: {
+          itemId: true, qty: true, isMaterial: true,
+          invoiceItem: { select: { qty: true, subtotal: true } },
+          item: {
+            select: {
+              itemCode: true, name: true, itemType: true,
+              category: { select: { id: true, name: true, parent: { select: { id: true, name: true } } } },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { returnDate: "asc" },
+  });
+
 module.exports = {
   getSummary, getDailyRevenue, getCommissionByEmployee, getSalesByItem,
-  getInventoryReport, getProductionReport, getCustomerAnalytics,
+  getInventoryReport, getProductionReport, getCustomerAnalytics, findPostedReturns,
 };

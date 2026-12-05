@@ -3409,6 +3409,8 @@ RETURN.
 
 Reference tetap mengarah ke transaksi asal.
 
+Retur penjualan (FIN-042): barang / bahan baku yang dikembalikan masuk ke gudang asal penjualan (gudang gerakan SALE baris invoice), referenceType `SALES_RETURN`, harga pokok = harga pokok penjualannya. Batal retur membuat gerakan RETURN kebalikannya. Stok boleh minus seperti gerakan SALE.
+
 ---
 
 # INV-024
@@ -3930,11 +3932,11 @@ Refund (Future).
 # FIN-019
 ## Refund
 
-Future.
-
 Refund menghasilkan transaksi baru.
 
 Refund tidak menghapus Payment.
+
+Refund invoice dilakukan lewat **Retur Penjualan** (FIN-042); refund DP lewat Deposit (FIN-040).
 
 ---
 
@@ -4271,11 +4273,12 @@ Semua angka dashboard **per cabang** (cabang aktif di header, bisa diganti ke ca
 (Keputusan user & tim Finance 2026-10-14.)
 
 ### Pendapatan Kotor
-Uang yang dibayar client **pada tanggal bayar**: pembayaran invoice + pembayaran DP − uang DP yang dikembalikan.
+Uang yang dibayar client **pada tanggal bayar**: pembayaran invoice + pembayaran DP − uang DP yang dikembalikan − uang retur penjualan yang dikembalikan (FIN-042).
 
 - Isinya semua yang ada di invoice **setelah diskon** (termasuk diskon membership): treatment, ongkos PP, service charge, charge lembur, dan PPN.
 - Bagian invoice yang dibayar memakai DP **tidak dihitung lagi** (uangnya sudah masuk saat DP dibayar).
 - **Refund DP** dan **pembatalan DP yang sudah dibayar** mengurangi pendapatan pada tanggal refund/batal sebesar uang yang dikembalikan (DP dibayar − yang sudah dipakai di invoice). Tanggal & jumlahnya disimpan di deposit (`refundedAt`, `refundedAmount`).
+- **Retur penjualan** (FIN-042): uang yang dikembalikan mengurangi pendapatan pada **tanggal retur**. Potongan PPN, Ongkos PP, dan 50% Charge Lembur dari baris yang diretur ikut kembali, sebanding uang yang dikembalikan ÷ nilai retur. Komisi tidak ikut kembali otomatis — potongan komisi diputuskan Finance dan tercermin di data komisi invoice.
 
 ### Pendapatan Bersih — 2 versi
 | | Rumus |
@@ -4342,6 +4345,34 @@ Saat aplikasi mulai dipakai, sisa DP pelanggan yang sudah ada di Accurate dipind
 - Pemakaian di invoice, refund, dan batal berjalan seperti deposit biasa dan memakai faktur DP yang sama di Accurate.
 - Selalu **Pratinjau** dulu (hanya membaca Accurate), baru **Tarik**. Aman dijalankan ulang: faktur DP yang sudah ada di aplikasi dilewati.
 - Syarat sebelum menarik: pelanggan sudah disinkron dari Accurate, cabang aplikasi terhubung ke cabang Accurate, dan setiap akun kas/bank penerimaan DP dipakai di Metode Pembayaran. Yang belum memenuhi ditampilkan sebagai "bermasalah" beserta alasannya.
+
+---
+
+# FIN-042
+## Retur Penjualan dari Invoice
+
+(Keputusan owner 2026-12-05, rencana production no. 27 — dibuat seperti di Accurate agar satu pola dan tidak salah masuk Accurate.)
+
+Barang **dan** jasa dari invoice **Lunas** atau **Sebagian** bisa diretur dari detail invoice (tombol **Retur**). Aplikasi mengirim dokumen yang sama dengan cara tim di Accurate (contoh SRT.2025.08.00004):
+
+| Langkah | Dikirim ke Accurate |
+|---|---|
+| Retur | **Retur Penjualan** "Retur dari: Faktur" atas faktur invoice. Baris diambil dari baris faktur di Accurate (harga & diskon faktur), termasuk baris bahan baku layanan. |
+| Uang kembali | **Penerimaan Penjualan minus** atas faktur yang sama (Tunai/Lainnya), dari kas/bank yang dipilih. Faktur kembali Lunas, sisa 0. |
+
+- **Yang membuat:** Super Admin, Owner, Manager. Kasir tidak (uang keluar). **Alasan wajib** (3–300 karakter), menjadi keterangan Retur & Penerimaan di Accurate.
+- **Yang tidak dibuat:** "Retur dari Pengiriman" (tidak ada di aplikasi), "Tanpa Faktur" (tanpa acuan, rawan salah), "Uang Muka" (sudah lewat Deposit, FIN-040). Tukar barang = retur + invoice baru.
+- **Qty:** boleh sebagian dan boleh beberapa kali; total tidak melebihi qty di invoice. Bahan baku tidak dipilih sendiri — ikut layanannya, sebanding qty layanan.
+- **Nilai retur** = harga yang dibayar client untuk bagian yang diretur (setelah diskon baris & diskon membership, termasuk PPN). Retur yang menghabiskan sisa qty sebuah baris mengambil sisa nilainya. Nilai dicocokkan dengan Accurate sebelum dan sesudah dikirim: beda lebih dari Rp 2 → retur tidak dikirim / dihapus lagi; beda pembulatan ≤ Rp 2 → angka Accurate dipakai agar faktur kembali tepat Rp 0.
+- **Uang dikembalikan** = nilai retur − sisa tagihan. Invoice Lunas → seluruh nilai retur dikembalikan. Invoice Sebagian → retur menutup sisa tagihan dulu, kelebihannya dikembalikan, invoice menjadi Lunas. Retur yang lebih kecil dari sisa tagihan ditolak — ubah invoice-nya saja. Invoice Belum Bayar tidak diretur (ubah / batalkan).
+- **Pengembalian Barang** (seperti Accurate): **Barang Dikembalikan** / **Barang TIDAK Dikembalikan** / **Sebagian Barang Dikembalikan** (dipilih per baris). Awalnya barang kembali, bahan baku layanan tidak (sudah terpakai). Barang yang kembali masuk ke gudang asal penjualan (INV-023). Barang rusak dicatat lewat Penyesuaian Stok seperti biasa.
+- **Accurate dulu, data aplikasi kemudian.** Syarat: faktur invoice dan semua pembayarannya sudah terkirim ke Accurate. Retur disimpan "Belum selesai" (qty ditahan) → dikirim ke Accurate → "Selesai" (stok & sisa tagihan berubah). Accurate menolak tanpa dokumen tertinggal → retur dibuang, tidak ada yang berubah. Ada dokumen yang tertinggal (gagal dihapus) → retur tetap "Belum selesai" dengan tombol **Kirim ulang** / **Batalkan**. Nomor dokumen disimpan setiap langkah sehingga percobaan ulang tidak membuat dokumen ganda.
+- **Invoice yang punya retur** (belum dibatalkan) tidak bisa diubah, dibatalkan, dihapus, dibayar, dipasang DP, dihapus pembayarannya, atau dikirim ulang ke Accurate. Invoice yang **pernah** diretur (termasuk retur yang sudah dibatalkan) tetap tidak bisa diubah atau dihapus, karena barisnya dirujuk riwayat retur yang disimpan untuk audit — bila perlu, invoice itu **dibatalkan** (tombol Batalkan, setelah pembayarannya dihapus; FIN-005).
+- **Batalkan retur:** Super Admin & Owner, alasan wajib. Penerimaan minus lalu Retur dihapus di Accurate (ditolak = tidak ada yang berubah), barang yang sudah masuk stok dikeluarkan lagi, sisa tagihan dihitung ulang. Data retur tetap tersimpan berstatus Dibatalkan. Uang yang sudah diberikan ke client tidak ditarik otomatis; koreksi komisi yang sudah dibuat Finance dikembalikan manual.
+- **Pendapatan** (FIN-039): uang yang dikembalikan mengurangi Pendapatan Kotor pada tanggal retur.
+- **Omset bonus Manager:** nilai retur cabang mengurangi omset periode menurut tanggal retur.
+- **Laporan & omzet** (keputusan owner 2026-12-05 — "retur mengurangi omzet"): retur yang selesai mengurangi angka pada **tanggal retur** di menu Laporan — Ringkasan & Dashboard (Pendapatan), Pendapatan Harian (kolom Retur), Analitik Pelanggan (belanja pelanggan), Penjualan per item (qty & nilai baris sebanding qty diretur; item yang hanya diretur pada periode tampil minus) — dan kartu **Omzet Hari Ini** di halaman kasir. Retur yang dibatalkan tidak dihitung.
+- **Komisi:** tidak dipotong otomatis — satu client bisa punya beberapa treatment / barang dan yang dipotong hanya yang dikomplain. Retur item berkomisi masuk **Komisi → Approval → Perlu Ditinjau karena Retur** (Super Admin, Owner, Finance) beserta usulan potongan per staf (komisi × bagian yang diretur). Finance memotong lewat cara yang sudah ada — belum masuk slip gaji: Override di Kalkulator Komisi; sudah dibayar: Item Gaji Manual "Koreksi Kelebihan Bayar" (PAY-038) — lalu menandai **Sudah ditinjau** dengan catatan wajib.
 
 ---
 
@@ -6173,6 +6204,8 @@ Komisi tidak pernah dihanguskan otomatis oleh sistem.
 Tidak ada pengecekan tanggal selesai treatment terhadap tanggal invoice.
 
 Pengurangan komisi hanya melalui mekanisme yang tercatat: potongan Job Helper (COM-009), potongan Komplain, atau Manual Override.
+
+Retur penjualan item berkomisi (FIN-042) juga tidak memotong komisi otomatis — masuk daftar **Perlu Ditinjau karena Retur** untuk diputuskan Finance.
 
 ---
 

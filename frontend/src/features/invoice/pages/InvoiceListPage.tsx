@@ -19,6 +19,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { formatDate, formatCurrency, cn, toWibDateStr } from "@/lib/utils";
 import { useInvoices, useDeleteInvoice } from "../hooks";
 import { CreateInvoiceDialog } from "../components/CreateInvoiceDialog";
+import { useSalesReturnList } from "../api/salesReturn.api";
 import type { Invoice, InvoiceStatus } from "../types";
 import { isOpenInvoice } from "../types";
 
@@ -165,7 +166,13 @@ function KasirPOSView() {
 
   const unpaid = invoices.filter((i) => isOpenInvoice(i.status));
   const paid   = invoices.filter((i) => i.status === "PAID");
-  const todayRevenue = paid.reduce((s, i) => s + Number(i.grandTotal), 0);
+  // FIN-042: retur hari ini mengurangi omzet (tanggal retur, sama dengan menu Laporan)
+  const { data: todayReturns = [] } = useSalesReturnList(
+    { branchId: branchId || undefined, startDate: today, endDate: today, status: "POSTED" },
+    !!branchId,
+  );
+  const todayReturnTotal = todayReturns.reduce((s, r) => s + Number(r.returnAmount), 0);
+  const todayRevenue = paid.reduce((s, i) => s + Number(i.grandTotal), 0) - todayReturnTotal;
 
   const filtered = useMemo(() => {
     if (!search.trim()) return invoices;
@@ -216,7 +223,11 @@ function KasirPOSView() {
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatCard icon={TrendingUp}   label="Omzet Hari Ini" value={formatCurrency(todayRevenue)}  color="bg-gradient-to-br from-pink-500 to-rose-600" />
+            <StatCard
+              icon={TrendingUp} label="Omzet Hari Ini" value={formatCurrency(todayRevenue)}
+              sub={todayReturnTotal > 0 ? `retur −${formatCurrency(todayReturnTotal)}` : undefined}
+              color="bg-gradient-to-br from-pink-500 to-rose-600"
+            />
             <StatCard icon={Receipt}      label="Total Invoice"  value={String(invoices.length)}        color="bg-gradient-to-br from-violet-500 to-purple-600" />
             <StatCard icon={CheckCircle2} label="Lunas"          value={String(paid.length)}            color="bg-gradient-to-br from-emerald-500 to-green-600" />
             <StatCard icon={Clock}        label="Belum Lunas"    value={String(unpaid.length)}          color={unpaid.length > 0 ? "bg-gradient-to-br from-orange-500 to-amber-600" : "bg-gradient-to-br from-slate-400 to-slate-500"} />

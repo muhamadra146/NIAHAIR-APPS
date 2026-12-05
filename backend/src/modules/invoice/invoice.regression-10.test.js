@@ -6,6 +6,12 @@
 //   diskon dua kali ("Diskon Item Rp 50.000 · Diskon Membership Rp 50.000" = Rp 100.000).
 // Found by /qa on 2026-10-23
 
+// FIN-042: penjaga retur penjualan — invoice di test ini tidak punya retur
+jest.mock("../salesReturn/salesReturn.guard", () => ({
+  assertNoActiveReturn: jest.fn().mockResolvedValue(undefined),
+  hasActiveReturn:      jest.fn().mockResolvedValue(false),
+  assertNoReturnHistory: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('./invoice.repository', () => ({
   findById:              jest.fn(),
   findCustomerById:      jest.fn(),

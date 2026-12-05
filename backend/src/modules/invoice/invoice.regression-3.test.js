@@ -17,6 +17,12 @@ const mockTx = {
   payment:        { deleteMany: jest.fn() },
   invoiceItem:    { deleteMany: jest.fn() },
 };
+// FIN-042: penjaga retur penjualan — invoice di test ini tidak punya retur
+jest.mock("../salesReturn/salesReturn.guard", () => ({
+  assertNoActiveReturn: jest.fn().mockResolvedValue(undefined),
+  hasActiveReturn:      jest.fn().mockResolvedValue(false),
+  assertNoReturnHistory: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('../../config/prisma', () => ({
   $transaction: jest.fn((fn) => fn(mockTx)),
   payment:      { count: jest.fn().mockResolvedValue(0) },

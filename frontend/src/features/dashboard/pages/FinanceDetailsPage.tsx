@@ -20,6 +20,7 @@ const TYPE_LABEL: Record<IncomeRowType, string> = {
   DEPOSIT_PAYMENT: "Bayar DP",
   DEPOSIT_APPLIED: "DP dipakai",
   DEPOSIT_REFUND:  "DP dikembalikan",
+  SALES_RETURN:    "Retur (uang kembali)",
 };
 
 const money = (n: number) => (Math.abs(n) < 0.5 ? "–" : IDR(n));

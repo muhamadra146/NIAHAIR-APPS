@@ -4,6 +4,12 @@
 // sehingga grandTotal negatif, invoice tercatat PAID dan dikirim ke Accurate.
 // Found by /qa on 2026-10-15
 
+// FIN-042: penjaga retur penjualan — invoice di test ini tidak punya retur
+jest.mock("../salesReturn/salesReturn.guard", () => ({
+  assertNoActiveReturn: jest.fn().mockResolvedValue(undefined),
+  hasActiveReturn:      jest.fn().mockResolvedValue(false),
+  assertNoReturnHistory: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('./invoice.repository', () => ({
   findById:                   jest.fn(),
   findCustomerById:           jest.fn(),

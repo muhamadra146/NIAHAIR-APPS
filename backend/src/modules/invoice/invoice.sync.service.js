@@ -8,6 +8,7 @@ const {
   markInvoiceItemSynced,
 } = require("./invoice.sync.repository");
 const { mapInvoiceToAccurate } = require("./invoice.sync.mapper");
+const { hasActiveReturn }      = require("../salesReturn/salesReturn.guard");
 
 const ACCURATE_INVOICE_SAVE   = "/sales-invoice/save.do";
 const ACCURATE_INVOICE_DETAIL = "/sales-invoice/detail.do";
@@ -50,6 +51,13 @@ const syncInvoiceToAccurate = async (invoiceId) => {
   if (invoice.status === "CANCELLED") {
     logger.info(`[invoice sync] skip cancelled invoiceId=${invoiceId}`);
     return { synced: false, skipped: true, reason: "CANCELLED" };
+  }
+
+  // FIN-042: faktur yang sudah diretur tidak dikirim ulang — sinkron mengganti semua baris faktur,
+  // sehingga baris yang dirujuk Retur Penjualan di Accurate akan hilang
+  if (invoice.accurateInvoiceId && await hasActiveReturn(invoiceId)) {
+    logger.info(`[invoice sync] skip invoice with sales return invoiceId=${invoiceId}`);
+    return { synced: false, skipped: true, reason: "HAS_SALES_RETURN" };
   }
 
   const isUpdate = !!invoice.accurateInvoiceId;

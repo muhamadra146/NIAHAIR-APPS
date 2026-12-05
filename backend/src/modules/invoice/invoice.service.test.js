@@ -7,6 +7,12 @@
  * Mock: repository + side-effect services. Prisma.Decimal is real (via @prisma/client).
  */
 
+// FIN-042: penjaga retur penjualan — invoice di test ini tidak punya retur
+jest.mock("../salesReturn/salesReturn.guard", () => ({
+  assertNoActiveReturn: jest.fn().mockResolvedValue(undefined),
+  hasActiveReturn:      jest.fn().mockResolvedValue(false),
+  assertNoReturnHistory: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('./invoice.repository', () => ({
   findTreatmentItemsForJobLimit: jest.fn().mockResolvedValue([]),
   findAll:                       jest.fn(),

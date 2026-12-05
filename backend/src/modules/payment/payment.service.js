@@ -9,6 +9,7 @@ const { handleInvoicePaid } = require("../invoice/invoice.workflow");
 const { resolveInvoiceStatus } = require("../invoice/invoice.status");
 const { createSyncJob }            = require("../syncQueue/syncQueue.service");
 const { deletePaymentFromAccurate } = require("./payment.sync.service");
+const { assertNoActiveReturn }      = require("../salesReturn/salesReturn.guard");
 const {
   findAll,
   count,
@@ -71,6 +72,9 @@ const deletePayment = async (id, userId) => {
       StatusCodes.UNPROCESSABLE_ENTITY
     );
   }
+
+  // FIN-042: retur & penerimaan minusnya di Accurate bergantung pada pembayaran ini
+  await assertNoActiveReturn(invoice.id, "dihapus pembayarannya");
 
   if (payment.accurateReceiptId) {
     await deletePaymentFromAccurate(payment.accurateReceiptId);
@@ -136,6 +140,7 @@ const createPayment = async (
   if (invoice.status === "PAID") {
     throw new AppError("Invoice sudah lunas", StatusCodes.UNPROCESSABLE_ENTITY);
   }
+  await assertNoActiveReturn(invoiceId, "dibayar"); // FIN-042: retur yang belum selesai menahan sisa tagihan
 
   // Branch must match invoice — prevents cross-branch payment
   if (branchId && invoice.branchId !== branchId) {

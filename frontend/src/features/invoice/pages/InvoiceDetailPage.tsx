@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useViewOnly } from "@/hooks/useViewOnly";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ChevronLeft, CreditCard, Wallet, Trash2, Printer, MessageCircle, CheckCircle2, Pencil } from "lucide-react";
+import { ChevronLeft, CreditCard, Wallet, Trash2, Printer, MessageCircle, CheckCircle2, Pencil, Undo2 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,9 @@ import {
   useCustomerAvailableDeposits,
   useDeleteInvoice,
   useDeletePayment,
+  useCancelInvoice,
 } from "../hooks";
+import { useInvoiceReturns } from "../api/salesReturn.api";
 import { createDeposit, createDepositPayment, applyDeposit } from "../api";
 import type { InvoiceStatus } from "../types";
 import { isOpenInvoice } from "../types";
@@ -30,6 +32,8 @@ import { CreateInvoiceDialog } from "../components/CreateInvoiceDialog";
 import { itemDiscountParts, invoiceDiscountSummary, discountText } from "../discount";
 import { invoiceBreakdown, lineAmount } from "../totals";
 import { toast } from "@/lib/toast";
+import { SalesReturnDialog } from "../components/SalesReturnDialog";
+import { SalesReturnSection } from "../components/SalesReturnSection";
 
 const STATUS_LABEL: Record<InvoiceStatus, string> = {
   UNPAID:    "Belum Bayar",
@@ -48,6 +52,9 @@ const STATUS_COLOR: Record<InvoiceStatus, string> = {
 // Sama dengan backend: DELETE /payments/:id dan DELETE /invoices/:id hanya Super Admin/Owner/Manager
 const CAN_DELETE_PAYMENT: string[] = ["SUPER_ADMIN", "OWNER", "MANAGER"];
 const CAN_DELETE_INVOICE: string[] = ["SUPER_ADMIN", "OWNER", "MANAGER"];
+// FIN-042 (keputusan owner 2026-12-05): retur = uang keluar → SA/Owner/Manager; batal retur SA/Owner
+const CAN_CREATE_RETURN: string[] = ["SUPER_ADMIN", "OWNER", "MANAGER"];
+const CAN_CANCEL_RETURN: string[] = ["SUPER_ADMIN", "OWNER"];
 
 export function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -58,6 +65,11 @@ export function InvoiceDetailPage() {
   const depositMutation       = useApplyDeposit(id!);
   const deleteMutation        = useDeleteInvoice(id!);
   const deletePaymentMutation = useDeletePayment(id!);
+  const cancelMutation        = useCancelInvoice(id!);
+  // FIN-042: invoice yang pernah diretur tidak bisa diubah / dihapus (riwayat retur disimpan) → Batalkan
+  const { data: invoiceReturns = [] } = useInvoiceReturns(id!);
+  const hasReturnHistory = invoiceReturns.length > 0;
+  const [cancelConfirm, setCancelConfirm] = useState(false);
 
   const [payOpen, setPayOpen]                     = useState(false);
   const [depOpen, setDepOpen]                     = useState(false);
@@ -66,12 +78,15 @@ export function InvoiceDetailPage() {
   const [deleteConfirm, setDeleteConfirm]         = useState(false);
   const [deletePaymentTarget, setDeletePaymentTarget] = useState<string | null>(null);
   const [receiptOpen, setReceiptOpen]             = useState(false);
+  const [returnOpen, setReturnOpen]               = useState(false);
   const qc = useQueryClient();
 
   // Finance: lihat saja — tanpa tombol edit/bayar/deposit/hapus
   const isViewOnly       = useViewOnly();
   const canDeletePayment = !isViewOnly && (user ? CAN_DELETE_PAYMENT.includes(user.roleCode) : false);
   const canDeleteInvoice = !isViewOnly && (user ? CAN_DELETE_INVOICE.includes(user.roleCode) : false);
+  const canCreateReturn  = !isViewOnly && (user ? CAN_CREATE_RETURN.includes(user.roleCode) : false);
+  const canCancelReturn  = !isViewOnly && (user ? CAN_CANCEL_RETURN.includes(user.roleCode) : false);
 
   if (isLoading) {
     return (
@@ -100,6 +115,9 @@ export function InvoiceDetailPage() {
   const outstanding = Number(invoice.outstandingAmount);
   const hasPayments = (invoice.payments ?? []).length > 0;
   const totals      = invoiceBreakdown(invoice);
+  const returnTotal = Number(invoice.returnTotal ?? 0);
+  const refundTotal = Number(invoice.refundTotal ?? 0);
+  const lastPaymentMethodId = invoice.payments?.length ? invoice.payments[invoice.payments.length - 1].paymentMethod?.id : undefined;
 
   // P5: popup "lunas" hanya bila invoice benar-benar Lunas setelah data terbaru dimuat
   async function afterMoneyReceived() {
@@ -133,7 +151,7 @@ export function InvoiceDetailPage() {
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
-              {!isViewOnly && isOpenInvoice(invoice.status) && (
+              {!isViewOnly && isOpenInvoice(invoice.status) && !hasReturnHistory && (
                 <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
                   <Pencil className="mr-1.5 h-3.5 w-3.5" />
                   Edit
@@ -161,7 +179,31 @@ export function InvoiceDetailPage() {
                   Struk
                 </Button>
               )}
-              {canDeleteInvoice && invoice.status !== "PAID" && (
+              {canCreateReturn && (invoice.status === "PAID" || invoice.status === "PARTIAL") && (
+                <Button size="sm" variant="outline" onClick={() => setReturnOpen(true)}>
+                  <Undo2 className="mr-1.5 h-3.5 w-3.5" />
+                  Retur
+                </Button>
+              )}
+              {canDeleteInvoice && hasReturnHistory && isOpenInvoice(invoice.status) && (
+                // FIN-042: pernah diretur → tidak bisa dihapus, hanya dibatalkan (pembayaran dihapus dulu)
+                <div className="flex flex-col items-end">
+                  <Button
+                    size="sm" variant="ghost"
+                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                    disabled={hasPayments}
+                    title={hasPayments ? "Hapus pembayaran dulu" : undefined}
+                    onClick={() => setCancelConfirm(true)}
+                  >
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                    Batalkan
+                  </Button>
+                  {hasPayments && (
+                    <span className="text-[11px] text-muted-foreground">Hapus pembayaran dulu</span>
+                  )}
+                </div>
+              )}
+              {canDeleteInvoice && invoice.status !== "PAID" && !hasReturnHistory && (
                 // Ikuti Accurate: invoice yang masih punya pembayaran tidak bisa dihapus/dibatalkan
                 <div className="flex flex-col items-end">
                   <Button
@@ -271,6 +313,8 @@ export function InvoiceDetailPage() {
               <TotalRow key={d.id} label={`${d.label}${d.date ? ` (${formatDate(d.date)})` : ""}`} value={`− ${formatCurrency(d.amount)}`} className="text-green-700" />
             ))}
             {totals.paid > 0 && <TotalRow label="Sudah Dibayar" value={`− ${formatCurrency(totals.paid)}`} className="text-green-700" />}
+            {returnTotal > 0 && <TotalRow label="Retur" value={`− ${formatCurrency(returnTotal)}`} className="text-orange-700" />}
+            {refundTotal > 0 && <TotalRow label="Uang Dikembalikan" value={`+ ${formatCurrency(refundTotal)}`} className="text-orange-700" />}
             <TotalRow
               label="Sisa Tagihan"
               value={formatCurrency(totals.outstanding)}
@@ -334,7 +378,19 @@ export function InvoiceDetailPage() {
             </CardContent>
           </Card>
         )}
+
+        {/* FIN-042: retur penjualan */}
+        <SalesReturnSection invoiceId={invoice.id} canRetry={canCreateReturn} canCancel={canCancelReturn} />
       </div>
+
+      {canCreateReturn && (
+        <SalesReturnDialog
+          invoiceId={invoice.id}
+          open={returnOpen}
+          onOpenChange={setReturnOpen}
+          defaultMethodId={lastPaymentMethodId}
+        />
+      )}
 
       {/* Add Payment Dialog */}
       <AddPaymentDialog
@@ -436,6 +492,34 @@ export function InvoiceDetailPage() {
               }}
             >
               {deleteMutation.isPending ? "Menghapus…" : "Ya, Hapus"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* FIN-042: batalkan invoice yang pernah diretur */}
+      <Dialog open={cancelConfirm} onOpenChange={(v) => { if (!cancelMutation.isPending) setCancelConfirm(v); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle>Batalkan Invoice?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground py-2">
+            Invoice <span className="font-mono font-medium">{invoice?.invoiceNo}</span> punya riwayat retur, jadi tidak dihapus
+            melainkan dibatalkan. Stok barang dikembalikan dan faktur di Accurate dihapus. Tindakan ini tidak dapat dibalik.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" disabled={cancelMutation.isPending} onClick={() => setCancelConfirm(false)}>Kembali</Button>
+            <Button
+              variant="destructive"
+              disabled={cancelMutation.isPending}
+              onClick={async () => {
+                try {
+                  await cancelMutation.mutateAsync();
+                  setCancelConfirm(false);
+                } catch {
+                  // error shown via onError toast
+                }
+              }}
+            >
+              {cancelMutation.isPending ? "Membatalkan…" : "Ya, Batalkan"}
             </Button>
           </DialogFooter>
         </DialogContent>

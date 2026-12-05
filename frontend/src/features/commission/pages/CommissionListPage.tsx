@@ -29,6 +29,7 @@ import { useViewOnly } from "@/hooks/useViewOnly";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { MasterItemTab } from "../components/MasterItemTab";
 import { StoredCommissionBreakdown } from "../components/CommissionBreakdown";
+import { ReturnCommissionReview } from "../components/ReturnCommissionReview";
 import { CommissionSettingsTab } from "@/features/settings/components/commission/CommissionSettingsTab";
 import {
   useCommissions,
@@ -494,6 +495,9 @@ function ApprovalTab() {
           )}
         </div>
       )}
+
+      {/* ── FIN-042 (27f B): komisi jasa yang diretur ditinjau Finance ── */}
+      {canCalculate && <ReturnCommissionReview branchId={branchId || undefined} canReview={canCalculate} />}
 
       {/* ── Konfirmasi Skip komisi ─────────────────────────────── */}
       <Dialog open={!!skipTarget} onOpenChange={(o) => { if (!o && !skipMut.isPending) setSkipTarget(null); }}>
