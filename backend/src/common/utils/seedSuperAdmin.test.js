@@ -21,9 +21,9 @@ describe("readSuperAdminSeedEnv", () => {
     expect(readSuperAdminSeedEnv(ok)).toEqual({ email: "admin@contoh.id", password: "rahasia-kuat-123", name: "Super Admin" });
   });
 
-  test("nama & username dari .env dipakai bila diisi", () => {
+  test("nama & username dari .env dipakai bila diisi; username tidak diubah huruf kecil (login peka huruf)", () => {
     const r = readSuperAdminSeedEnv({ ...ok, SEED_SUPER_ADMIN_NAME: " Dina ", SEED_SUPER_ADMIN_USERNAME: " SuperDina " });
-    expect(r).toMatchObject({ name: "Dina", username: "superdina" });
+    expect(r).toMatchObject({ name: "Dina", username: "SuperDina" });
   });
 
   test("email atau password kosong → ditolak, menyebut nama isian yang kurang", () => {

@@ -4299,6 +4299,8 @@ Password ke database dikirim lewat PGPASSWORD, tidak lewat argumen program, agar
 
 Pemulihan: backend/scripts/restore-database.js.
 
+Backup yang dibuat sebelum migration baseline (sebelum 6 Desember 2026, ADR-103) belum mencatat baseline. Sesudah memulihkannya, jalankan sekali `pnpm exec prisma migrate resolve --applied 20261206000000_baseline` sebelum `migrate deploy` — tanpa itu deploy mencoba membuat ulang semua tabel dan gagal.
+
 --uji: backup terbaru dipulihkan ke database sementara "<database>_uji_pulih", isinya dicek (jumlah tabel, migration, user), lalu dihapus. Dijalankan sebulan sekali; gagal → email ke Super Admin.
 
 --ke <database>: pulihkan ke database baru; menimpa database utama hanya dengan --timpa-database-utama, dalam satu transaksi.
@@ -4357,13 +4359,19 @@ Skrip isi awal (prisma/seed.js) juga tidak cocok dengan schema (akun tanpa data 
 
 2. Shift dan divisi contoh tidak ikut: di server pengaturan mulai kosong (rencana production no. 12).
 
-3. 116 migration lama dipindah ke `prisma/migrations-arsip/` (tidak dibaca Prisma).
+3. 116 migration lama dihapus dari folder migration (riwayatnya tetap di git, sebelum commit 127dbec; keputusan owner 2026-12-06 sesudah code review, agar struktur proyek tetap sesuai 21_PROJECT_CONVENTIONS 3.5).
 
-4. Database yang sudah ada (laptop uji): `npx prisma migrate resolve --applied 20261206000000_baseline`. Struktur dan data tidak berubah; riwayat lama di `_prisma_migrations` dibiarkan (diuji: status "up to date", deploy tidak menjalankan apa pun).
+4. Database yang sudah ada (laptop uji, atau hasil pulih backup sebelum 6 Des 2026 — ADR-102): `pnpm exec prisma migrate resolve --applied 20261206000000_baseline`. Struktur dan data tidak berubah; riwayat lama di `_prisma_migrations` dibiarkan (diuji: status "up to date", deploy tidak menjalankan apa pun).
+
+Baris `CREATE SCHEMA IF NOT EXISTS "public"` hasil prisma dibuang dari baseline: skema public selalu ada, dan PostgreSQL memeriksa hak CREATE pada database sebelum memeriksa IF NOT EXISTS, sehingga migration gagal bila user aplikasi bukan pemilik database.
 
 5. `pnpm seed` (prisma/seed.js, idempotent): 8 peran login, lalu akun Super Admin pertama dari `.env` (`SEED_SUPER_ADMIN_EMAIL`, `SEED_SUPER_ADMIN_PASSWORD`, opsional `SEED_SUPER_ADMIN_NAME`, `SEED_SUPER_ADMIN_USERNAME`) bila belum ada akun Super Admin. Data karyawannya: kode `SUPERADMIN`, jabatan OWNER, komisi nonaktif (pola migration 20260606_user_identity_cleanup). Akun yang sudah ada tidak diubah.
 
-Urutan di server baru: `npx prisma migrate deploy` → `pnpm seed`.
+Urutan di server baru: `pnpm exec prisma migrate deploy` → `pnpm seed` → login Super Admin → Pengaturan → Cabang (Sync Accurate / Cabang Baru) → **Muat Ulang Daftar Cabang** → pilih cabang. Selama belum ada cabang sama sekali, Super Admin & Owner hanya bisa membuka Pengaturan dan Akun Saya (keputusan owner 2026-12-06, EMP-035); peran lain melihat layar "belum ada cabang".
+
+`prisma` dan `@prisma/client` ada di dependencies (bukan devDependencies) agar tetap terpasang dengan `pnpm install --prod` di server.
+
+Seed: password di `.env` ditulis di antara tanda kutip satu (tanpa kutip, bagian sesudah `#` terpotong); seed menampilkan panjang password yang terbaca. Bila semua akun Super Admin nonaktif, seed berhenti dan menyuruh mengaktifkan yang lama (tidak membuat akun kedua). Data karyawan SUPERADMIN yang tertinggal tanpa akun dipakai ulang.
 
 Diuji 2026-12-06 di database kosong sementara: migrate deploy berhasil, struktur = schema.prisma (0 selisih), seed membuat 8 peran + 1 Super Admin, login berhasil, seed kedua tidak menimpa password; database sementara dihapus. Tabel tarif baseline sama persis dengan laptop. Seluruh tes backend lulus (2.123).
 
@@ -4385,4 +4393,4 @@ Kode item Dashboard Keuangan (101313, 101271, 101312) berasal dari Accurate lama
 
 ### Trade-Off
 
-Riwayat perubahan per tanggal tidak lagi terlihat di folder migration aktif; tetap tersimpan di prisma/migrations-arsip/ dan riwayat git.
+Riwayat perubahan per tanggal tidak lagi terlihat di folder migration; tetap tersimpan di riwayat git (sebelum commit 127dbec).

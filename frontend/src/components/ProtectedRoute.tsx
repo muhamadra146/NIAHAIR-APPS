@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/lib/toast";
 import type { UserRole } from "@/types/auth";
+import { isAllowedWithoutBranch } from "@/features/auth/branchSetup";
 
 export const FORBIDDEN_MESSAGE = "Anda tidak punya akses ke halaman itu";
 
@@ -33,8 +34,13 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
     return <ForbiddenRedirect />;
   }
 
-  // No branches at all → must stay on /branch-select (shows "contact admin" screen)
-  if (user.branches.length === 0 && location.pathname !== "/branch-select") {
+  // No branches at all → must stay on /branch-select (shows "contact admin" screen).
+  // Instalasi baru: Super Admin & Owner tetap boleh ke Pengaturan & Akun Saya untuk membuat cabang (EMP-035).
+  if (
+    user.branches.length === 0 &&
+    location.pathname !== "/branch-select" &&
+    !isAllowedWithoutBranch(user, location.pathname)
+  ) {
     return <Navigate to="/branch-select" replace />;
   }
 

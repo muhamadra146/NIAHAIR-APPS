@@ -1,19 +1,19 @@
 -- Baseline database NIAHAIR ERP (6 Desember 2026, disetujui owner).
 --
--- Menggantikan 116 migration lama (sekarang di prisma/migrations-arsip/). Riwayat lama tidak bisa
--- membangun database kosong: 5 migration berurutan salah (nama folder) dan ada kolom yang dulu dibuat
--- lewat "db push" tanpa migration. Isi bagian struktur = schema.prisma 6 Des 2026, dibuat dengan
--- "prisma migrate diff --from-empty --to-schema-datamodel" (database laptop uji: 0 selisih dengan schema).
+-- Menggantikan 116 migration lama (riwayatnya di git sebelum commit 127dbec; alasan: ADR-103).
+-- Riwayat lama tidak bisa membangun database kosong: 5 migration berurutan salah (nama folder) dan ada
+-- kolom yang dulu dibuat lewat "db push" tanpa migration. Isi bagian struktur = schema.prisma 6 Des 2026,
+-- dibuat dengan "prisma migrate diff --from-empty --to-schema-datamodel" (database laptop uji: 0 selisih).
+-- Baris CREATE SCHEMA "public" dibuang: skema public selalu ada, dan perintah itu butuh hak CREATE pada
+-- database sehingga gagal bila user aplikasi bukan pemilik database.
 --
--- Database baru (server):    npx prisma migrate deploy  →  pnpm seed
--- Database lama (laptop uji): npx prisma migrate resolve --applied 20261206000000_baseline   (struktur sudah sama, tidak dijalankan ulang)
+-- Database baru (server):    pnpm exec prisma migrate deploy  →  pnpm seed
+-- Database lama (laptop uji, atau hasil pulih backup sebelum 6 Des 2026):
+--   pnpm exec prisma migrate resolve --applied 20261206000000_baseline   (struktur sudah sama, tidak dijalankan ulang)
 
 -- ═════════════════════════════════════════════════════════════════════════════
 -- STRUKTUR
 -- ═════════════════════════════════════════════════════════════════════════════
-
--- CreateSchema
-CREATE SCHEMA IF NOT EXISTS "public";
 
 -- CreateEnum
 CREATE TYPE "Gender" AS ENUM ('MALE', 'FEMALE');

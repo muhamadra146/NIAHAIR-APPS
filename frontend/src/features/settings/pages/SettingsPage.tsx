@@ -1,4 +1,6 @@
 ﻿import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { NoBranchSetupBanner } from "@/features/auth/components/NoBranchSetupBanner";
 import { toast } from "sonner";
 import { Plus, Search, Users, RefreshCw, Loader2 } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
@@ -1092,10 +1094,16 @@ const TABS = [
 ] as const;
 
 export function SettingsPage() {
-  const [tab, setTab] = useState<string>("employees");
+  // ?tab=branches dll. membuka tab langsung (mis. dari layar "belum ada cabang")
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<string>(() => {
+    const t = params.get("tab");
+    return TABS.some((x) => x.value === t) ? (t as string) : "employees";
+  });
 
   return (
     <PageContainer title="Pengaturan" subtitle="Kelola karyawan, pengguna, cabang, dan konfigurasi">
+      <NoBranchSetupBanner />
       <Tabs value={tab} onValueChange={setTab} orientation="vertical" className="mt-6">
         {/* â"€â"€ Mobile: native select â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€ */}
         <div className="md:hidden mb-4">

@@ -29,12 +29,14 @@ const ENV_KEYS = {
   username: "SEED_SUPER_ADMIN_USERNAME",
 };
 
-// Aturan sama dengan pembuatan akun di aplikasi (user.validation createUserSchema)
+// Aturan sama dengan pembuatan akun di aplikasi (user.validation createUserSchema):
+// email huruf kecil tanpa spasi; username hanya dipangkas spasinya — login dengan username peka
+// huruf besar/kecil (auth.repository findUserByUsername), jadi disimpan persis seperti yang ditulis.
 const SuperAdminEnvSchema = object({
   email:    pipe(string(), trim(), toLowerCase(), email(`${ENV_KEYS.email}: format email tidak valid`)),
   password: pipe(string(), minLength(6, `${ENV_KEYS.password}: password minimal 6 karakter`)),
   name:     pipe(string(), trim(), minLength(1, `${ENV_KEYS.name}: nama wajib diisi`)),
-  username: optional(pipe(string(), trim(), toLowerCase(), minLength(3, `${ENV_KEYS.username}: username minimal 3 karakter`))),
+  username: optional(pipe(string(), trim(), minLength(3, `${ENV_KEYS.username}: username minimal 3 karakter`))),
 });
 
 /**

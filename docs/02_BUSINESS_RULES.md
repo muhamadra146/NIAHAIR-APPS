@@ -5060,6 +5060,7 @@ Email login (akun user) **sama dengan** email di data karyawan (keputusan user 2
 - **Super Admin dan Owner** dapat mengelola: User (buat, ubah, reset password, nonaktifkan, hapus), Metode Pembayaran & Akun Kas, GL Akun (sinkron & penggunaan), Antrian Sync, serta tombol Sync master dari Accurate (pelanggan, item, satuan, stok).
 - **Akun Super Admin hanya dikelola Super Admin**: Owner tidak bisa membuat akun Super Admin, menaikkan user menjadi Super Admin, atau mengubah / mereset / menonaktifkan / menghapus akun Super Admin.
 - Tetap khusus Super Admin: perbaikan nomor pelanggan, debug item Accurate, tutup / buka periode stok.
+- **Instalasi baru (belum ada cabang sama sekali)** (keputusan owner 2026-12-06): Super Admin dan Owner tetap bisa membuka **Pengaturan** dan **Akun Saya** untuk membuat / sinkron cabang dari Accurate, lalu menekan **Muat Ulang Daftar Cabang** untuk mulai memakai aplikasi. Halaman lain dan peran lain menampilkan layar "belum ada cabang" sampai cabang tersedia (ADR-103).
 
 ---
 

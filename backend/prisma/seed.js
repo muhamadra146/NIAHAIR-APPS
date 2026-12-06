@@ -1,12 +1,14 @@
-// Isi awal database baru (jalankan sesudah `npx prisma migrate deploy`):  pnpm seed
+// Isi awal database baru (jalankan sesudah `pnpm exec prisma migrate deploy`):  pnpm seed
 //
 // Hanya data tetap (21_PROJECT_CONVENTIONS 5.15) dan aman dijalankan berulang (idempotent):
 //   1. 8 peran login (Super Admin, Owner, Manager, Cashier, Staff Operasional, Inventory, Office, Finance).
 //   2. Akun Super Admin pertama dari .env: SEED_SUPER_ADMIN_EMAIL, SEED_SUPER_ADMIN_PASSWORD
 //      (+ opsional SEED_SUPER_ADMIN_NAME, SEED_SUPER_ADMIN_USERNAME). Tidak ada password tertulis di kode.
-//      Hanya dibuat bila BELUM ada akun Super Admin — akun yang sudah ada tidak diubah, password tidak ditimpa.
-// Jabatan lain, cabang, gudang, dan pengaturan diisi owner lewat aplikasi (keputusan production no. 11 & 12).
-// Data bawaan lain (jabatan OWNER, shift, divisi, pengaturan, tarif PPh 21) sudah dibuat oleh migration.
+//      Hanya dibuat bila BELUM ada akun Super Admin aktif — akun yang sudah ada tidak diubah, password tidak ditimpa.
+//      Data karyawan SUPERADMIN yang tertinggal tanpa akun (akun pernah dihapus) dipakai ulang.
+// Jabatan lain, cabang, gudang, shift, divisi, dan pengaturan lain diisi owner lewat aplikasi
+// (keputusan production no. 11 & 12). Jabatan OWNER, 4 pengaturan sistem, dan tarif PPh 21 sudah
+// dibuat oleh migration baseline (ADR-103).
 require("dotenv").config({ quiet: true });
 
 const bcrypt = require("bcryptjs");
@@ -14,6 +16,9 @@ const prisma = require("../src/config/prisma");
 const { USER_ROLE_SEED, SUPER_ADMIN_EMPLOYEE, readSuperAdminSeedEnv } = require("../src/common/utils/seedSuperAdmin");
 
 const SALT_ROUNDS = 12; // sama dengan user.service
+
+/** Kesalahan isian / kondisi yang sudah dijelaskan — cukup pesannya, tanpa jejak program */
+class SeedError extends Error {}
 
 async function seedUserRoles() {
   const roles = {};
@@ -30,42 +35,52 @@ async function seedUserRoles() {
 }
 
 async function seedSuperAdmin(superAdminRole) {
-  const existing = await prisma.user.findFirst({
+  const admins = await prisma.user.findMany({
     where:  { userRoleId: superAdminRole.id },
-    select: { email: true },
+    select: { email: true, isActive: true },
   });
-  if (existing) {
-    console.log(`Akun Super Admin sudah ada (${existing.email}) — tidak diubah.`);
+  const aktif = admins.filter((u) => u.isActive);
+  if (aktif.length) {
+    console.log(`Akun Super Admin sudah ada (${aktif.map((u) => u.email).join(", ")}) — tidak diubah.`);
     return;
   }
+  if (admins.length) {
+    // Semua akun Super Admin nonaktif: jangan buat akun kedua diam-diam, aktifkan yang lama.
+    throw new SeedError(
+      `Akun Super Admin ada tapi nonaktif (${admins.map((u) => u.email).join(", ")}). ` +
+      `Aktifkan lewat database: UPDATE users SET "isActive" = true WHERE email = '<email>';`
+    );
+  }
 
-  const cfg = readSuperAdminSeedEnv(process.env);
+  let cfg;
+  try { cfg = readSuperAdminSeedEnv(process.env); } catch (e) { throw new SeedError(e.message); }
 
   const jobRole = await prisma.employeeRole.findUnique({ where: { code: SUPER_ADMIN_EMPLOYEE.jobRoleCode } });
-  if (!jobRole) throw new Error(`Jabatan ${SUPER_ADMIN_EMPLOYEE.jobRoleCode} belum ada. Jalankan "npx prisma migrate deploy" dulu.`);
+  if (!jobRole) throw new SeedError(`Jabatan ${SUPER_ADMIN_EMPLOYEE.jobRoleCode} belum ada. Jalankan "pnpm exec prisma migrate deploy" dulu.`);
 
-  // Email login = email karyawan (EMP-034); keduanya harus belum dipakai
-  const [userEmail, empEmail, empCode, username] = await Promise.all([
+  // Data karyawan SUPERADMIN tertinggal tanpa akun (akun pernah dihapus) → dipakai ulang
+  const leftover = await prisma.employee.findUnique({
+    where:  { employeeCode: SUPER_ADMIN_EMPLOYEE.code },
+    select: { id: true, user: { select: { id: true } } },
+  });
+  if (leftover?.user) throw new SeedError(`Kode karyawan ${SUPER_ADMIN_EMPLOYEE.code} sudah dipakai akun lain.`);
+
+  // Email login = email karyawan (EMP-034); keduanya harus belum dipakai orang lain
+  const notLeftover = leftover ? { NOT: { id: leftover.id } } : {};
+  const [userEmail, empEmail, username] = await Promise.all([
     prisma.user.findFirst({ where: { email: { equals: cfg.email, mode: "insensitive" } }, select: { id: true } }),
-    prisma.employee.findFirst({ where: { email: { equals: cfg.email, mode: "insensitive" } }, select: { id: true } }),
-    prisma.employee.findUnique({ where: { employeeCode: SUPER_ADMIN_EMPLOYEE.code }, select: { id: true } }),
+    prisma.employee.findFirst({ where: { email: { equals: cfg.email, mode: "insensitive" }, ...notLeftover }, select: { id: true } }),
     cfg.username ? prisma.user.findFirst({ where: { username: { equals: cfg.username, mode: "insensitive" } }, select: { id: true } }) : null,
   ]);
-  if (userEmail || empEmail) throw new Error(`Email ${cfg.email} sudah dipakai akun / karyawan lain.`);
-  if (empCode) throw new Error(`Kode karyawan ${SUPER_ADMIN_EMPLOYEE.code} sudah dipakai.`);
-  if (username) throw new Error(`Username ${cfg.username} sudah dipakai.`);
+  if (userEmail || empEmail) throw new SeedError(`Email ${cfg.email} sudah dipakai akun / karyawan lain.`);
+  if (username) throw new SeedError(`Username ${cfg.username} sudah dipakai.`);
 
   const passwordHash = await bcrypt.hash(cfg.password, SALT_ROUNDS);
   await prisma.$transaction(async (tx) => {
-    const employee = await tx.employee.create({
-      data: {
-        roleId:            jobRole.id,
-        employeeCode:      SUPER_ADMIN_EMPLOYEE.code,
-        name:              cfg.name,
-        email:             cfg.email,
-        commissionEnabled: false,
-      },
-    });
+    const data = { roleId: jobRole.id, name: cfg.name, email: cfg.email, commissionEnabled: false, isActive: true };
+    const employee = leftover
+      ? await tx.employee.update({ where: { id: leftover.id }, data })
+      : await tx.employee.create({ data: { ...data, employeeCode: SUPER_ADMIN_EMPLOYEE.code } });
     await tx.user.create({
       data: {
         userRoleId: superAdminRole.id,
@@ -76,7 +91,9 @@ async function seedSuperAdmin(superAdminRole) {
       },
     });
   });
-  console.log(`Akun Super Admin dibuat: ${cfg.email}. Hapus SEED_SUPER_ADMIN_PASSWORD dari .env server sesudah berhasil login.`);
+  const login = cfg.username ? `${cfg.email} atau username ${cfg.username}` : cfg.email;
+  console.log(`Akun Super Admin dibuat${leftover ? " (data karyawan SUPERADMIN lama dipakai ulang)" : ""}: login dengan ${login}.`);
+  console.log(`Password terbaca ${cfg.password.length} karakter. Hapus SEED_SUPER_ADMIN_PASSWORD dari .env server sesudah berhasil login.`);
 }
 
 async function main() {
@@ -88,7 +105,9 @@ async function main() {
 
 main()
   .catch((error) => {
-    console.error("Gagal:", error.message);
+    // Kesalahan isian cukup pesannya; kesalahan lain (koneksi, database) ditampilkan lengkap dengan kode Prisma
+    if (error instanceof SeedError) console.error("Gagal:", error.message);
+    else console.error("Gagal (kesalahan tak terduga):", error.code ? `[${error.code}]` : "", error);
     process.exitCode = 1;
   })
   .finally(() => prisma.$disconnect());

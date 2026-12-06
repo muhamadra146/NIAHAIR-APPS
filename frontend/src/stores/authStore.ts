@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { AuthUser } from "@/types/auth";
+import type { AuthUser, Branch } from "@/types/auth";
 
 interface AuthStore {
   user:         AuthUser | null;
@@ -12,6 +12,8 @@ interface AuthStore {
   logout:          () => void;
   setTokens:       (token: string, refreshToken: string) => void;
   setBranch:       (branchId: string) => void;
+  /** Perbarui daftar cabang di sesi (mis. sesudah cabang pertama dibuat di instalasi baru) */
+  setBranches:     (branches: Branch[]) => void;
 }
 
 export const useAuthStore = create<AuthStore>()(
@@ -29,6 +31,8 @@ export const useAuthStore = create<AuthStore>()(
       setTokens: (token, refreshToken) => set({ token, refreshToken }),
 
       setBranch: (branchId) => set({ branchId }),
+
+      setBranches: (branches) => set((s) => (s.user ? { user: { ...s.user, branches } } : {})),
     }),
     {
       name: "niahair-auth",
