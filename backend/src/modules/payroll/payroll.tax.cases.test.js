@@ -7,11 +7,9 @@ const path = require('path');
 const tax  = require('./payroll.tax');
 const { computeEmployerBpjs } = require('./payroll.calc');
 
-const seedSql = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261106_pph21_setup/migration.sql'), 'utf8');
-const [pasal17Brackets, terA, terB] = [...seedSql.matchAll(/'(\[\{"upTo".*?\])'/g)].map((m) => JSON.parse(m[1]));
-// TER C: koreksi baris 30 (migration 20261107_fix_ter_c_row30) menggantikan isi seed
-const fixSql = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261107_fix_ter_c_row30/migration.sql'), 'utf8');
-const terC = JSON.parse(fixSql.match(/'(\[\{"upTo".*?\])'/)[1]);
+// Tarif dari migration baseline (TER C baris 30 sudah terkoreksi, asal 20261107_fix_ter_c_row30)
+const seedSql = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261206000000_baseline/migration.sql'), 'utf8');
+const [pasal17Brackets, terA, terB, terC] = [...seedSql.matchAll(/'(\[\{"upTo".*?\])'/g)].map((m) => JSON.parse(m[1]));
 const SETTING = {
   year: 2024, ptkpSelf: '54000000', ptkpMarried: '4500000', ptkpDependent: '4500000', maxDependents: 3,
   positionCostPercent: '5', positionCostMonthlyMax: '500000', pasal17Brackets, terA, terB, terC,

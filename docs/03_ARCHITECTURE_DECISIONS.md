@@ -4328,3 +4328,61 @@ Mengganti password tidak membuka backup lama; backup lama tetap memerlukan passw
 Server memerlukan program PostgreSQL client (pg_dump, pg_restore, psql) dengan versi yang sama atau lebih baru dari database.
 
 Pengguna database untuk uji pemulihan perlu hak membuat database (CREATEDB).
+
+---
+
+# ADR-103
+
+## Migration Baseline & Isi Awal Database Baru
+
+### Status
+
+ACCEPTED (keputusan owner 2026-12-06, persiapan server production).
+
+### Context
+
+Server production memakai database baru yang kosong (rencana production no. 3). Diuji di database kosong sementara: 116 migration lama gagal di tengah jalan.
+
+1. Lima pasang migration berurutan salah, karena Prisma mengurutkan migration menurut nama folder (mis. `20260610_add_payroll_attendance_loan_homeservice` dijalankan sebelum `20260610_add_shifts_staff_schedules` yang membuat tabelnya).
+
+2. Ada kolom yang dulu dibuat lewat `prisma db push` tanpa migration (mis. `commission_rules.coloristCondition`).
+
+Di laptop uji tidak ketahuan karena database dibangun bertahap; strukturnya sama persis dengan schema.prisma (0 selisih).
+
+Skrip isi awal (prisma/seed.js) juga tidak cocok dengan schema (akun tanpa data karyawan, kolom `name` sudah tidak ada) dan berisi password "123456". Peran login selain Super Admin tidak dibuat di mana pun.
+
+### Decision
+
+1. Satu migration baru `prisma/migrations/20261206000000_baseline` = seluruh struktur schema.prisma (dibuat dengan `prisma migrate diff --from-empty --to-schema-datamodel`) ditambah data sistem bawaan yang disalin dari migration lama: jabatan OWNER, 4 pengaturan (kode item Dashboard Keuangan FIN-039, batas upah JKP PAY-039), tarif PPh 21 tahun 2024 termasuk koreksi TER C baris 30.
+
+2. Shift dan divisi contoh tidak ikut: di server pengaturan mulai kosong (rencana production no. 12).
+
+3. 116 migration lama dipindah ke `prisma/migrations-arsip/` (tidak dibaca Prisma).
+
+4. Database yang sudah ada (laptop uji): `npx prisma migrate resolve --applied 20261206000000_baseline`. Struktur dan data tidak berubah; riwayat lama di `_prisma_migrations` dibiarkan (diuji: status "up to date", deploy tidak menjalankan apa pun).
+
+5. `pnpm seed` (prisma/seed.js, idempotent): 8 peran login, lalu akun Super Admin pertama dari `.env` (`SEED_SUPER_ADMIN_EMAIL`, `SEED_SUPER_ADMIN_PASSWORD`, opsional `SEED_SUPER_ADMIN_NAME`, `SEED_SUPER_ADMIN_USERNAME`) bila belum ada akun Super Admin. Data karyawannya: kode `SUPERADMIN`, jabatan OWNER, komisi nonaktif (pola migration 20260606_user_identity_cleanup). Akun yang sudah ada tidak diubah.
+
+Urutan di server baru: `npx prisma migrate deploy` → `pnpm seed`.
+
+Diuji 2026-12-06 di database kosong sementara: migrate deploy berhasil, struktur = schema.prisma (0 selisih), seed membuat 8 peran + 1 Super Admin, login berhasil, seed kedua tidak menimpa password; database sementara dihapus. Tabel tarif baseline sama persis dengan laptop. Seluruh tes backend lulus (2.123).
+
+Kode: backend/prisma/migrations/20261206000000_baseline, backend/prisma/seed.js, backend/src/common/utils/seedSuperAdmin.js.
+
+### Alternatives
+
+Memperbaiki migration lama satu per satu (mengganti nama folder, menambah kolom yang hilang).
+
+Tidak dipilih: mengubah nama atau isi migration yang sudah tercatat di database laptop membuat riwayatnya tidak cocok, dan masalah berikutnya baru ketahuan satu per satu.
+
+### Consequences
+
+Migration baru sesudah ini dibuat seperti biasa (`prisma migrate dev`) di atas baseline.
+
+Jangan memakai `prisma db push` untuk mengubah struktur: semua perubahan lewat migration, agar database baru selalu bisa dibangun dari nol.
+
+Kode item Dashboard Keuangan (101313, 101271, 101312) berasal dari Accurate lama; dicek ulang setelah pindah ke Accurate baru.
+
+### Trade-Off
+
+Riwayat perubahan per tanggal tidak lagi terlihat di folder migration aktif; tetap tersimpan di prisma/migrations-arsip/ dan riwayat git.
