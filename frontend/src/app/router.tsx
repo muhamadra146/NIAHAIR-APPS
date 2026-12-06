@@ -6,6 +6,7 @@ import { LoginPage }           from "@/features/auth/pages/LoginPage";
 import { ForgotPasswordPage }  from "@/features/auth/pages/ForgotPasswordPage";
 import { ResetPasswordPage }   from "@/features/auth/pages/ResetPasswordPage";
 import { BranchSelectorPage }  from "@/features/auth/pages/BranchSelectorPage";
+import { MyAccountPage }       from "@/features/auth/pages/MyAccountPage";
 import { DashboardPage } from "@/features/dashboard/pages/DashboardPage";
 import { CustomerListPage } from "@/features/customer/pages/CustomerListPage";
 import { CustomerDetailPage } from "@/features/customer/pages/CustomerDetailPage";
@@ -85,6 +86,8 @@ export const router = createBrowserRouter([
 
           // ── ALL ROLES ────────────────────────────────────────────────
           { path: "/dashboard",   element: <DashboardPage /> },
+          // Akun Saya: info akun + ganti password sendiri, semua role (EMP-038)
+          { path: "/akun-saya",   element: <MyAccountPage /> },
           // Pengajuan: Cuti/Izin/Sakit + Koreksi Jam Kerja dalam satu halaman (semua role)
           { path: "/pengajuan",   element: <PengajuanPage /> },
           // Alamat lama → tab yang sesuai di halaman Pengajuan

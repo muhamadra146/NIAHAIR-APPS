@@ -6,6 +6,7 @@ import { sidebarNav } from "@/layouts/config/sidebarNav";
 import { Button } from "@/components/ui/button";
 import logoSrc from "@/assets/logo-niahair.png";
 import { NotificationBell } from "@/features/notification/NotificationBell";
+import { myProfilePath } from "@/features/auth/changePassword";
 
 function usePageTitle() {
   const { pathname } = useLocation();
@@ -83,21 +84,16 @@ export function Header() {
       {/* Notifikasi (lonceng) */}
       <NotificationBell />
 
-      {/* Right: user — click to open profile */}
-      {user?.employee?.id ? (
+      {/* Right: user — profil karyawan sendiri, atau Akun Saya untuk peran tanpa akses halaman karyawan (EMP-038) */}
+      {user && (
         <Link
-          to={`/employees/${user.employee.id}`}
+          to={myProfilePath(user)}
           className="flex items-center gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-slate-100"
-          title="Lihat profil saya"
+          title="Akun saya & ganti password"
         >
           <span className="hidden text-sm text-muted-foreground lg:block">{displayName}</span>
           <UserAvatar name={displayName} />
         </Link>
-      ) : (
-        <div className="flex items-center gap-2">
-          <span className="hidden text-sm text-muted-foreground lg:block">{displayName}</span>
-          <UserAvatar name={displayName} />
-        </div>
       )}
     </header>
   );

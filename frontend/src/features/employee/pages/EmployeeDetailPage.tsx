@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
 import {
   ChevronLeft, Pencil, Plus, Check, Phone, Mail, MapPin,
   Calendar, FileText, ShieldCheck, Banknote, Building2,
-  AlertCircle, User, CreditCard, Lock, Eye, EyeOff,
+  AlertCircle, User, CreditCard, Lock,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
@@ -13,14 +12,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { api } from "@/lib/axios";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores/authStore";
 import { isFullAccess } from "@/lib/access";
-import type { ApiResponse } from "@/types/api";
+import { ChangePasswordCard } from "@/features/auth/components/ChangePasswordCard";
 import {
   useEmployee,
   useUpdateEmployee,
@@ -42,14 +38,6 @@ import { branchesChanged, canEditBranchAccess, isPdfUrl, toUpdateEmployeeInput, 
 // Edit profil karyawan — sama dengan backend employee.route EMPLOYEE_WRITE_ROLES
 // (EMP-036, keputusan owner 2026-12-04: Office hanya lihat, Finance boleh menulis)
 const EMPLOYEE_WRITE_ROLES: string[] = ["SUPER_ADMIN", "OWNER", "MANAGER", "FINANCE"];
-
-async function changeMyPassword(currentPassword: string, newPassword: string) {
-  const { data } = await api.patch<ApiResponse<{ message: string }>>("/users/me/password", {
-    currentPassword,
-    newPassword,
-  });
-  return data.data;
-}
 
 // Setting Gaji hanya untuk SUPER_ADMIN, OWNER, FINANCE (sama dengan backend salary.route)
 const SALARY_ROLES: string[] = ["SUPER_ADMIN", "OWNER", "FINANCE"];
@@ -117,12 +105,6 @@ export function EmployeeDetailPage() {
     }
   }
 
-  const changePasswordMutation = useMutation({
-    mutationFn: ({ current, next }: { current: string; next: string }) =>
-      changeMyPassword(current, next),
-    onSuccess: () => toast.success("Password berhasil diubah"),
-    onError: (err: Error) => toast.error(err.message),
-  });
 
   const createSsMutation = useCreateSalarySetting(id!);
   const updateSsMutation = useUpdateSalarySetting(id!, editSs?.id ?? "");
@@ -492,10 +474,7 @@ export function EmployeeDetailPage() {
 
           {isOwnProfile && (
             <TabsContent value="security" className="mt-4">
-              <ChangePasswordCard
-                isPending={changePasswordMutation.isPending}
-                onSubmit={(current, next) => changePasswordMutation.mutate({ current, next })}
-              />
+              <ChangePasswordCard />
             </TabsContent>
           )}
         </Tabs>
@@ -683,104 +662,3 @@ function SalRow({ label, value, highlight }: { label: string; value: string; hig
   );
 }
 
-function ChangePasswordCard({
-  isPending,
-  onSubmit,
-}: {
-  isPending: boolean;
-  onSubmit: (current: string, next: string) => void;
-}) {
-  const [current, setCurrent]     = useState("");
-  const [next, setNext]           = useState("");
-  const [confirm, setConfirm]     = useState("");
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNext, setShowNext]       = useState(false);
-  const [error, setError]         = useState<string | null>(null);
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (next.length < 6) { setError("Password baru minimal 6 karakter"); return; }
-    if (next !== confirm)  { setError("Konfirmasi password tidak cocok"); return; }
-    onSubmit(current, next);
-    setCurrent(""); setNext(""); setConfirm("");
-  }
-
-  return (
-    <Card>
-      <CardHeader className="pb-2 pt-4">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-          <Lock className="h-4 w-4" />
-          Ganti Password
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="pb-5">
-        <form onSubmit={handleSubmit} className="space-y-4 max-w-sm">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Password Lama</Label>
-            <div className="relative">
-              <Input
-                type={showCurrent ? "text" : "password"}
-                value={current}
-                onChange={(e) => setCurrent(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="current-password"
-                required
-                className="pr-9"
-              />
-              <button
-                type="button"
-                onClick={() => setShowCurrent((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                {showCurrent ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs">Password Baru</Label>
-            <div className="relative">
-              <Input
-                type={showNext ? "text" : "password"}
-                value={next}
-                onChange={(e) => setNext(e.target.value)}
-                placeholder="Min. 6 karakter"
-                autoComplete="new-password"
-                required
-                className="pr-9"
-              />
-              <button
-                type="button"
-                onClick={() => setShowNext((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                {showNext ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs">Konfirmasi Password Baru</Label>
-            <Input
-              type="password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              placeholder="Ulangi password baru"
-              autoComplete="new-password"
-              required
-            />
-          </div>
-
-          {error && (
-            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>
-          )}
-
-          <Button type="submit" size="sm" disabled={isPending || !current || !next || !confirm}>
-            {isPending ? "Menyimpan…" : "Simpan Password"}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
-  );
-}

@@ -3411,6 +3411,16 @@ Reference tetap mengarah ke transaksi asal.
 
 Retur penjualan (FIN-042): barang / bahan baku yang dikembalikan masuk ke gudang asal penjualan (gudang gerakan SALE baris invoice), referenceType `SALES_RETURN`, harga pokok = harga pokok penjualannya. Batal retur membuat gerakan RETURN kebalikannya. Stok boleh minus seperti gerakan SALE.
 
+Label di tab **Mutasi** (keputusan owner 2026-12-06, no. 30f) dibedakan menurut asal dokumen. Ini hanya tampilan; tipe gerakan tetap `RETURN`.
+
+| Asal (referenceType) | Label |
+|---|---|
+| `SALES_RETURN` masuk / keluar | Retur Penjualan / Batal Retur Penjualan |
+| `INVOICE` | Batal Penjualan (barang invoice kembali ke stok saat invoice diubah, dibatalkan, atau dihapus) |
+| `TREATMENT` | Batal Pemakaian (bahan baku treatment kembali ke stok) |
+| `PURCHASE_RETURN`, dokumen `PR-…` | Retur Pembelian |
+| `PURCHASE_RETURN`, faktur `PI-…` | Batal Pembelian (faktur pembelian dibatalkan atau dihapus) |
+
 ---
 
 # INV-024
@@ -5078,6 +5088,20 @@ Email login (akun user) **sama dengan** email di data karyawan (keputusan user 2
 - **Akun login tidak dibuat otomatis** — dibuat satu per satu di Pengaturan → User. File KTP / kontrak diunggah per karyawan.
 - Setting gaji: sel kosong memakai nilai bawaan yang sama dengan form Setting Gaji. Angka boleh ditulis "Rp 1.500.000" atau "3,7".
 - Maksimal 500 baris sekali impor. NIK yang tersimpan sebagai angka di Excel (digit terakhir bisa berubah) ditolak sebelum dikirim.
+
+---
+
+# EMP-038
+## Ganti Password Sendiri
+
+(Keputusan owner 2026-12-06, rencana production no. 30e.)
+
+- **Semua peran** bisa mengganti password sendiri: isi **Password Lama**, **Password Baru** (minimal 6 karakter), dan **Konfirmasi Password Baru**, lalu **Simpan Password**.
+- Tempatnya: tekan nama / avatar di pojok kanan atas.
+  - Super Admin, Owner, Manager, Office, Finance → profil karyawan sendiri, tab **Keamanan**.
+  - Kasir, Staf Operasional, Inventory, dan akun tanpa data karyawan → halaman **Akun Saya** (data akun hanya dilihat + ganti password).
+- Password lama salah → ditolak dengan pesan "Password lama tidak sesuai" (HTTP 422, bukan 401) dan user **tetap login**.
+- Tetap berlaku: lupa password lewat **Lupa password?** di halaman masuk; reset password oleh Super Admin / Owner (EMP-035).
 
 ---
 

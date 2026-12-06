@@ -155,7 +155,9 @@ const changeOwnPassword = async (id, { currentPassword, newPassword }) => {
   if (!user) throw new AppError("User tidak ditemukan", StatusCodes.NOT_FOUND);
 
   const match = await bcrypt.compare(currentPassword, user.passwordHash);
-  if (!match) throw new AppError("Password lama tidak sesuai", StatusCodes.UNAUTHORIZED);
+  // 422, bukan 401: user sudah login, ini salah isi form. 401 dibaca frontend sebagai sesi habis
+  // → refresh token → user dikeluarkan ke halaman login (EMP-038).
+  if (!match) throw new AppError("Password lama tidak sesuai", StatusCodes.UNPROCESSABLE_ENTITY);
 
   const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
   await updatePassword(id, passwordHash);

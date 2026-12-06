@@ -25,6 +25,7 @@ import {
 } from "../hooks";
 import { useWarehouses } from "@/features/settings/hooks";
 import type { InventoryBalance, CreateOpeningBalanceInput, OpeningBalanceItemInput } from "../types";
+import { movementLabel } from "../movementLabel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import type { SelectOption } from "@/components/ui/simple-select";
@@ -68,19 +69,6 @@ const MOVEMENT_TYPE_TABS = [
   { key: "IN",  label: "Masuk" },
   { key: "OUT", label: "Keluar" },
 ] as const;
-
-const MOVEMENT_LABEL: Record<string, string> = {
-  PURCHASE:        "Pembelian",
-  SALE:            "Penjualan",
-  SERVICE_USAGE:   "Pemakaian",
-  PRODUCTION:      "Produksi",
-  TRANSFER_IN:     "Transfer Masuk",
-  TRANSFER_OUT:    "Transfer Keluar",
-  ADJUSTMENT:      "Penyesuaian",
-  OPENING_BALANCE: "Saldo Awal",
-  RETURN:          "Retur Pembelian",
-  SYNC:            "Sinkronisasi",
-};
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
@@ -670,7 +658,7 @@ function MovementsTab({ branchId, showAllBranches = false }: { branchId?: string
                     m.inventory.item.itemCode ?? "",
                     ...(showAllBranches ? [m.inventory.warehouse.branch?.name ?? ""] : []),
                     m.inventory.warehouse.name,
-                    MOVEMENT_LABEL[m.movementType] ?? m.movementType,
+                    movementLabel(m),
                     Math.abs(Number(m.qtyChange)),
                     Number(m.qtyBefore),
                     Number(m.qtyAfter),
@@ -731,7 +719,7 @@ function MovementsTab({ branchId, showAllBranches = false }: { branchId?: string
                       <td className="px-4 py-3">
                         <Badge variant="outline" className={`text-xs gap-1 ${isIn ? "text-green-600 border-green-300" : "text-red-600 border-red-300"}`}>
                           {isIn ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
-                          {MOVEMENT_LABEL[m.movementType] ?? m.movementType}
+                          {movementLabel(m)}
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-right font-semibold">{Math.abs(Number(m.qtyChange)).toLocaleString("id-ID")}</td>
@@ -772,7 +760,7 @@ function MovementsTab({ branchId, showAllBranches = false }: { branchId?: string
                         {isIn ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
                         {Math.abs(Number(m.qtyChange)).toLocaleString("id-ID")}
                       </Badge>
-                      <p className="text-xs text-muted-foreground mt-0.5">{MOVEMENT_LABEL[m.movementType] ?? m.movementType}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{movementLabel(m)}</p>
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">

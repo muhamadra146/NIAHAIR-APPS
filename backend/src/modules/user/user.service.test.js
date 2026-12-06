@@ -168,11 +168,13 @@ describe('changeOwnPassword', () => {
       .rejects.toMatchObject({ statusCode: 404 });
   });
 
-  test('throws 401 when current password wrong', async () => {
+  // 422 (bukan 401) agar frontend tidak menganggap sesi habis lalu mengeluarkan user (EMP-038)
+  test('throws 422 when current password wrong', async () => {
     repo.findByIdWithPassword.mockResolvedValue(USER);
     bcrypt.compare.mockResolvedValue(false);
     await expect(svc.changeOwnPassword('u1', { currentPassword: 'wrong', newPassword: 'new' }))
-      .rejects.toMatchObject({ statusCode: 401 });
+      .rejects.toMatchObject({ statusCode: 422, message: 'Password lama tidak sesuai' });
+    expect(repo.updatePassword).not.toHaveBeenCalled();
   });
 
   test('updates password when current is correct', async () => {
