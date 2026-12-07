@@ -31,6 +31,7 @@ const hashToken = (token) =>
  */
 const signAccessToken = (payload) =>
   jwt.sign(payload, process.env.JWT_SECRET, {
+    algorithm: "HS256",
     expiresIn: process.env.JWT_EXPIRES_IN || "7d",
   });
 
@@ -192,7 +193,7 @@ const forgotPassword = async ({ email }) => {
   const resetToken = jwt.sign(
     { sub: user.id, type: "password_reset" },
     secret,
-    { expiresIn: "1h" },
+    { algorithm: "HS256", expiresIn: "1h" },
   );
 
   const displayName = user.employee?.name ?? user.email;
@@ -231,7 +232,7 @@ const resetPassword = async ({ token, password }) => {
   // Using passwordHash as part of the secret makes this token self-invalidating after use
   const secret = `${process.env.JWT_SECRET}:${rawUser.passwordHash}`;
   try {
-    jwt.verify(token, secret);
+    jwt.verify(token, secret, { algorithms: ["HS256"] });
   } catch (err) {
     if (err.name === "TokenExpiredError") {
       throw new AppError("Link reset password sudah kadaluarsa. Silakan minta ulang.", StatusCodes.BAD_REQUEST);

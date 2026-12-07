@@ -14,7 +14,7 @@ const authenticate = async (req, res, next) => {
 
   let payload;
   try {
-    payload = jwt.verify(token, process.env.JWT_SECRET);
+    payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
   } catch (err) {
     const message = err.name === "TokenExpiredError" ? "Sesi berakhir, silakan login lagi" : "Token tidak valid";
     return next(new AppError(message, StatusCodes.UNAUTHORIZED));

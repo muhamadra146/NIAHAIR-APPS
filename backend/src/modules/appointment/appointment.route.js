@@ -4,6 +4,7 @@ const authorize     = require("../../middlewares/role.middleware");
 const validate      = require("../../middlewares/validate.middleware");
 const requireBranch = require("../../middlewares/branch.middleware");
 const { ROLES }    = require("../../common/constants/role.constant");
+const { requireRecordBranch, recordBranchLoader } = require("../../common/utils/branchAccess");
 const {
   createAppointmentSchema,
   updateAppointmentSchema,
@@ -23,6 +24,9 @@ const {
 
 const router = Router();
 
+// Isolasi cabang (Model B): peran terkunci-cabang hanya booking di cabangnya.
+const appointmentBranch = requireRecordBranch(recordBranchLoader("appointment"));
+
 // Hak akses mengikuti menu (sidebarNav):
 //   Baca : Booking (POS + OFFICE/FINANCE lihat saja) + Booking Harian / Dashboard staf (STAFF_OPERASIONAL)
 //   Tulis: POS saja — OFFICE, FINANCE & STAFF_OPERASIONAL view-only. INVENTORY tidak punya menu booking.
@@ -30,7 +34,7 @@ const READ_ROLES  = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASHIE
 const WRITE_ROLES = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASHIER];
 
 router.get("/",    authenticate, authorize(...READ_ROLES), getAllController);
-router.get("/:id", authenticate, authorize(...READ_ROLES), getByIdController);
+router.get("/:id", authenticate, authorize(...READ_ROLES), appointmentBranch, getByIdController);
 
 router.post(
   "/",
@@ -45,6 +49,7 @@ router.patch(
   "/:id",
   authenticate,
   authorize(...WRITE_ROLES),
+  appointmentBranch,
   validate(updateAppointmentSchema),
   updateController
 );
@@ -53,6 +58,7 @@ router.delete(
   "/:id",
   authenticate,
   authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER),
+  appointmentBranch,
   deleteController
 );
 
@@ -61,6 +67,7 @@ router.patch(
   "/:id/status",
   authenticate,
   authorize(...WRITE_ROLES),
+  appointmentBranch,
   validate(changeStatusSchema),
   changeStatusController
 );
@@ -69,6 +76,7 @@ router.patch(
   "/:id/reschedule",
   authenticate,
   authorize(...WRITE_ROLES),
+  appointmentBranch,
   validate(rescheduleSchema),
   rescheduleController
 );
@@ -78,6 +86,7 @@ router.patch(
   "/:id/reschedule/:historyId",
   authenticate,
   authorize(...WRITE_ROLES),
+  appointmentBranch,
   validate(rescheduleSchema),
   updateRescheduleController
 );

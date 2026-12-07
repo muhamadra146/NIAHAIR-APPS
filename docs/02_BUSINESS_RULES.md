@@ -7907,6 +7907,15 @@ Master Data menjadi fondasi seluruh transaksi ERP.
 
 ---
 
+## Isolasi Data Operasional Antar-Cabang (Model B)
+
+Keputusan owner 2026-12-07. Data operasional per-cabang — invoice, booking, deposit (DP), pembayaran invoice, pembayaran DP, dan foto booking — hanya boleh diakses sesuai cabang:
+
+- **Melihat & mengakses semua cabang:** SUPER_ADMIN, OWNER, FINANCE.
+- **Hanya cabang keanggotaannya (EmployeeBranch aktif):** MANAGER, CASHIER, STAFF_OPERASIONAL, INVENTORY, OFFICE.
+
+Peran terkunci yang mencoba membuka, mengubah, atau menghapus data cabang lain ditolak (403). Saat membuka daftar, peran terkunci wajib memilih salah satu cabang miliknya (tanpa memilih → diminta memilih cabang). Ditegakkan di backend (bukan hanya UI). Detail teknis di ADR-104.
+
 # CHAPTER 12 SUMMARY
 
 Administration Module merupakan pusat konfigurasi NIAHAIR ERP.

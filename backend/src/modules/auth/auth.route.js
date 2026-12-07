@@ -37,10 +37,19 @@ const forgotLimiter = rateLimit({
   message:          { success: false, message: "Terlalu banyak permintaan reset password. Coba lagi dalam 15 menit." },
 });
 
+// Max 10 percobaan reset-password per 15 menit per IP (token sudah ditandatangani, ini lapis tambahan)
+const resetLimiter = rateLimit({
+  windowMs:         15 * 60 * 1000,
+  max:              10,
+  standardHeaders:  true,
+  legacyHeaders:    false,
+  message:          { success: false, message: "Terlalu banyak percobaan reset password. Coba lagi dalam 15 menit." },
+});
+
 router.post("/login",           loginLimiter,  validate(loginSchema),          loginController);
 router.get("/me",               authenticate,                                   getMeController);
 router.post("/forgot-password", forgotLimiter, validate(forgotPasswordSchema), forgotPasswordController);
-router.post("/reset-password",                 validate(resetPasswordSchema),  resetPasswordController);
+router.post("/reset-password",  resetLimiter,  validate(resetPasswordSchema),  resetPasswordController);
 router.post("/refresh",                        validate(refreshTokenSchema),   refreshTokenController);
 router.post("/logout",                         logoutController);
 

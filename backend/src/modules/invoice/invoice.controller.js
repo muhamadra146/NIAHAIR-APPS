@@ -1,4 +1,5 @@
 const { success, created } = require("../../common/responses/apiResponse");
+const { assertListBranchAccess } = require("../../common/utils/branchAccess");
 const {
   listInvoices,
   getInvoiceById,
@@ -21,6 +22,7 @@ const { generateCommission } = require("../commission/commission.service");
 
 const getAllController = async (req, res, next) => {
   try {
+    await assertListBranchAccess(req.user, req.query.branchId);
     const result = await listInvoices(req.query);
     return success(res, result, "Invoices fetched");
   } catch (err) {
@@ -102,6 +104,7 @@ const generateCommissionController = async (req, res, next) => {
 
 const dailyAssignmentController = async (req, res, next) => {
   try {
+    await assertListBranchAccess(req.user, req.query.branchId);
     const result = await getDailyAssignment({ date: req.query.date, branchId: req.query.branchId });
     return success(res, result, "Daily assignment fetched");
   } catch (err) {
@@ -160,6 +163,7 @@ module.exports = {
 async function jobAssignmentsController(req, res, next) {
   try {
     const { branchId, startDate, endDate } = req.query;
+    await assertListBranchAccess(req.user, branchId);
     const result = await getJobAssignmentInvoices({ branchId, startDate, endDate });
     return success(res, result, "Job assignment invoices fetched");
   } catch (err) {

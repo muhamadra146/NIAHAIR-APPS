@@ -4394,3 +4394,27 @@ Kode item Dashboard Keuangan (101313, 101271, 101312) berasal dari Accurate lama
 ### Trade-Off
 
 Riwayat perubahan per tanggal tidak lagi terlihat di folder migration; tetap tersimpan di riwayat git (sebelum commit 127dbec).
+
+# ADR-104
+
+## Pengerasan Keamanan & Isolasi Data Cabang (2026-12-07)
+
+**Konteks:** Audit keamanan menjelang pindah ke VPS (aplikasi mulai dapat diakses dari jaringan luar, sebelumnya hanya lokal).
+
+**Keputusan:**
+
+1. **Isolasi data operasional antar-cabang (Model B).** Data per-cabang (invoice, booking, DP, pembayaran, pembayaran DP, foto booking) kini ditegakkan di lapis route/controller, bukan hanya saat *create*:
+   - Peran *semua cabang*: SUPER_ADMIN, OWNER, FINANCE.
+   - Peran *terkunci cabang keanggotaan* (EmployeeBranch aktif): MANAGER, CASHIER, STAFF_OPERASIONAL, INVENTORY, OFFICE.
+   - Operasi by-id memakai middleware `requireRecordBranch` (memuat branchId record lalu menolak bila di luar cabang pemanggil); daftar memakai `assertListBranchAccess` (peran terkunci wajib memilih satu cabang miliknya). Helper: `backend/src/common/utils/branchAccess.js`.
+   - Sebelumnya `requireBranch` hanya dipasang saat *create*; baca/ubah/hapus by-id dan daftar tidak mengecek cabang (celah IDOR & kebocoran daftar antar-cabang). Lihat aturan bisnis "Isolasi Data Operasional Antar-Cabang (Model B)".
+
+2. **Pengerasan autentikasi.**
+   - `jwt.verify` dipin ke `algorithms: ["HS256"]` (middleware auth & reset password) untuk mencegah serangan substitusi algoritma.
+   - `POST /auth/reset-password` diberi rate limit (10/15 menit per IP), melengkapi limiter login & forgot-password.
+
+3. **Validasi upload.** `fileFilter` eksplisit ditambahkan pada uploader bukti DP, surat sakit, dan foto Catatan Klien (menolak dini tipe non-gambar/PDF, sebelumnya hanya ditolak setelah seluruh file ter-buffer).
+
+4. **Pembaruan dependensi (CVE).** express 5.3, multer 2.5, nodemailer 10.6, cross-spawn 7.1, override body-parser (backend); axios 1.22, zod 4.6, react-router-dom 7.18.7 (frontend). Sisa advisory hanya pada alat non-runtime (Prisma CLI, PostCSS build-time, ekspor Excel) — menunggu rilis upstream.
+
+**Dampak:** Perilaku API berubah untuk peran terkunci-cabang (menerima 403 saat menyentuh data cabang lain, atau 400 saat membuka daftar tanpa memilih cabang). Frontend sudah selalu mengirim cabang aktif, jadi alur normal tidak terdampak. OWNER / SUPER_ADMIN / FINANCE tetap lintas-cabang. Tidak ada perubahan skema database atau migration.

@@ -4,6 +4,7 @@ const authorize     = require("../../middlewares/role.middleware");
 const validate      = require("../../middlewares/validate.middleware");
 const requireBranch = require("../../middlewares/branch.middleware");
 const { ROLES }    = require("../../common/constants/role.constant");
+const { requireRecordBranch, recordBranchLoader, assertListBranchAccess } = require("../../common/utils/branchAccess");
 const {
   createInvoiceSchema, applyDepositSchema, updateInvoiceSchema,
   calculateCommissionSchema, finalizeCommissionSchema,
@@ -44,22 +45,26 @@ const INVOICE_READ_ROLES   = [...POS_ROLES, ROLES.FINANCE, ROLES.OFFICE, ROLES.S
 
 const router = Router();
 
+// Isolasi cabang (Model B): peran terkunci-cabang hanya boleh menyentuh invoice di cabangnya.
+const invoiceBranch            = requireRecordBranch(recordBranchLoader("invoice"));
+const invoiceBranchByInvoiceId = requireRecordBranch(recordBranchLoader("invoice"), "invoiceId");
+
 router.get("/",                 authenticate, authorize(...INVOICE_READ_ROLES), getAllController);
 // Literal-path routes MUST come before /:id — Express matches first-registered-wins
 router.get("/daily-assignment",        authenticate, authorize(...DAILY_ASSIGN_ROLES), dailyAssignmentController);
 router.get("/commission-generate",     authenticate, authorize(...KOMISI_GEN_ROLES), commissionGenerateListController);
 // Baca daftar pengerjaan: + FINANCE (melihat invoice "Siap Kalkulasi"); menyimpan tetap DAILY_ASSIGN_ROLES
 router.get("/job-assignments",         authenticate, authorize(...DAILY_ASSIGN_ROLES, ROLES.FINANCE), jobAssignmentsController);
-router.get("/:id",              authenticate, authorize(...INVOICE_READ_ROLES), getByIdController);
+router.get("/:id",              authenticate, authorize(...INVOICE_READ_ROLES), invoiceBranch, getByIdController);
 router.post("/",   authenticate, requireBranch, authorize(...POS_ROLES), validate(createInvoiceSchema), createController);
 // Ubah / batal / pasang DP / setup treatment — hanya peran yang memakai halaman Invoice (POS)
-router.patch("/:id", authenticate, authorize(...POS_ROLES), validate(updateInvoiceSchema), updateController);
-router.post("/:invoiceId/deposits", authenticate, authorize(...POS_ROLES), validate(applyDepositSchema), applyDepositController);
-router.patch("/:id/cancel",             authenticate, authorize(...POS_ROLES), cancelController);
-router.delete("/:id",                   authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER), deleteController);
-router.post("/:id/setup-treatment",     authenticate, authorize(...POS_ROLES), setupTreatmentController);
+router.patch("/:id", authenticate, authorize(...POS_ROLES), invoiceBranch, validate(updateInvoiceSchema), updateController);
+router.post("/:invoiceId/deposits", authenticate, authorize(...POS_ROLES), invoiceBranchByInvoiceId, validate(applyDepositSchema), applyDepositController);
+router.patch("/:id/cancel",             authenticate, authorize(...POS_ROLES), invoiceBranch, cancelController);
+router.delete("/:id",                   authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER), invoiceBranch, deleteController);
+router.post("/:id/setup-treatment",     authenticate, authorize(...POS_ROLES), invoiceBranch, setupTreatmentController);
 router.post("/:id/generate-commission",      authenticate, authorize(...KOMISI_GEN_ROLES), generateCommissionController);
-router.post("/:id/submit-job-assignments",   authenticate, authorize(...DAILY_ASSIGN_ROLES), submitJobAssignmentsController);
+router.post("/:id/submit-job-assignments",   authenticate, authorize(...DAILY_ASSIGN_ROLES), invoiceBranch, submitJobAssignmentsController);
 router.get( "/:id/commission-worksheet",     authenticate, authorize(...COMMISSION_CALC_ROLES), commissionWorksheetController);
 router.post("/:id/commission-worksheet/calculate", authenticate, authorize(...COMMISSION_CALC_ROLES), validate(calculateCommissionSchema), calculateCommissionController);
 router.post("/:id/finalize-commission",      authenticate, authorize(...COMMISSION_CALC_ROLES), validate(finalizeCommissionSchema), finalizeCommissionController);

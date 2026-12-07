@@ -4,6 +4,7 @@ const authorize     = require("../../middlewares/role.middleware");
 const validate      = require("../../middlewares/validate.middleware");
 const requireBranch = require("../../middlewares/branch.middleware");
 const { ROLES }    = require("../../common/constants/role.constant");
+const { requireRecordBranch, recordBranchLoader } = require("../../common/utils/branchAccess");
 const { createDepositSchema, updateDepositSchema, linkAppointmentSchema, refundDepositSchema } = require("./deposit.validation");
 const {
   getAllController,
@@ -24,6 +25,9 @@ const {
 // app.use("/appointments/:appointmentId/deposits", router)
 const router = Router({ mergeParams: true });
 
+// Isolasi cabang (Model B): peran terkunci-cabang hanya DP di cabangnya.
+const depositBranch = requireRecordBranch(recordBranchLoader("deposit"));
+
 // Hak akses mengikuti menu (sidebarNav): Deposit = POS + OFFICE/FINANCE (lihat saja).
 // STAFF_OPERASIONAL ikut baca karena tab DP di Detail Booking (dibuka dari Booking Harian).
 // INVENTORY tidak punya menu/layar yang memakai deposit.
@@ -38,9 +42,9 @@ router.get("/summary", authenticate, authorize(...SUMMARY_ROLES), summaryControl
 // Dideklarasikan sebelum /:id agar tidak tertangkap sebagai id.
 router.get("/opening-balance/preview", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), previewOpeningController);
 router.post("/opening-balance",        authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), pullOpeningController);
-router.get("/:id",     authenticate, authorize(...READ_ROLES),    getByIdController);
+router.get("/:id",     authenticate, authorize(...READ_ROLES),    depositBranch, getByIdController);
 
-router.post("/:id/resync", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER), resyncController);
+router.post("/:id/resync", authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER), depositBranch, resyncController);
 
 router.post(
   "/",
@@ -55,6 +59,7 @@ router.patch(
   "/:id",
   authenticate,
   authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER),
+  depositBranch,
   validate(updateDepositSchema),
   updateController
 );
@@ -63,6 +68,7 @@ router.delete(
   "/:id",
   authenticate,
   authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER),
+  depositBranch,
   deleteController
 );
 
@@ -70,6 +76,7 @@ router.patch(
   "/:id/link-appointment",
   authenticate,
   authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASHIER),
+  depositBranch,
   validate(linkAppointmentSchema),
   linkAppointmentController
 );
@@ -78,6 +85,7 @@ router.patch(
   "/:id/refund",
   authenticate,
   authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASHIER),
+  depositBranch,
   validate(refundDepositSchema),
   refundController
 );
@@ -86,6 +94,7 @@ router.patch(
   "/:id/cancel",
   authenticate,
   authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASHIER),
+  depositBranch,
   validate(refundDepositSchema),
   cancelController
 );
