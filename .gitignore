@@ -111,3 +111,5 @@ Thumbs.db
 
 coverage/
 .gstack/
+
+.claude-profiles/

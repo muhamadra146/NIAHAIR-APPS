@@ -3,8 +3,14 @@ const AppError = require("../../common/errors/AppError");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const {
   create, findAll, count, findById,
-  findExistingPending, retry, STALE_PROCESSING_MINUTES,
+  findExistingPending, findLatestByEntities, retry, STALE_PROCESSING_MINUTES,
 } = require("./syncQueue.repository");
+
+// ── Status terkini ────────────────────────────────────────────────────
+
+/** Job terakhir (aplikasi → Accurate) per entity — [{ entityId, status, errorMessage }] */
+const getLatestSyncJobs = (entityType, entityIds) =>
+  findLatestByEntities({ entityType, entityIds });
 
 // ── Create ────────────────────────────────────────────────────────────
 
@@ -58,4 +64,4 @@ const listSyncQueues = async ({ page, limit, status, entityType, direction }) =>
   return { data, meta: paginationMeta(total, pageNum, limitNum) };
 };
 
-module.exports = { createSyncJob, retrySync, listSyncQueues };
+module.exports = { createSyncJob, retrySync, listSyncQueues, getLatestSyncJobs };

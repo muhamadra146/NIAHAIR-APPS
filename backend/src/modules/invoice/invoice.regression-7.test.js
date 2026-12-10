@@ -217,21 +217,30 @@ describe('P4 — mapper Accurate: total faktur sama dengan grandTotal ERP', () =
     expect(accurateTotal(p)).toBe(650000);
   });
 
-  test('bahan baku dialokasikan dari layanan ber-PPN exclusive → total tetap', () => {
-    // ERP: layanan 700.000 → 700.000 + PPN 77.000 = 777.000 (bahan baku tidak ditagih)
+  // FIN-043 revisi 2026-12-10: bahan baku dikirim Rp 0, harga layanan tidak dipotong
+  test('bahan baku → baris Rp 0 tanpa PPN, layanan PPN exclusive utuh, total tetap', () => {
     const p = mapInvoiceToAccurate(inv({ taxable: true }, [
       svc('A', 700000, { taxable: true, subtotal: 700000, lineGroup: 'g1' }),
-      svc('M', 33333.33, { isMaterial: true, qty: 1, subtotal: 33333.33, lineGroup: 'g1', item: { itemCode: 'M', itemType: 'SERVICE' } }),
-    ]), null);
-    expect(p.detailItem.find((d) => d.itemNo === 'M').tax1Name).toBe('PPN');
+      svc('M', 0, { isMaterial: true, qty: 2, subtotal: 0, lineGroup: 'g1', item: { itemCode: 'M', itemType: 'INVENTORY' } }),
+    ]), { accurateWarehouseId: 50 });
+    const a = p.detailItem.find((d) => d.itemNo === 'A');
+    const m = p.detailItem.find((d) => d.itemNo === 'M');
+    expect(a.unitPrice).toBe(700000);
+    expect(a.itemCashDiscount).toBeUndefined();
+    expect(m).toMatchObject({ unitPrice: 0, quantity: 2, warehouseId: 50 });
+    expect(m.useTax1).toBeUndefined();
+    expect(m.itemCashDiscount).toBeUndefined();
     expect(accurateTotal(p)).toBe(777000);
   });
 
-  test('alokasi bahan baku tidak habis dibagi qty → sisa pembulatan jadi diskon nominal, total tetap', () => {
+  test('invoice lama: HPP tersimpan diabaikan — tidak ada harga layanan minus (HPP > tarif)', () => {
     const p = mapInvoiceToAccurate(inv({}, [
-      svc('A', 100000, { qty: 3, subtotal: 300000, lineGroup: 'g1' }),
-      svc('M', 100, { isMaterial: true, qty: 1, subtotal: 100, lineGroup: 'g1', item: { itemCode: 'M', itemType: 'SERVICE' } }),
+      svc('A', 500000, { subtotal: 500000, discount: 50000, lineGroup: 'g1' }),
+      svc('M', 1500000, { isMaterial: true, qty: 1, subtotal: 1500000, lineGroup: 'g1', item: { itemCode: 'M', itemType: 'INVENTORY' } }),
     ]), null);
-    expect(accurateTotal(p)).toBe(300000);
+    expect(p.detailItem.find((d) => d.itemNo === 'A')).toMatchObject({ unitPrice: 500000, itemCashDiscount: 50000 });
+    expect(p.detailItem.find((d) => d.itemNo === 'M').unitPrice).toBe(0);
+    expect(p.detailItem.every((d) => d.unitPrice >= 0)).toBe(true);
+    expect(accurateTotal(p)).toBe(450000);
   });
 });

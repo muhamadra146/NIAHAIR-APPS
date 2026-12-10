@@ -104,7 +104,7 @@ export function itemDiscountParts(item: InvoiceLineItem, invoice: Invoice): Disc
 
   if (memPct > 0) {
     const gross     = Number(item.price) * Number(item.qty);
-    const memberAmt = memberLineDiscount(item.price, item.qty, memPct);
+    const memberAmt = memberLineDiscount(item.price ?? 0, item.qty, memPct);
     const ownAmt    = ownPct != null ? Math.round(((gross * ownPct) / 100) * 100) / 100 : null;
     if (Math.abs(total - memberAmt) < 0.01) {
       // Diskon membership yang dipakai (lebih besar / sama dengan diskon manual)

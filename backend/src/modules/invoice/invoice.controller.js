@@ -1,8 +1,8 @@
 const { success, created } = require("../../common/responses/apiResponse");
-const { assertListBranchAccess } = require("../../common/utils/branchAccess");
+const { resolveListBranchId } = require("../../common/utils/branchAccess");
 const {
   listInvoices,
-  getInvoiceById,
+  getInvoiceDetail,
   createInvoice,
   updateInvoice,
   applyDepositToInvoice,
@@ -19,12 +19,14 @@ const {
   finalizeCommissionFromCalculator,
 } = require("./invoice.service");
 const { generateCommission } = require("../commission/commission.service");
+// HPP bahan baku hanya dikirim ke OWNER / SUPER_ADMIN / FINANCE (FIN-043)
+const { hideMaterialCost, hideMaterialCostInList } = require("./invoice.materialCost");
 
 const getAllController = async (req, res, next) => {
   try {
-    await assertListBranchAccess(req.user, req.query.branchId);
-    const result = await listInvoices(req.query);
-    return success(res, result, "Invoices fetched");
+    const branchId = await resolveListBranchId(req);
+    const result = await listInvoices({ ...req.query, branchId });
+    return success(res, hideMaterialCostInList(result, req.user), "Invoices fetched");
   } catch (err) {
     next(err);
   }
@@ -32,8 +34,8 @@ const getAllController = async (req, res, next) => {
 
 const getByIdController = async (req, res, next) => {
   try {
-    const result = await getInvoiceById(req.params.id);
-    return success(res, result, "Invoice fetched");
+    const result = await getInvoiceDetail(req.params.id);
+    return success(res, hideMaterialCost(result, req.user), "Invoice fetched");
   } catch (err) {
     next(err);
   }
@@ -42,7 +44,7 @@ const getByIdController = async (req, res, next) => {
 const createController = async (req, res, next) => {
   try {
     const result = await createInvoice(req.body, req.user.id, req.branchId, req.user.employeeId ?? null);
-    return created(res, result, "Invoice created");
+    return created(res, hideMaterialCost(result, req.user), "Invoice created");
   } catch (err) {
     next(err);
   }
@@ -51,7 +53,7 @@ const createController = async (req, res, next) => {
 const updateController = async (req, res, next) => {
   try {
     const result = await updateInvoice(req.params.id, req.body, req.user.id);
-    return success(res, result, "Invoice updated");
+    return success(res, hideMaterialCost(result, req.user), "Invoice updated");
   } catch (err) {
     next(err);
   }
@@ -60,7 +62,7 @@ const updateController = async (req, res, next) => {
 const cancelController = async (req, res, next) => {
   try {
     const result = await cancelInvoice(req.params.id, req.user.id);
-    return success(res, result, "Invoice cancelled");
+    return success(res, hideMaterialCost(result, req.user), "Invoice cancelled");
   } catch (err) {
     next(err);
   }
@@ -69,7 +71,7 @@ const cancelController = async (req, res, next) => {
 const applyDepositController = async (req, res, next) => {
   try {
     const result = await applyDepositToInvoice(req.params.invoiceId, req.body, req.user.id);
-    return success(res, result, "Deposit applied to invoice");
+    return success(res, hideMaterialCost(result, req.user), "Deposit applied to invoice");
   } catch (err) {
     next(err);
   }
@@ -104,8 +106,8 @@ const generateCommissionController = async (req, res, next) => {
 
 const dailyAssignmentController = async (req, res, next) => {
   try {
-    await assertListBranchAccess(req.user, req.query.branchId);
-    const result = await getDailyAssignment({ date: req.query.date, branchId: req.query.branchId });
+    const branchId = await resolveListBranchId(req);
+    const result = await getDailyAssignment({ date: req.query.date, branchId });
     return success(res, result, "Daily assignment fetched");
   } catch (err) {
     next(err);
@@ -162,8 +164,8 @@ module.exports = {
 
 async function jobAssignmentsController(req, res, next) {
   try {
-    const { branchId, startDate, endDate } = req.query;
-    await assertListBranchAccess(req.user, branchId);
+    const { startDate, endDate } = req.query;
+    const branchId = await resolveListBranchId(req);
     const result = await getJobAssignmentInvoices({ branchId, startDate, endDate });
     return success(res, result, "Job assignment invoices fetched");
   } catch (err) {

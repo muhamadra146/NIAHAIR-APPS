@@ -162,7 +162,11 @@ const generateSaleMovement = async (invoiceId, createdBy) => {
         orderBy: { effectiveDate: "desc" },
         select:  { costPrice: true },
       });
-      const unitCost = D(itemPrice?.costPrice ?? invoiceItem.price);
+      // Bahan baku tanpa harga modal → nilai tidak diketahui (null), bukan Rp 0 dari harga invoice
+      // (harga bahan baku di invoice selalu Rp 0, FIN-043)
+      const fallbackCost = invoiceItem.isMaterial ? null : invoiceItem.price;
+      const costSource   = itemPrice?.costPrice ?? fallbackCost;
+      const unitCost     = costSource == null ? null : D(costSource);
 
       const inventory = await tx.inventory.upsert({
         where:  { warehouseId_itemId: { warehouseId: warehouse.id, itemId: invoiceItem.itemId } },

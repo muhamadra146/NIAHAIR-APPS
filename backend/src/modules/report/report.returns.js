@@ -56,6 +56,7 @@ function netSalesByItem(rows, returns) {
   }]));
   for (const ret of returns) {
     for (const it of ret.items) {
+      if (it.isMaterial) continue; // bahan baku tidak termasuk penjualan per item (FIN-043)
       const lineQty = num(it.invoiceItem?.qty);
       const revenue = lineQty > 0 ? (num(it.invoiceItem.subtotal) * num(it.qty)) / lineQty : 0;
       const row = map.get(it.itemId) ?? {

@@ -106,62 +106,11 @@ const mapInvoiceToAccurate = (invoice, warehouse, accurateId = null, currentAccu
     }
   }
 
-  // ── Hitung alokasi biaya bahan baku ke layanan ───────────────────────
-  // Bahan baku (isMaterial=true) tidak masuk tagihan client, tapi harganya
-  // dialokasikan dari harga layanan sebelum di-sync ke Accurate.
-  // Sehingga di Accurate: layanan_price = original - alokasi_bahan_baku,
-  // dan total Accurate = grand total invoice (apa yang dibayar client).
-  //
-  // STRATEGI:
-  //   A) Group-based (lineGroup != null) — bahan baku dialokasikan ke layanan
-  //      yang memiliki lineGroup yang sama (explicit 1-to-1 mapping).
-  //      Berlaku untuk invoice yang dibuat setelah fitur grouping.
-  //   B) Proportional fallback (semua lineGroup = null) — biaya bahan baku
-  //      didistribusikan proporsional ke semua layanan (invoice lama).
-  const layananItems  = invoice.items.filter((l) => !l.isMaterial);
-  const materialItems = invoice.items.filter((l) => l.isMaterial);
-
-  // Map: invoiceItem.id → nominal biaya bahan baku yang dialokasikan ke layanan ini
-  const materialAllocationMap = {};
-
-  const hasSomeGrouped = materialItems.some((m) => m.lineGroup);
-
-  if (hasSomeGrouped) {
-    // ── A) Group-based allocation ──────────────────────────────────────
-    // Build: lineGroup → total biaya bahan baku dalam grup tersebut
-    const groupCostMap = {};
-    materialItems.forEach((m) => {
-      if (!m.lineGroup) return; // orphan — abaikan dari alokasi
-      const cost = Number(m.price) * Number(m.qty);
-      groupCostMap[m.lineGroup] = (groupCostMap[m.lineGroup] ?? 0) + cost;
-    });
-
-    // Setiap layanan menerima alokasi = total HPP bahan baku dalam grupnya
-    layananItems.forEach((line) => {
-      materialAllocationMap[line.id] = groupCostMap[line.lineGroup ?? ""] ?? 0;
-    });
-  } else {
-    // ── B) Proportional fallback (invoice lama tanpa lineGroup) ────────
-    const totalMaterialCost = materialItems.reduce(
-      (sum, l) => sum + Number(l.price) * Number(l.qty),
-      0
-    );
-    const totalLayananSubtotal = layananItems.reduce(
-      (sum, l) => sum + Number(l.subtotal),
-      0
-    );
-    if (totalMaterialCost > 0 && totalLayananSubtotal > 0) {
-      let distributed = 0;
-      layananItems.forEach((line, idx) => {
-        const isLast = idx === layananItems.length - 1;
-        const share  = isLast
-          ? totalMaterialCost - distributed
-          : Math.round((Number(line.subtotal) / totalLayananSubtotal) * totalMaterialCost);
-        materialAllocationMap[line.id] = share;
-        distributed += share;
-      });
-    }
-  }
+  // ── Bahan baku (isMaterial) → baris harga Rp 0 (FIN-043, revisi owner 2026-12-10) ──
+  // Bahan baku tidak ditagih ke client. Dikirim sebagai baris faktur Rp 0 agar Accurate mengurangi
+  // stok dan mencatat HPP sendiri dari nilai rata-rata persediaan. Harga layanan TIDAK dipotong.
+  // Harga bahan baku yang tersimpan di invoice lama (sebelum revisi) diabaikan — total faktur
+  // Accurate tetap = grandTotal ERP karena bahan baku memang tidak masuk grandTotal.
 
   // ── Total Accurate == grandTotal ERP (P4) ─────────────────────────────
   // Accurate menghitung sendiri: (unitPrice × qty − itemCashDiscount), lalu PPN dari
@@ -172,43 +121,17 @@ const mapInvoiceToAccurate = (invoice, warehouse, accurateId = null, currentAccu
   //   • inclusive : Accurate total = Σ(harga×qty − diskon) = grandTotal ERP
   //   • exclusive : Accurate total = Σ(harga×qty − diskon) × 1,11 = grandTotal ERP
   //   • DP        : detailDownPayment tidak mengubah total faktur (hanya sisa piutang)
-  // Bahan baku (isMaterial) ikut kena PPN di Accurate bila layanan induknya kena PPN, karena
-  // harganya dipindahkan dari layanan tsb — tanpa itu dasar PPN Accurate turun dan total berbeda.
-  const isTaxableService = (l) => !l.isMaterial && l.taxable === true;
-  const groupTaxable = {};
-  layananItems.forEach((l) => { if (l.lineGroup && isTaxableService(l)) groupTaxable[l.lineGroup] = true; });
-  const allServicesTaxable = layananItems.length > 0 && layananItems.every(isTaxableService);
-  const materialTaxable = (m) => (hasSomeGrouped
-    ? (m.lineGroup ? groupTaxable[m.lineGroup] === true : false)
-    : allServicesTaxable);
-
   const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
   const addEntries = invoice.items.map((line) => {
     const isMaterial = line.isMaterial === true;
     const qty        = Number(line.qty);
-    const origPrice  = Number(line.price);
-
-    // Bahan baku: harga cost asli. Layanan: harga asli dikurangi alokasi biaya bahan baku.
-    let unitPrice  = origPrice;
-    let extraCash  = 0; // sisa pembulatan alokasi bahan baku → masuk diskon nominal
-    if (!isMaterial) {
-      const materialShare = materialAllocationMap[line.id] ?? 0;
-      if (materialShare !== 0 && qty > 0) {
-        const lineAmount = origPrice * qty - materialShare;
-        const exact      = lineAmount / qty;
-        // Bulatkan ke atas 2 desimal, selisihnya dikirim sebagai diskon nominal agar total tetap tepat
-        unitPrice = Math.ceil(round2(exact * 100)) / 100;
-        if (round2(unitPrice * qty) < round2(lineAmount)) unitPrice = round2(unitPrice + 0.01);
-        extraCash = round2(unitPrice * qty - lineAmount);
-      }
-    }
 
     const entry = {
       itemNo:       line.item.itemCode,
       itemUnitName: line.unit.name,
       quantity:     qty,
-      unitPrice,
+      unitPrice:    isMaterial ? 0 : Number(line.price),
     };
 
     if (!isMaterial) {
@@ -221,7 +144,7 @@ const mapInvoiceToAccurate = (invoice, warehouse, accurateId = null, currentAccu
       if (membershipShare > 0 && line.taxable === true && invoice.taxable && !invoice.inclusiveTax) {
         membershipShare = Math.round(membershipShare / 1.11);
       }
-      const cash = round2(discountAbs + membershipShare + extraCash);
+      const cash = round2(discountAbs + membershipShare);
       if (cash > 0) entry.itemCashDiscount = cash;
     }
 
@@ -230,8 +153,8 @@ const mapInvoiceToAccurate = (invoice, warehouse, accurateId = null, currentAccu
       entry.warehouseId = warehouse.accurateWarehouseId;
     }
 
-    // Tax line — layanan taxable, dan bahan baku yang harganya diambil dari layanan taxable
-    if (isMaterial ? materialTaxable(line) : line.taxable === true) {
+    // Tax line — hanya layanan/produk taxable (bahan baku Rp 0 tidak kena PPN)
+    if (!isMaterial && line.taxable === true) {
       entry.tax1Name = "PPN";
       // Penanda baris kena PPN. Accurate hanya memungut PPN bila master item Accurate punya pajak
       // (mis. OMBRE / BALAYAGE tidak) — dicek sebelum kirim di invoice.sync.service (P4)

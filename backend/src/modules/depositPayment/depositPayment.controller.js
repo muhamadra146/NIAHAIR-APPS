@@ -1,5 +1,5 @@
 const { success, created } = require("../../common/responses/apiResponse");
-const { assertListBranchAccess, assertRecordBranch, recordBranchLoader } = require("../../common/utils/branchAccess");
+const { resolveListBranchId, assertRecordBranch, recordBranchLoader } = require("../../common/utils/branchAccess");
 const loadDepositBranch = recordBranchLoader("deposit");
 const {
   listDepositPayments,
@@ -14,13 +14,15 @@ const {
 const getAllController = async (req, res, next) => {
   try {
     const depositId = req.params.depositId ?? req.query.depositId;
-    // Isolasi cabang: difilter deposit → lewat cabang deposit; daftar utama wajib pilih cabang.
+    // Isolasi cabang: difilter deposit → lewat cabang deposit; daftar utama memakai
+    // ?branchId atau cabang aktif (peran terkunci).
+    let branchId = req.query.branchId;
     if (depositId) {
       await assertRecordBranch(req.user, loadDepositBranch, depositId);
     } else {
-      await assertListBranchAccess(req.user, req.query.branchId);
+      branchId = await resolveListBranchId(req);
     }
-    const result = await listDepositPayments({ ...req.query, depositId });
+    const result = await listDepositPayments({ ...req.query, depositId, branchId });
     return success(res, result, "Deposit payments fetched");
   } catch (err) {
     next(err);
@@ -68,12 +70,13 @@ const deleteController = async (req, res, next) => {
 
 const summaryController = async (req, res, next) => {
   try {
+    let branchId = req.query.branchId;
     if (req.params.depositId) {
       await assertRecordBranch(req.user, loadDepositBranch, req.params.depositId);
     } else {
-      await assertListBranchAccess(req.user, req.query.branchId);
+      branchId = await resolveListBranchId(req);
     }
-    const result = await getDepositPaymentSummary(req.query);
+    const result = await getDepositPaymentSummary({ ...req.query, branchId });
     return success(res, result, "Deposit payment summary fetched");
   } catch (err) { next(err); }
 };

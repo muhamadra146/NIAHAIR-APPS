@@ -5,8 +5,9 @@
 // Mengikuti cara tim di Accurate (contoh SRT.2025.08.00004):
 //   1. Retur Penjualan "dari Faktur" (returnType INVOICE) — baris diambil dari baris faktur
 //      di Accurate (salesInvoiceDetailId), harga & diskon nominal faktur dipakai apa adanya,
-//      sehingga total retur = bagian faktur yang dikembalikan (termasuk baris bahan baku yang
-//      harganya dipisahkan dari layanan oleh invoice.sync.mapper).
+//      sehingga total retur = bagian faktur yang dikembalikan (termasuk baris bahan baku: Rp 0
+//      sejak FIN-043 revisi 2026-12-10; faktur lama bisa masih berisi harga bahan baku yang
+//      dipisahkan dari layanan — tetap benar karena harga diambil dari faktur Accurate).
 //   2. Penerimaan Penjualan MINUS atas faktur yang sama = uang keluar ke client.
 // "Pengembalian Barang" (returnStatusType) dari pilihan kasir: RETURNED / NOT_RETURNED /
 // PARTIALLY_RETURNED; bila sebagian, tiap baris diberi returnDetailStatusType.

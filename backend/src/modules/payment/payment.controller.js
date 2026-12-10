@@ -1,5 +1,5 @@
 const { success, created } = require("../../common/responses/apiResponse");
-const { assertListBranchAccess, assertRecordBranch, recordBranchLoader } = require("../../common/utils/branchAccess");
+const { resolveListBranchId, assertRecordBranch, recordBranchLoader } = require("../../common/utils/branchAccess");
 const loadInvoiceBranch = recordBranchLoader("invoice");
 const { listPayments, getPaymentById, createPayment, deletePayment, getPaymentSummary } = require("./payment.service");
 
@@ -7,13 +7,15 @@ const getAllController = async (req, res, next) => {
   try {
     // invoiceId from nested route param (mergeParams) takes precedence over query string
     const invoiceId = req.params.invoiceId ?? req.query.invoiceId;
-    // Isolasi cabang: difilter invoice → lewat cabang invoice; daftar utama wajib pilih cabang.
+    // Isolasi cabang: difilter invoice → lewat cabang invoice; daftar utama memakai
+    // ?branchId atau cabang aktif (peran terkunci).
+    let branchId = req.query.branchId;
     if (invoiceId) {
       await assertRecordBranch(req.user, loadInvoiceBranch, invoiceId);
     } else {
-      await assertListBranchAccess(req.user, req.query.branchId);
+      branchId = await resolveListBranchId(req);
     }
-    const result = await listPayments({ ...req.query, invoiceId });
+    const result = await listPayments({ ...req.query, invoiceId, branchId });
     return success(res, result, "Payments fetched");
   } catch (err) {
     next(err);
@@ -54,8 +56,8 @@ const deleteController = async (req, res, next) => {
 
 const summaryController = async (req, res, next) => {
   try {
-    await assertListBranchAccess(req.user, req.query.branchId);
-    const result = await getPaymentSummary(req.query);
+    const branchId = await resolveListBranchId(req);
+    const result = await getPaymentSummary({ ...req.query, branchId });
     return success(res, result, "Payment summary fetched");
   } catch (err) {
     next(err);

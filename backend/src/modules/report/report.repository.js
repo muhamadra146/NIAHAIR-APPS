@@ -205,8 +205,10 @@ const getSalesByItem = async ({ branchId, startDate, endDate }) => {
     if (endDate)   invoiceWhere.invoiceDate.lte = wibDayEnd(endDate);
   }
 
+  // Bahan baku (isMaterial) bukan barang yang dijual ke client — tidak masuk laporan penjualan,
+  // dan HPP invoice lama hanya untuk OWNER / SUPER_ADMIN / FINANCE (FIN-043)
   const rows = await prisma.invoiceItem.findMany({
-    where: { invoice: invoiceWhere },
+    where: { invoice: invoiceWhere, isMaterial: false },
     select: {
       itemId:    true,
       qty:       true,

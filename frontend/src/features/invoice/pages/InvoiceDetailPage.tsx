@@ -34,6 +34,7 @@ import { invoiceBreakdown, lineAmount } from "../totals";
 import { toast } from "@/lib/toast";
 import { SalesReturnDialog } from "../components/SalesReturnDialog";
 import { SalesReturnSection } from "../components/SalesReturnSection";
+import { AccurateSyncBadge } from "../components/AccurateSyncBadge";
 
 const STATUS_LABEL: Record<InvoiceStatus, string> = {
   UNPAID:    "Belum Bayar",
@@ -147,6 +148,7 @@ export function InvoiceDetailPage() {
                 <Badge variant="outline" className={`text-xs ${STATUS_COLOR[invoice.status]}`}>
                   {STATUS_LABEL[invoice.status]}
                 </Badge>
+                <AccurateSyncBadge sync={invoice.accurateSync} />
                 <span className="text-sm text-muted-foreground">{formatDate(invoice.invoiceDate)}</span>
               </div>
             </div>

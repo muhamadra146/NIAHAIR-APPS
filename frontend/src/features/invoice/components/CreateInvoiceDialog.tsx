@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, formatCurrency, formatDate, WIB_TZ, toWibDateStr } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, WIB_TZ, toWibDateStr, randomId } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { fetchAppointments } from "@/features/appointment/api/appointment.api";
 import type { Appointment } from "@/features/appointment/types";
@@ -33,6 +33,7 @@ import type {
 import { isMemberDiscountEligible, posMembershipPercentTotal, effectiveLineDiscount, itemDiscountParts } from "../discount";
 import { documentTax, lineAmount } from "../totals";
 import { InvoiceTotalsSummary } from "./InvoiceTotalsSummary";
+import { AccurateSyncBadge } from "./AccurateSyncBadge";
 import { uniqueStaffEmployees } from "@/features/appointment/staff";
 
 const MEMBERSHIP_EXPIRY_WARNING_DAYS = 7;
@@ -105,7 +106,8 @@ function buildLineFromItem(
     itemType:   item.itemType,
     unitId,
     qty:        "1",
-    price:      resolvePrice(item.itemPrices ?? [], unitId, branchId),
+    // Bahan baku: harga selalu Rp 0 di server (HPP dicatat Accurate dari persediaan), tidak diisi di form (FIN-043)
+    price:      isMaterial ? "" : resolvePrice(item.itemPrices ?? [], unitId, branchId),
     discount:     "0",
     discountType: "AMOUNT",
     isMaterial,
@@ -229,6 +231,8 @@ export function CreateInvoiceDialog({
     queryKey: ["invoices", existingInvoiceId],
     queryFn:  () => fetchInvoice(existingInvoiceId!),
     enabled:  !!existingInvoiceId && open,
+    // Selama masih menunggu dikirim ke Accurate, cek ulang agar penanda "Belum tersync" hilang sendiri
+    refetchInterval: (query) => (query.state.data?.accurateSync?.status === "PENDING" ? 30_000 : false),
   });
 
   // Invoice yang sudah ada (lihat/edit): pelanggan diambil dari invoice — booking/pelanggan
@@ -419,7 +423,7 @@ export function CreateInvoiceDialog({
   function addLine(item: Parameters<typeof buildLineFromItem>[0]) {
     // Cek duplikat di section layanan saja
     if (lines.find((l) => l.itemId === item.id && !l.isMaterial)) return;
-    const lineGroup = crypto.randomUUID(); // UUID unik untuk setiap layanan
+    const lineGroup = randomId(); // UUID unik untuk setiap layanan
     const line = buildLineFromItem(item, branchId, false, lineGroup);
     if (!line) { toast.error(NO_UNIT_MESSAGE(item.name)); return; }
     setLines((prev) => [...prev, line]);
@@ -430,7 +434,7 @@ export function CreateInvoiceDialog({
     if (lines.find((l) => l.itemId === serviceItem.id && !l.isMaterial)) return;
     try {
       const full = await fetchFullItem(serviceItem.id);
-      const lineGroup = crypto.randomUUID(); // UUID unik untuk layanan ini
+      const lineGroup = randomId(); // UUID unik untuk layanan ini
       const line = buildLineFromItem(full, branchId, false, lineGroup);
       if (!line) { toast.error(NO_UNIT_MESSAGE(full.name)); return; }
       setLines((prev) => [...prev, line]);
@@ -495,8 +499,8 @@ export function CreateInvoiceDialog({
       prev.map((l, i) => {
         if (i !== idx) return l;
         const updated = { ...l, [key]: val };
-        // When unit changes, re-resolve price
-        if (key === "unitId") {
+        // When unit changes, re-resolve price (bahan baku: tanpa harga, FIN-043)
+        if (key === "unitId" && !l.isMaterial) {
           updated.price = resolvePrice(l.itemPrices, val as string, branchId);
         }
         return updated;
@@ -543,12 +547,6 @@ export function CreateInvoiceDialog({
     const qty   = parseFloat(l.qty) || 0;
     return sum + Math.max(0, price * qty - effectiveLineDiscount(l, percentMembership).discount);
   }, 0);
-  // Total bahan baku (COGS internal — hanya untuk info internal)
-  const materialTotalEst = lines.filter((l) => l.isMaterial).reduce((sum, l) => {
-    const price = parseFloat(l.price) || 0;
-    const qty   = parseFloat(l.qty) || 0;
-    return sum + price * qty;
-  }, 0);
   // PPN dibulatkan ke rupiah penuh per dokumen (sama dengan backend & Accurate)
   const taxEst         = taxable && !inclusiveTax ? documentTax(subtotalEst, false) : 0;
   // Diskon nominal dibatasi total item yang dapat diskon member (sama dengan backend)
@@ -588,17 +586,17 @@ export function CreateInvoiceDialog({
           groupMap[li.id] = li.lineGroup;
         } else {
           // Buat UUID baru untuk layanan lama yang tidak punya lineGroup
-          groupMap[li.id] = `legacy-${i}-${crypto.randomUUID()}`;
+          groupMap[li.id] = `legacy-${i}-${randomId()}`;
         }
       });
-      const firstLayananGroup = groupMap[layananItems[0]?.id ?? ""] ?? crypto.randomUUID();
+      const firstLayananGroup = groupMap[layananItems[0]?.id ?? ""] ?? randomId();
 
       const newLines: LineItem[] = existingInvoice.items.map((li, idx) => {
         const full = fullItems[idx];
         // Tentukan lineGroup untuk item ini
         let lineGroup: string;
         if (!li.isMaterial) {
-          lineGroup = groupMap[li.id] ?? crypto.randomUUID();
+          lineGroup = groupMap[li.id] ?? randomId();
         } else if (li.lineGroup) {
           lineGroup = li.lineGroup;
         } else {
@@ -612,13 +610,16 @@ export function CreateInvoiceDialog({
           itemType:     full.itemType,
           unitId:       li.unitId,
           qty:          String(li.qty),
-          price:        String(li.price),
+          // Bahan baku: harga tidak dimuat ke form — server menyimpan Rp 0 (FIN-043)
+          price:        li.isMaterial ? "" : String(li.price ?? "0"),
           // Form berisi diskon MANUAL. Nominal yang tersimpan bisa berupa diskon membership
           // (yang lebih besar) — bagian itu bukan input kasir sehingga tidak dimuat ke form.
-          discount:     li.discountType === "PERCENT"
-            ? String(li.discountPercent ?? "0")
-            : String(itemDiscountParts(li, existingInvoice).filter((p) => p.kind === "item").reduce((a, p) => a + p.amount, 0)),
-          discountType: (li.discountType as "AMOUNT" | "PERCENT") ?? "AMOUNT",
+          discount:     li.isMaterial
+            ? "0"
+            : li.discountType === "PERCENT"
+              ? String(li.discountPercent ?? "0")
+              : String(itemDiscountParts(li, existingInvoice).filter((p) => p.kind === "item").reduce((a, p) => a + p.amount, 0)),
+          discountType: li.isMaterial ? "AMOUNT" : ((li.discountType as "AMOUNT" | "PERCENT") ?? "AMOUNT"),
           isMaterial:   li.isMaterial ?? false,
           lineGroup,
           memberItem:   { categoryId: full.categoryId, excludeMemberDiscount: full.excludeMemberDiscount, category: full.category },
@@ -697,14 +698,15 @@ export function CreateInvoiceDialog({
     setSubmitting(true);
 
     try {
+      // Bahan baku dikirim tanpa harga & diskon — server menyimpan Rp 0 (FIN-043)
       const lineItems: CreateInvoiceItemInput[] = lines.map((l) => ({
         itemId:          l.itemId,
         unitId:          l.unitId,
         qty:             parseFloat(l.qty) || 0,
-        price:           parseFloat(l.price) || undefined,
-        discountType:    l.discountType,
-        discountAmount:  l.discountType === "AMOUNT" ? (parseFloat(l.discount) || 0) : 0,
-        discountPercent: l.discountType === "PERCENT" ? (parseFloat(l.discount) || 0) : undefined,
+        price:           l.isMaterial ? undefined : (parseFloat(l.price) || undefined),
+        discountType:    l.isMaterial ? "AMOUNT" : l.discountType,
+        discountAmount:  !l.isMaterial && l.discountType === "AMOUNT" ? (parseFloat(l.discount) || 0) : 0,
+        discountPercent: !l.isMaterial && l.discountType === "PERCENT" ? (parseFloat(l.discount) || 0) : undefined,
         taxable:         l.isMaterial ? false : taxable, // bahan baku tidak kena PPN
         isMaterial:      l.isMaterial,
         lineGroup:       l.lineGroup || undefined,
@@ -811,6 +813,7 @@ export function CreateInvoiceDialog({
                 <Receipt className="h-4 w-4 text-muted-foreground" />
                 {existingInvoice.invoiceNo}
                 <InvoiceStatusBadge status={existingInvoice.status} />
+                <AccurateSyncBadge sync={existingInvoice.accurateSync} />
               </>
             ) : existingInvoiceId ? (
               "Memuat Invoice…"
@@ -1120,7 +1123,7 @@ export function CreateInvoiceDialog({
                                 <span className="text-[10px] text-muted-foreground/50 w-3 shrink-0">└</span>
                                 <div className="min-w-0 flex-1">
                                   <p className="text-[10px] font-medium truncate text-muted-foreground">{mat.item?.name ?? "—"}</p>
-                                  <p className="text-[9px] text-muted-foreground/60">{mat.item?.itemCode} · HPP</p>
+                                  <p className="text-[9px] text-muted-foreground/60">{mat.item?.itemCode} · Bahan baku</p>
                                 </div>
                                 <div className="grid grid-cols-[60px_40px_80px_80px] gap-1 text-[10px] text-right shrink-0">
                                   <span className="text-muted-foreground">{mat.unit?.name ?? "—"}</span>
@@ -1415,10 +1418,6 @@ export function CreateInvoiceDialog({
                     const _qty   = parseFloat(line.qty) || 0;
                     const eff    = effectiveLineDiscount(line, percentMembership);
                     const sub    = Math.max(0, _price * _qty - eff.discount);
-                    const groupHPP = materialLines.reduce(
-                      (s, m) => s + (parseFloat(m.price) || 0) * (parseFloat(m.qty) || 0),
-                      0
-                    );
                     const isMatOpen = activeMaterialGroupId === line.lineGroup;
 
                     return (
@@ -1484,26 +1483,22 @@ export function CreateInvoiceDialog({
                         {/* ── Bahan baku untuk layanan ini ── */}
                         {(materialLines.length > 0 || isMatOpen) && (
                           <div className="border-t border-dashed border-border/50 bg-muted/5">
-                            {/* Header kolom bahan baku */}
+                            {/* Header kolom bahan baku — tanpa harga: Rp 0, tidak ditagih (FIN-043) */}
                             {materialLines.length > 0 && (
-                              <div className="grid grid-cols-[16px_1fr_90px_60px_90px_28px] gap-1.5 bg-muted/20 px-2.5 py-1 text-[9px] font-semibold text-muted-foreground uppercase tracking-wide">
+                              <div className="grid grid-cols-[16px_1fr_90px_60px_28px] gap-1.5 bg-muted/20 px-2.5 py-1 text-[9px] font-semibold text-muted-foreground uppercase tracking-wide">
                                 <span />
-                                <span>Bahan Baku</span><span>Satuan</span><span>Qty</span><span>Harga (HPP)</span><span />
+                                <span>Bahan Baku</span><span>Satuan</span><span>Qty</span><span />
                               </div>
                             )}
                             {/* Bahan baku rows */}
                             {materialLines.map((mat) => {
                               const mIdx  = mat._idx;
-                              const mCost = (parseFloat(mat.price) || 0) * (parseFloat(mat.qty) || 0);
                               return (
-                                <div key={mIdx} className="grid grid-cols-[16px_1fr_90px_60px_90px_28px] gap-1.5 items-center px-2.5 py-1.5 border-t border-border/30">
+                                <div key={mIdx} className="grid grid-cols-[16px_1fr_90px_60px_28px] gap-1.5 items-center px-2.5 py-1.5 border-t border-border/30">
                                   <span className="text-[10px] text-muted-foreground/50 text-center">└</span>
                                   <div className="min-w-0">
                                     <p className="text-xs font-medium truncate">{mat.itemName}</p>
-                                    <div className="flex items-center gap-1 mt-0.5">
-                                      <span className="text-[9px] text-muted-foreground">{mat.itemCode}</span>
-                                      {mCost > 0 && <span className="text-[9px] text-muted-foreground/60">HPP {formatCurrency(mCost)}</span>}
-                                    </div>
+                                    <span className="text-[9px] text-muted-foreground">{mat.itemCode}</span>
                                   </div>
                                   <select value={mat.unitId} onChange={(e) => updateLine(mIdx, "unitId", e.target.value)}
                                     className="h-8 rounded border border-input bg-background px-1.5 text-xs w-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
@@ -1512,8 +1507,6 @@ export function CreateInvoiceDialog({
                                   </select>
                                   <Input type="number" min="0.01" step="0.01" value={mat.qty}
                                     onChange={(e) => updateLine(mIdx, "qty", e.target.value)} className="h-8 text-xs px-2" />
-                                  <CurrencyInput prefix={false} value={mat.price}
-                                    onValueChange={(v) => updateLine(mIdx, "price", v)} className="h-8 text-xs px-2" placeholder="0" />
                                   <button type="button" onClick={() => removeLine(mIdx)}
                                     className="flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors">
                                     <Trash2 className="h-3.5 w-3.5" />
@@ -1522,11 +1515,8 @@ export function CreateInvoiceDialog({
                               );
                             })}
 
-                            {/* Footer: total HPP group + tambah bahan baku */}
-                            <div className="flex items-center justify-between px-2.5 py-1.5 border-t border-dashed border-border/30">
-                              {groupHPP > 0 ? (
-                                <span className="text-[9px] text-muted-foreground">HPP: {formatCurrency(groupHPP)}</span>
-                              ) : <span />}
+                            {/* Footer: tambah bahan baku */}
+                            <div className="flex items-center justify-end px-2.5 py-1.5 border-t border-dashed border-border/30">
                               {isMatOpen ? (
                                 <div className="relative flex-1 ml-2">
                                   <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground pointer-events-none" />
@@ -1668,12 +1658,6 @@ export function CreateInvoiceDialog({
                         {formatCurrency(outstandingEst)}
                       </span>
                     </div>
-                    {materialTotalEst > 0 && (
-                      <div className="flex justify-between border-t border-dashed border-border pt-1 mt-1 text-muted-foreground text-[10px]">
-                        <span>Total HPP bahan baku (internal)</span>
-                        <span>{formatCurrency(materialTotalEst)}</span>
-                      </div>
-                    )}
                     <p className="text-[10px] text-muted-foreground/70">
                       * Harga final dihitung server berdasarkan price list
                     </p>

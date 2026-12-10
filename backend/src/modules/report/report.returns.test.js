@@ -56,6 +56,12 @@ describe('netSalesByItem', () => {
     expect(sampo).toMatchObject({ totalQty: 100, returnedQty: 100, returnedRevenue: 72072.07, totalRevenue: 72072.07, invoiceCount: 1 });
   });
 
+  test('baris bahan baku yang ikut diretur tidak masuk penjualan per item (FIN-043)', () => {
+    const out = netSalesByItem(sold, [ret({ items: [item('cat-rambut', 50, 100, 30000, { isMaterial: true })] })]);
+    expect(out.find((r) => r.itemId === 'cat-rambut')).toBeUndefined();
+    expect(out).toHaveLength(2);
+  });
+
   test('urutan & Pareto dihitung ulang dari qty bersih', () => {
     const out = netSalesByItem(sold, [ret({ items: [item('sampo', 180, 200, 144144.14)] })]);
     expect(out.map((r) => r.itemId)).toEqual(['color', 'sampo']);

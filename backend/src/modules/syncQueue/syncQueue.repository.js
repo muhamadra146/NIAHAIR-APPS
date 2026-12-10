@@ -27,6 +27,19 @@ const findAll = ({ skip, take, where }) =>
 
 const count = (where) => prisma.syncQueue.count({ where });
 
+// Job TERAKHIR per entity (status sync terkini sebuah dokumen), arah aplikasi → Accurate
+const findLatestByEntities = async ({ entityType, entityIds, direction = "APP_TO_ACCURATE" }) => {
+  if (!entityIds?.length) return [];
+  const rows = await prisma.syncQueue.findMany({
+    where:   { entityType, entityId: { in: entityIds }, direction },
+    orderBy: { createdAt: "desc" },
+    select:  { entityId: true, status: true, errorMessage: true },
+  });
+  const latest = new Map();
+  for (const r of rows) if (!latest.has(r.entityId)) latest.set(r.entityId, r);
+  return [...latest.values()];
+};
+
 // Duplicate-pending guard: same entity + direction already waiting
 const findExistingPending = (entityType, entityId, direction) =>
   prisma.syncQueue.findFirst({
@@ -157,7 +170,7 @@ const retry = async (id) => {
 
 module.exports = {
   create, findPending, findById, findAll, count,
-  findExistingPending,
+  findExistingPending, findLatestByEntities,
   markProcessing, claimPending, markSkipped, entityExists,
   markSuccess, markFailed, retry,
   reclaimStaleProcessing, STALE_PROCESSING_MINUTES,

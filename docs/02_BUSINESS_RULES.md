@@ -4386,6 +4386,36 @@ Barang **dan** jasa dari invoice **Lunas** atau **Sebagian** bisa diretur dari d
 
 ---
 
+# FIN-043
+## HPP Bahan Baku di Invoice
+
+(Keputusan owner 2026-12-09, direvisi owner 2026-12-10.)
+
+Bahan baku yang dipakai layanan di invoice tidak ditagih ke client. **Harganya selalu Rp 0** — di invoice ERP maupun di faktur Accurate. Harga layanan **tidak dipotong**.
+
+- **HPP dicatat Accurate.** Baris bahan baku Rp 0 di faktur membuat Accurate mengurangi stok dan mencatat HPP dari **nilai rata-rata persediaan** (harga beli), bukan dari harga yang dikirim aplikasi. Laba invoice = pendapatan layanan − HPP bahan baku.
+- **Tidak diisi kasir.** Form Buat / Edit Invoice hanya berisi bahan baku, satuan, dan qty. Harga atau diskon bahan baku yang dikirim dari aplikasi diabaikan server. Bahan baku tidak kena PPN.
+- **Akibat yang diterima:** di laporan laba per barang Accurate, bahan baku tampil dengan penjualan Rp 0 dan HPP > 0 (terlihat "rugi" per baris). Laba-rugi total tetap benar.
+- **Invoice lama** (sebelum revisi) yang menyimpan HPP: saat dikirim ulang / diedit, bahan baku tetap dikirim Rp 0 dan harga layanan tidak dipotong. Edit invoice menyimpan bahan baku Rp 0.
+- **Yang boleh melihat HPP invoice lama:** Super Admin, Owner, Finance. Peran lain, termasuk **Manager** dan **Kasir**, melihat "—". HPP tidak dikirim server ke peran lain (bukan hanya disembunyikan di layar).
+- **Laporan Penjualan per Item** tidak memuat bahan baku (bukan barang yang dijual ke client).
+
+---
+
+# FIN-044
+## Penanda "Belum tersync" di Invoice
+
+(Permintaan owner 2026-12-09.)
+
+Di samping nomor & status invoice (dialog invoice dan halaman Detail Invoice) tampil penanda **Belum tersync** bila invoice atau salah satu pembayarannya belum berhasil masuk Accurate. Dilihat dari job Antrian Sync **terakhir** setiap dokumen:
+
+- **Menunggu** (job masih antre / diproses): penanda abu-abu, tooltip "menunggu dikirim ke Accurate". Halaman memeriksa ulang tiap 30 detik dan penanda hilang sendiri setelah berhasil.
+- **Gagal** (3 percobaan habis): penanda kuning, tooltip berisi alasan dari Accurate / aplikasi dan cara kirim ulang — Owner / Super Admin membereskan penyebabnya lalu **Retry** di Pengaturan → Accurate → Antrian Sync.
+- Invoice yang belum punya faktur Accurate dan tidak punya job sama sekali juga dianggap gagal ("belum masuk antrean"). Invoice dibatalkan tanpa job, atau invoice lama yang sudah punya faktur Accurate, dianggap tersync.
+- Tampil untuk semua peran yang bisa membuka invoice, agar kasir bisa melapor ke Owner / Super Admin.
+
+---
+
 # CHAPTER 7 SUMMARY
 
 Finance Module merupakan pusat transaksi operasional.
@@ -7914,7 +7944,7 @@ Keputusan owner 2026-12-07. Data operasional per-cabang — invoice, booking, de
 - **Melihat & mengakses semua cabang:** SUPER_ADMIN, OWNER, FINANCE.
 - **Hanya cabang keanggotaannya (EmployeeBranch aktif):** MANAGER, CASHIER, STAFF_OPERASIONAL, INVENTORY, OFFICE.
 
-Peran terkunci yang mencoba membuka, mengubah, atau menghapus data cabang lain ditolak (403). Saat membuka daftar, peran terkunci wajib memilih salah satu cabang miliknya (tanpa memilih → diminta memilih cabang). Ditegakkan di backend (bukan hanya UI). Detail teknis di ADR-104.
+Peran terkunci yang mencoba membuka, mengubah, atau menghapus data cabang lain ditolak (403). Saat membuka daftar, peran terkunci hanya melihat data **satu** cabang miliknya: cabang yang dipilih di filter, atau bila filter cabang kosong, **cabang aktif** yang sedang dipilih di aplikasi — termasuk daftar yang dibuka dari detail booking, detail pelanggan, dashboard, Booking Harian, buat invoice, dan komplain (revisi 2026-12-09). Cabang aktif di luar keanggotaannya ditolak (403); tanpa cabang aktif sama sekali → diminta memilih cabang. Ditegakkan di backend (bukan hanya UI). Detail teknis di ADR-104.
 
 # CHAPTER 12 SUMMARY
 

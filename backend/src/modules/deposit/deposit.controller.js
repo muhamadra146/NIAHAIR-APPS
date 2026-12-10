@@ -1,5 +1,5 @@
 const { success, created } = require("../../common/responses/apiResponse");
-const { assertListBranchAccess, assertRecordBranch, recordBranchLoader } = require("../../common/utils/branchAccess");
+const { resolveListBranchId, assertRecordBranch, recordBranchLoader } = require("../../common/utils/branchAccess");
 const loadAppointmentBranch = recordBranchLoader("appointment");
 const {
   listDeposits,
@@ -17,15 +17,18 @@ const { previewOpeningDeposits, pullOpeningDeposits } = require("./deposit.openi
 
 const getAllController = async (req, res, next) => {
   try {
-    // Isolasi cabang: daftar bersarang lewat cabang booking induk; daftar utama wajib pilih cabang.
+    // Isolasi cabang: daftar bersarang lewat cabang booking induk; daftar utama memakai
+    // ?branchId atau cabang aktif (peran terkunci).
+    let branchId = req.query.branchId;
     if (req.params.appointmentId) {
       await assertRecordBranch(req.user, loadAppointmentBranch, req.params.appointmentId);
     } else {
-      await assertListBranchAccess(req.user, req.query.branchId);
+      branchId = await resolveListBranchId(req);
     }
     // Route param wins over query (nested route /appointments/:appointmentId/deposits — G1-12)
     const result = await listDeposits({
       ...req.query,
+      branchId,
       ...(req.params.appointmentId && { appointmentId: req.params.appointmentId }),
     });
     return success(res, result, "Deposits fetched");
@@ -105,8 +108,8 @@ const linkAppointmentController = async (req, res, next) => {
 
 const summaryController = async (req, res, next) => {
   try {
-    await assertListBranchAccess(req.user, req.query.branchId);
-    const result = await getDepositSummary(req.query);
+    const branchId = await resolveListBranchId(req);
+    const result = await getDepositSummary({ ...req.query, branchId });
     return success(res, result, "Deposit summary fetched");
   } catch (err) { next(err); }
 };

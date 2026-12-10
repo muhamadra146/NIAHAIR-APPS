@@ -5,7 +5,23 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatCurrency(amount: number | string): string {
+/**
+ * ID acak format UUID v4. `crypto.randomUUID` hanya ada di secure context (HTTPS / localhost),
+ * padahal staf membuka aplikasi lewat IP LAN (http://192.168.x.x) — maka fallback ke
+ * `crypto.getRandomValues` yang tersedia di semua context. Jangan panggil crypto.randomUUID langsung.
+ */
+export function randomId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; // versi 4
+  b[8] = (b[8] & 0x3f) | 0x80; // varian RFC 4122
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/** `null` / `undefined` → "—" (mis. HPP bahan baku yang disembunyikan server untuk peran ini). */
+export function formatCurrency(amount: number | string | null | undefined): string {
+  if (amount === null || amount === undefined) return "—";
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency: "IDR",

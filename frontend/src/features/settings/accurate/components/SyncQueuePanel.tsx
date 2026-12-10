@@ -212,6 +212,9 @@ export function SyncQueuePanel() {
         <p className="text-sm text-muted-foreground">
           {meta ? `${meta.total} antrian` : "Antrian sync ke Accurate dan statusnya"}
         </p>
+        <p className="text-xs text-muted-foreground">
+          Diproses otomatis tiap ±1 menit. Halaman ini memperbarui status sendiri, tidak perlu di-refresh.
+        </p>
       </div>
 
       {/* Status filter */}

@@ -59,6 +59,8 @@ export function useInvoice(id: string) {
     enabled:        !!id,
     staleTime:      0,
     refetchOnMount: true,
+    // Selama masih menunggu dikirim ke Accurate, cek ulang agar penanda "Belum tersync" hilang sendiri
+    refetchInterval: (query) => (query.state.data?.accurateSync?.status === "PENDING" ? 30_000 : false),
   });
 }
 

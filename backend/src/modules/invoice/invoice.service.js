@@ -15,7 +15,7 @@ const ORDER_MAP = {
   grandTotal:     { grandTotal: "asc" },
   "-grandTotal":  { grandTotal: "desc" },
 };
-const { createSyncJob }            = require("../syncQueue/syncQueue.service");
+const { createSyncJob, getLatestSyncJobs } = require("../syncQueue/syncQueue.service");
 const { generateSaleMovement, reverseInvoiceSaleMovements, reverseInvoiceServiceMovements } = require("../inventory/inventory.service");
 const { accurateRequest }          = require("../accurate/accurate.client");
 const { deleteAccurateDocument }   = require("../accurate/accurate.document");
@@ -120,7 +120,7 @@ const computeInvoiceLines = async ({ items, branchId, taxable, inclusiveTax, act
   let taxBase        = D("0");
   let lastTaxableIdx = -1;
   // totalSubtotal / totalTax hanya dari item layanan (isMaterial=false)
-  // item bahan baku (isMaterial=true) tidak masuk grand total — hanya COGS internal
+  // item bahan baku (isMaterial=true) tidak masuk grand total — harga Rp 0, hanya pengurang stok
 
   for (const line of items) {
     const isMaterial = line.isMaterial === true;
@@ -136,9 +136,14 @@ const computeInvoiceLines = async ({ items, branchId, taxable, inclusiveTax, act
       );
     }
 
-    // Use override price if provided by client, otherwise resolve from ItemPrice
+    // Bahan baku: selalu Rp 0 — harga & diskon dari klien diabaikan. Biaya bahan baku (HPP) dicatat
+    // Accurate sendiri dari nilai rata-rata persediaan saat faktur memuat baris barang ini
+    // (FIN-043, revisi keputusan owner 2026-12-10).
+    // Layanan/produk: harga dari klien bila ada, selain itu dari ItemPrice.
     let price;
-    if (line.price !== undefined && line.price !== null) {
+    if (isMaterial) {
+      price = D("0");
+    } else if (line.price !== undefined && line.price !== null) {
       price = D(line.price);
     } else {
       let priceRecord = await findActivePrice({ itemId: line.itemId, unitId: line.unitId, branchId });
@@ -156,11 +161,13 @@ const computeInvoiceLines = async ({ items, branchId, taxable, inclusiveTax, act
     // Diskon membership hanya untuk item yang kategorinya dicentang di paket & tidak dikecualikan
     const memberEligible  = isMemberDiscountEligible(item, activeMembership?.membership, isMaterial);
     const qty             = D(line.qty);
-    const discountType    = line.discountType ?? "AMOUNT";
+    const discountType    = isMaterial ? "AMOUNT" : (line.discountType ?? "AMOUNT");
     const discountPercent = discountType === "PERCENT" ? D(line.discountPercent ?? 0) : null;
-    let discount          = discountType === "PERCENT"
-      ? price.mul(qty).mul(discountPercent).div(D("100")).toDecimalPlaces(2)
-      : D(line.discountAmount ?? 0);
+    let discount          = isMaterial
+      ? D("0")
+      : discountType === "PERCENT"
+        ? price.mul(qty).mul(discountPercent).div(D("100")).toDecimalPlaces(2)
+        : D(line.discountAmount ?? 0);
     assertLineAmounts({ price, qty, discount });
 
     // Diskon membership persen vs diskon manual baris: dipakai yang NOMINALNYA LEBIH BESAR,
@@ -303,6 +310,43 @@ const getInvoiceById = async (id) => {
   const invoice = await findById(id);
   if (!invoice) throw new AppError("Invoice tidak ditemukan", StatusCodes.NOT_FOUND);
   return invoice;
+};
+
+// ── Status kirim ke Accurate (penanda "Belum tersync", permintaan owner 2026-12-09) ──
+// Tersync = job terakhir invoice DAN setiap pembayarannya SUCCESS. Pembayaran ikut dihitung karena
+// tertahan bila invoice-nya gagal ("Invoice not synced to Accurate yet").
+// Tanpa job sama sekali: invoice yang belum punya faktur Accurate & tidak dibatalkan = belum tersync.
+const getAccurateSyncState = async (invoice) => {
+  const paymentIds = (invoice.payments ?? []).map((p) => p.id);
+  const [invoiceJobs, paymentJobs] = await Promise.all([
+    getLatestSyncJobs("INVOICE", [invoice.id]),
+    getLatestSyncJobs("PAYMENT", paymentIds),
+  ]);
+
+  const problems = [];
+  const invoiceJob = invoiceJobs[0];
+  if (invoiceJob) {
+    if (invoiceJob.status !== "SUCCESS") problems.push({ label: "Invoice", ...invoiceJob });
+  } else if (!invoice.accurateInvoiceId && invoice.status !== "CANCELLED") {
+    problems.push({ label: "Invoice", status: "FAILED", errorMessage: "Belum masuk antrean kirim ke Accurate" });
+  }
+  for (const j of paymentJobs) {
+    if (j.status !== "SUCCESS") problems.push({ label: "Pembayaran", ...j });
+  }
+
+  if (problems.length === 0) return { synced: true, status: "SUCCESS", message: null };
+  const failed = problems.filter((p) => p.status === "FAILED");
+  return {
+    synced:  false,
+    status:  failed.length > 0 ? "FAILED" : "PENDING",
+    message: failed.length > 0 ? failed.map((p) => `${p.label}: ${p.errorMessage ?? "-"}`).join("\n") : null,
+  };
+};
+
+/** Detail invoice untuk layar: data invoice + status kirim ke Accurate */
+const getInvoiceDetail = async (id) => {
+  const invoice = await getInvoiceById(id);
+  return { ...invoice, accurateSync: await getAccurateSyncState(invoice) };
 };
 
 // ── Invoice number generator: INV-YYYYMMDD-XXXX ───────────────────────
@@ -1318,6 +1362,7 @@ module.exports = {
   computeDocumentTax,
   listInvoices,
   getInvoiceById,
+  getInvoiceDetail,
   createInvoice,
   updateInvoice,
   applyDepositToInvoice,

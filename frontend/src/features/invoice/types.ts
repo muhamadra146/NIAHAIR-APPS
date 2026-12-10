@@ -48,11 +48,12 @@ export interface InvoiceLineItem {
   itemId:          string;
   unitId:          string;
   qty:             string;
-  price:           string;
-  discount:        string;
+  /** null = HPP bahan baku disembunyikan server untuk peran ini (hanya OWNER/SUPER_ADMIN/FINANCE, FIN-043) */
+  price:           string | null;
+  discount:        string | null;
   discountType:    string;
   discountPercent: string | null;
-  subtotal:        string;
+  subtotal:        string | null;
   taxable:         boolean;
   taxName:         string | null;
   taxRate:         string;
@@ -128,6 +129,15 @@ export interface Invoice {
   items?:              InvoiceLineItem[];
   invoiceDeposits?:    InvoiceDeposit[];
   payments?:           InvoicePayment[];
+  /** Status kirim ke Accurate (invoice + pembayarannya) — hanya di respons detail GET /invoices/:id */
+  accurateSync?:       InvoiceAccurateSync;
+}
+
+/** synced=false → penanda "Belum tersync". PENDING = menunggu worker; FAILED = ditolak, message = alasannya. */
+export interface InvoiceAccurateSync {
+  synced:  boolean;
+  status:  "SUCCESS" | "PENDING" | "FAILED";
+  message: string | null;
 }
 
 export interface Deposit {

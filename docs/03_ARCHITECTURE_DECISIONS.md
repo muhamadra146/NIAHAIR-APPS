@@ -4417,4 +4417,33 @@ Riwayat perubahan per tanggal tidak lagi terlihat di folder migration; tetap ter
 
 4. **Pembaruan dependensi (CVE).** express 5.3, multer 2.5, nodemailer 10.6, cross-spawn 7.1, override body-parser (backend); axios 1.22, zod 4.6, react-router-dom 7.18.7 (frontend). Sisa advisory hanya pada alat non-runtime (Prisma CLI, PostCSS build-time, ekspor Excel) — menunggu rilis upstream.
 
-**Dampak:** Perilaku API berubah untuk peran terkunci-cabang (menerima 403 saat menyentuh data cabang lain, atau 400 saat membuka daftar tanpa memilih cabang). Frontend sudah selalu mengirim cabang aktif, jadi alur normal tidak terdampak. OWNER / SUPER_ADMIN / FINANCE tetap lintas-cabang. Tidak ada perubahan skema database atau migration.
+**Dampak:** Perilaku API berubah untuk peran terkunci-cabang (menerima 403 saat menyentuh data cabang lain, atau 400 saat membuka daftar tanpa cabang sama sekali). OWNER / SUPER_ADMIN / FINANCE tetap lintas-cabang. Tidak ada perubahan skema database atau migration.
+
+### Revisi 2026-12-09 — cabang aktif sebagai pilihan cabang daftar
+
+**Masalah:** Asumsi awal "frontend sudah selalu mengirim cabang aktif" keliru. Frontend mengirim cabang aktif lewat header `X-Branch-Id` (interceptor axios), sedangkan `assertListBranchAccess` hanya membaca `?branchId`. Banyak layar memanggil daftar tanpa `?branchId` — filter `appointmentId` / `customerId` (detail booking, buat invoice dari booking, selesaikan booking di Booking Harian, pasang DP, detail pelanggan, form komplain) serta dashboard manager/kasir & dashboard staf — sehingga peran terkunci menerima 400 "Pilih cabang terlebih dahulu" dan tidak bisa input.
+
+**Perbaikan:** Helper `resolveListBranchId(req)` di `branchAccess.js` menentukan cabang efektif daftar: peran terkunci memakai `?branchId`, atau bila kosong header `X-Branch-Id`, lalu tetap wajib cabang keanggotaan (403 bila bukan). Controller meneruskan nilai itu ke service sebagai filter `branchId`, jadi daftar tetap terbatas satu cabang. Peran all-branch tidak berubah (header diabaikan; `?branchId` kosong = semua cabang). Daftar bersarang (`/appointments/:id/deposits`, `/invoices/:id/payments`, `/deposits/:id/payments`) tetap dicek lewat cabang record induk.
+
+**Endpoint:** `GET /invoices`, `/invoices/daily-assignment`, `/invoices/job-assignments`, `/appointments`, `/deposits`, `/deposits/summary`, `/deposit-payments`, `/deposit-payments/summary`, `/payments`, `/payments/summary`.
+
+**Trade-off:** Peran terkunci di detail pelanggan hanya melihat riwayat invoice / booking / DP di cabang aktifnya (konsisten dengan Model B). Tes regresi: `backend/src/common/utils/branchAccess.regression-1.test.js`.
+
+
+---
+
+# ADR-105
+
+## Bahan Baku Invoice Dikirim Rp 0 ke Accurate (2026-12-10)
+
+**Konteks:** FIN-043 versi 2026-12-09 mengambil "HPP" bahan baku dari harga jual Master Item lalu memotongnya dari harga layanan di faktur Accurate. Masalah: (1) di faktur penjualan Accurate, harga baris adalah **pendapatan** — HPP barang persediaan sudah dicatat otomatis oleh Accurate dari nilai rata-rata persediaan, sehingga potongan itu hanya memindahkan pendapatan jasa ke "penjualan bahan baku"; (2) bila HPP > nilai layanan, harga layanan di Accurate jadi minus dan faktur ditolak.
+
+**Keputusan (owner 2026-12-10):** opsi "faktur, harga Rp 0" dipilih dibanding "faktur, harga modal" dan "Penyesuaian Persediaan terpisah".
+- `computeInvoiceLines` menyimpan bahan baku dengan harga / diskon Rp 0 (Master Item tidak dibaca).
+- `invoice.sync.mapper` menghapus alokasi HPP ke layanan: layanan dikirim harga aslinya, bahan baku `unitPrice: 0` tanpa PPN / diskon. Harga bahan baku tersimpan di invoice lama diabaikan.
+- Pergerakan stok SALE bahan baku tanpa `costPrice` → `unitCost` null (bukan Rp 0 dari harga invoice).
+- Laporan Penjualan per Item mengecualikan bahan baku (juga menutup kebocoran HPP invoice lama ke MANAGER / INVENTORY / OFFICE).
+
+**Trade-off:** laporan laba per barang di Accurate menampilkan bahan baku dengan penjualan Rp 0 (rugi per baris); laba-rugi total benar. Faktur lama yang sudah terkirim dengan alokasi tidak diubah kecuali invoice-nya disinkron ulang. Retur penjualan memakai harga baris faktur Accurate, sehingga benar untuk faktur lama maupun baru. Tidak ada perubahan skema / migration.
+
+**Tes:** `invoice.regression-7.test.js` (mapper), `invoice.regression-12.test.js` (harga Rp 0), `report.returns.test.js`.

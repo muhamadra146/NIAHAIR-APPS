@@ -64,6 +64,21 @@ const assertListBranchAccess = async (user, requestedBranchId) => {
 };
 
 /**
+ * Cabang efektif untuk daftar data per-cabang, sekaligus menegakkan aksesnya.
+ * - Peran all-branch: ?branchId apa adanya (kosong = semua cabang; header diabaikan).
+ * - Peran terkunci: ?branchId, atau bila kosong cabang aktif dari header X-Branch-Id
+ *   (cabang yang dipilih di aplikasi, selalu dikirim frontend) — wajib cabang keanggotaannya.
+ * Controller WAJIB meneruskan nilai kembaliannya ke service sebagai filter branchId.
+ */
+const resolveListBranchId = async (req) => {
+  const requested = req.query?.branchId || undefined;
+  if (!req.user || seesAllBranches(req.user)) return requested;
+  const branchId = requested || req.headers?.["x-branch-id"] || undefined;
+  await assertListBranchAccess(req.user, branchId);
+  return branchId;
+};
+
+/**
  * Pembaca branchId sebuah record berdasarkan id. `via` = nama relasi induk bila
  * record tidak punya kolom branchId langsung (mis. AppointmentPhoto → appointment).
  */
@@ -105,6 +120,7 @@ module.exports = {
   assertBranchAccess,
   assertRecordBranch,
   assertListBranchAccess,
+  resolveListBranchId,
   recordBranchLoader,
   requireRecordBranch,
 };

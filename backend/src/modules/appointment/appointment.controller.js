@@ -1,5 +1,5 @@
 const { success, created } = require("../../common/responses/apiResponse");
-const { assertListBranchAccess } = require("../../common/utils/branchAccess");
+const { resolveListBranchId } = require("../../common/utils/branchAccess");
 const {
   listAppointments,
   getAppointmentById,
@@ -13,8 +13,8 @@ const {
 
 const getAllController = async (req, res, next) => {
   try {
-    await assertListBranchAccess(req.user, req.query.branchId);
-    const result = await listAppointments(req.query);
+    const branchId = await resolveListBranchId(req);
+    const result = await listAppointments({ ...req.query, branchId });
     return success(res, result, "Daftar booking berhasil dimuat");
   } catch (err) {
     next(err);

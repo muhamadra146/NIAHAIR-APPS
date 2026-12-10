@@ -6917,6 +6917,8 @@ Invoice memiliki minimal satu Item.
 
 Harga disimpan sebagai snapshot.
 
+Baris bahan baku (isMaterial = true): price, discount, subtotal selalu 0 dan taxable = false, ditetapkan server — bukan input kasir (FIN-043 revisi 2026-12-10). Invoice lama sebelum revisi bisa masih menyimpan HPP; di respons API, price / subtotal / discount / discountPercent baris bahan baku bernilai null untuk peran selain SUPER_ADMIN, OWNER, FINANCE.
+
 ---
 
 # 11.7 Model : Deposit

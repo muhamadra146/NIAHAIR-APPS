@@ -86,6 +86,7 @@ const findInvoiceForSaleMovement = (invoiceId) =>
           unitId: true,
           qty:    true,
           price:  true,
+          isMaterial: true,
           item:   { select: { id: true, name: true, itemType: true } },
         },
       },
