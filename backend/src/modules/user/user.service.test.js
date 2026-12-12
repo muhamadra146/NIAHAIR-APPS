@@ -2,11 +2,13 @@
 
 jest.mock('../../config/prisma', () => ({}));
 jest.mock('./user.repository');
+jest.mock('../auth/auth.repository');
 jest.mock('bcryptjs');
 
-const repo   = require('./user.repository');
-const bcrypt = require('bcryptjs');
-const svc    = require('./user.service');
+const repo     = require('./user.repository');
+const authRepo = require('../auth/auth.repository');
+const bcrypt   = require('bcryptjs');
+const svc      = require('./user.service');
 
 const USER = {
   id: 'u1', email: 'admin@salon.com', isActive: true,
@@ -155,6 +157,8 @@ describe('resetPassword', () => {
     const result = await svc.resetPassword('u1', { password: 'newpw' });
     expect(bcrypt.hash).toHaveBeenCalledWith('newpw', 12);
     expect(repo.updatePassword).toHaveBeenCalledWith('u1', 'newhash');
+    // Keamanan: reset admin mencabut semua sesi user
+    expect(authRepo.deleteAllUserRefreshTokens).toHaveBeenCalledWith('u1');
     expect(result.message).toBe('Password updated');
   });
 });
@@ -183,6 +187,8 @@ describe('changeOwnPassword', () => {
 
     const result = await svc.changeOwnPassword('u1', { currentPassword: 'old', newPassword: 'newpw' });
     expect(repo.updatePassword).toHaveBeenCalledWith('u1', 'newhash');
+    // Keamanan: ganti password sendiri mencabut sesi lain (refresh token)
+    expect(authRepo.deleteAllUserRefreshTokens).toHaveBeenCalledWith('u1');
     expect(result.message).toBeDefined();
   });
 });

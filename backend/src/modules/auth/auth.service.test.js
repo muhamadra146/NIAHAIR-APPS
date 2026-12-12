@@ -130,3 +130,29 @@ describe('getMe', () => {
     expect(result.branches).toHaveLength(2);
   });
 });
+
+// ── resetPassword ────────────────────────────────────────────────────────
+
+describe('resetPassword', () => {
+  test('revokes all refresh tokens after a successful reset', async () => {
+    jwt.decode.mockReturnValue({ type: 'password_reset', sub: 'u1' });
+    jwt.verify.mockReturnValue({ type: 'password_reset', sub: 'u1' });
+    repo.findUserByIdRaw.mockResolvedValue(USER_STAFF);
+    bcrypt.hash.mockResolvedValue('new-hash');
+
+    await svc.resetPassword({ token: 'reset.token', password: 'BaruRahasia123' });
+
+    expect(repo.updatePasswordHash).toHaveBeenCalledWith('u1', 'new-hash');
+    // Keamanan: sesi lama harus dicabut agar perangkat lama tidak bisa dipakai lagi
+    expect(repo.deleteAllUserRefreshTokens).toHaveBeenCalledWith('u1');
+  });
+
+  test('does not touch password or sessions when token payload is invalid', async () => {
+    jwt.decode.mockReturnValue({ type: 'wrong_type', sub: 'u1' });
+
+    await expect(svc.resetPassword({ token: 'bad', password: 'x' }))
+      .rejects.toMatchObject({ statusCode: 400 });
+    expect(repo.updatePasswordHash).not.toHaveBeenCalled();
+    expect(repo.deleteAllUserRefreshTokens).not.toHaveBeenCalled();
+  });
+});

@@ -243,6 +243,10 @@ const resetPassword = async ({ token, password }) => {
   // Step 4: Hash the new password and update (this invalidates the token automatically)
   const newHash = await bcrypt.hash(password, 12);
   await updatePasswordHash(rawUser.id, newHash);
+
+  // Keamanan: cabut semua sesi (refresh token) agar perangkat/sesi lama tidak bisa dipakai lagi
+  // sesudah password diganti (mis. karena akun diduga bocor).
+  await deleteAllUserRefreshTokens(rawUser.id);
 };
 
 module.exports = { login, getMe, forgotPassword, resetPassword, refreshAccessToken, logout };

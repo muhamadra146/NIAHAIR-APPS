@@ -8,6 +8,8 @@ const {
   findUserRoleById, findEmployeeById, findEmployeeByEmail,
   create, update, updatePassword, deactivate, deleteById,
 } = require("./user.repository");
+// Cabut sesi (refresh token) saat password diganti — fungsi data-access domain auth
+const { deleteAllUserRefreshTokens } = require("../auth/auth.repository");
 
 const SALT_ROUNDS = 12;
 
@@ -145,6 +147,8 @@ const resetPassword = async (id, { password }, actorRoleCode = null) => {
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
   await updatePassword(id, passwordHash);
+  // Keamanan: cabut semua sesi user agar perangkat/sesi lama tidak bisa dipakai setelah reset admin
+  await deleteAllUserRefreshTokens(id);
   return { id, message: "Password updated" };
 };
 
@@ -161,6 +165,9 @@ const changeOwnPassword = async (id, { currentPassword, newPassword }) => {
 
   const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
   await updatePassword(id, passwordHash);
+  // Keamanan: cabut sesi lain (refresh token) sesudah ganti password. Access token saat ini tetap
+  // berlaku sampai kedaluwarsa, jadi sesi aktif tidak langsung terputus; hanya refresh yang gagal.
+  await deleteAllUserRefreshTokens(id);
   return { message: "Password berhasil diubah" };
 };
 

@@ -27,7 +27,6 @@
     "prisma": "^6.19.3",
     "ajv": "^8.20.0",
     "aws-ssl-profiles": "^1.1.2",
-    "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "better-result": "^2.9.2",
     "c12": "^3.3.4",
