@@ -1,5 +1,6 @@
 const { success, created } = require("../../common/responses/apiResponse");
 const AppError = require("../../common/errors/AppError");
+const { resolveListBranchId } = require("../../common/utils/branchAccess");
 const {
   listNotes,
   getUnfilledInvoiceList,
@@ -14,7 +15,9 @@ const {
 
 const getAllController = async (req, res, next) => {
   try {
-    const result = await listNotes(req.query, req.user);
+    // Isolasi cabang: catatan klien hanya boleh dibaca sesuai cabang (keputusan owner 2026-12-12)
+    const branchId = await resolveListBranchId(req);
+    const result = await listNotes({ ...req.query, branchId }, req.user);
     return success(res, result, "Catatan fetched");
   } catch (err) {
     next(err);
@@ -23,7 +26,8 @@ const getAllController = async (req, res, next) => {
 
 const getUnfilledInvoicesController = async (req, res, next) => {
   try {
-    const result = await getUnfilledInvoiceList(req.query, req.user);
+    const branchId = await resolveListBranchId(req);
+    const result = await getUnfilledInvoiceList({ ...req.query, branchId }, req.user);
     return success(res, result, "Invoice belum diisi fetched");
   } catch (err) {
     next(err);
@@ -68,7 +72,8 @@ const updateController = async (req, res, next) => {
 
 const getStatsController = async (req, res, next) => {
   try {
-    const result = await getStatsData(req.query);
+    const branchId = await resolveListBranchId(req);
+    const result = await getStatsData({ ...req.query, branchId });
     return success(res, result, "Stats fetched");
   } catch (err) {
     next(err);

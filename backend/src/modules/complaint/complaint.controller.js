@@ -1,10 +1,12 @@
 const { StatusCodes } = require("http-status-codes");
 const { success, created } = require("../../common/responses/apiResponse");
+const { resolveListBranchId } = require("../../common/utils/branchAccess");
 const svc = require("./complaint.service");
 
 const getStatsController = async (req, res, next) => {
   try {
-    const { branchId } = req.query;
+    // Isolasi cabang: peran terkunci hanya cabangnya; peran all-branch bebas (lihat branchAccess)
+    const branchId = await resolveListBranchId(req);
     const result = await svc.getStats({ branchId });
     return success(res, result, "Statistik komplain");
   } catch (err) { next(err); }
@@ -12,7 +14,9 @@ const getStatsController = async (req, res, next) => {
 
 const getAllController = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, branchId, status, employeeId, severity, search, startDate, endDate } = req.query;
+    const { page = 1, limit = 20, status, employeeId, severity, search, startDate, endDate } = req.query;
+    // Isolasi cabang: branchId efektif ditentukan server, bukan query mentah (cegah baca lintas cabang)
+    const branchId = await resolveListBranchId(req);
     const result = await svc.getAll({
       page: Number(page), limit: Number(limit),
       branchId, status, employeeId, severity, search, startDate, endDate,

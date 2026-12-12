@@ -7946,6 +7946,8 @@ Keputusan owner 2026-12-07. Data operasional per-cabang — invoice, booking, de
 
 Peran terkunci yang mencoba membuka, mengubah, atau menghapus data cabang lain ditolak (403). Saat membuka daftar, peran terkunci hanya melihat data **satu** cabang miliknya: cabang yang dipilih di filter, atau bila filter cabang kosong, **cabang aktif** yang sedang dipilih di aplikasi — termasuk daftar yang dibuka dari detail booking, detail pelanggan, dashboard, Booking Harian, buat invoice, dan komplain (revisi 2026-12-09). Cabang aktif di luar keanggotaannya ditolak (403); tanpa cabang aktif sama sekali → diminta memilih cabang. Ditegakkan di backend (bukan hanya UI). Detail teknis di ADR-104.
 
+**Perluasan 2026-12-12 (keputusan owner):** isolasi yang sama ditegakkan untuk **Catatan Klien (consultation)** dan **Komplain (complaint)** — daftar, baca by-id, ubah, dan hapus. Peran terkunci hanya cabang aktifnya; peran all-branch tetap bebas. Alasan: catatan klien & komplain memuat data pribadi pelanggan yang tidak boleh terlihat lintas-cabang. Regresi: `backend/src/common/utils/branchAccess.regression-2.test.js`.
+
 # CHAPTER 12 SUMMARY
 
 Administration Module merupakan pusat konfigurasi NIAHAIR ERP.

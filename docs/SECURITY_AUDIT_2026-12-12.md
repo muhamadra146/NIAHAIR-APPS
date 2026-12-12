@@ -42,6 +42,9 @@ Access token yang sedang aktif tetap berlaku sampai kedaluwarsa (tidak langsung 
 ## 3. Perlu Keputusan Owner
 
 ### 3.1 [KEBIJAKAN] Lingkup isolasi cabang (Model B) sempit — data lain terbaca lintas-cabang
+
+> **STATUS (keputusan owner 2026-12-12):** catatan klien & komplain **TIDAK boleh** dibaca lintas-cabang → isolasi Model B **sudah diperluas** ke modul `consultation` & `complaint` (lihat §8). Modul lain (production, inventory, stockOpname, purchase, treatment) **belum** — menunggu keputusan terpisah bila diperlukan.
+
 Isolasi cabang **Model B** diimplementasikan **benar dan lengkap** untuk lingkup yang didokumentasikan di `docs/02_BUSINESS_RULES.md` §7940 (keputusan owner 2026-12-07): **invoice, booking, deposit (DP), pembayaran invoice, pembayaran DP, dan foto booking**. Enforcement per-record (`requireRecordBranch`) + daftar (`resolveListBranchId`) + relasi induk sudah dipasang, dengan regression test. **Tidak ada celah IDOR dalam lingkup ini.**
 
 Namun data ber-cabang **di luar** lingkup Model B tetap **terbaca lintas-cabang** oleh peran terkunci-cabang (MANAGER, CASHIER, STAFF_OPERASIONAL, INVENTORY, OFFICE), karena filter `branchId` pada endpoint daftar bersifat **opsional dari query** (`if (branchId) where.branchId = branchId` — tanpa `branchId` ⇒ semua cabang):
@@ -75,8 +78,11 @@ Namun data ber-cabang **di luar** lingkup Model B tetap **terbaca lintas-cabang*
 ### 4.3 [RINGAN] Rate limit hanya di endpoint auth
 Login/forgot/reset sudah dibatasi. Endpoint berat lain (report, bulk payroll) tanpa limit → potensi abuse. Pertimbangkan limiter global ringan.
 
-### 4.4 [SEDANG] Kebersihan dependensi — ~21 "dependensi hantu"
-`backend/package.json` mencantumkan ~21 dependensi **langsung** yang **tidak diimpor di `src/`** — transitif yang salah dipromosikan ke `dependencies`:
+### 4.4 [SEDANG→beres sebagian] Kebersihan dependensi — 21 "dependensi hantu"
+
+> **STATUS (2026-12-12): SUDAH DIBERSIHKAN.** 21 dependensi langsung yang tak diimpor di backend dihapus dari `backend/package.json` (lihat §8). `prisma validate` tetap sukses & seluruh tes hijau. 8 paket fisik terhapus dari `node_modules`.
+
+Yang dihapus (terverifikasi tak diimpor di `src/`, `scripts/`, `prisma/`, config):
 
 ```
 c12, confbox, defu, destr, empathic, env-paths, exsolve, giget, grammex,
@@ -84,7 +90,7 @@ graphmatch, foreground-child, generate-function, get-port-please, graceful-fs,
 fast-check, fast-uri, effect, cross-spawn, denque, deepmerge-ts, csstype
 ```
 
-Ini sumber mayoritas flag `pnpm audit` (`effect` ReDoS high, `deepmerge-ts` high, `fast-uri` moderate). Karena hanya transitif, menghapusnya dari manifes **aman** (pnpm tetap memasangnya untuk induk aslinya) — tetapi berdampak ke lockfile, jadi **perlu dijalankan terkontrol + test run**. Disarankan dilakukan sebagai langkah terpisah dengan persetujuan.
+**Catatan:** jumlah flag `pnpm audit` **tidak banyak turun** karena paket rentan (effect, deepmerge-ts, fast-uri, hono, glob, minimatch, qs) tetap ada **secara transitif** lewat **Prisma CLI, jest, dan ajv** — bukan sebagai dep langsung lagi. Flag transitif ini hanya hilang bila tool induknya di-upgrade (prisma/jest major bump) → **tugas terpisah & berisiko**, disarankan saat memperbarui toolchain. Kandidat hantu lain yang belum dihapus (perlu verifikasi lanjutan): `hono`, `is-property`, `isexe`.
 
 ### 4.5 Pengingat konfigurasi deployment
 - `TRUST_PROXY=1` **wajib** di-set di server di belakang Nginx, kalau tidak rate-limit login memakai IP Nginx (satu bucket untuk semua staf). Komentar di `app.js` sudah benar.
@@ -134,3 +140,26 @@ Ini sumber mayoritas flag `pnpm audit` (`effect` ReDoS high, `deepmerge-ts` high
 **API:** Tidak ada perubahan kontrak endpoint (perilaku internal keamanan diperketat).
 **Test:** Seluruh suite lulus — **244 suite / 2219 tes**.
 **Dokumentasi:** File ini (`docs/SECURITY_AUDIT_2026-12-12.md`).
+
+---
+
+## 8. Pekerjaan Lanjutan (keputusan owner 2026-12-12)
+
+### 8.1 Perluasan isolasi cabang ke catatan klien & komplain (§3.1)
+Owner memutuskan peran terkunci-cabang **tidak boleh** melihat catatan klien & komplain cabang lain. Isolasi Model B diperluas:
+
+- **complaint:** daftar (`getAll`, `getStats`) kini memakai `resolveListBranchId(req)`; by-id (`GET/PATCH/DELETE /:id`) dijaga `requireRecordBranch(recordBranchLoader("complaint"))`.
+- **consultation:** daftar (`listNotes`, `unfilled-invoices`, `stats`) memakai `resolveListBranchId(req)`; by-id & by-invoice dijaga `requireRecordBranch` (via `clientConsultationNote`, dan `invoice` untuk `/invoice/:invoiceId`).
+
+Perilaku: peran all-branch (SUPER_ADMIN/OWNER/FINANCE) tidak berubah; peran terkunci kini hanya cabang aktifnya (403 bila mengakses cabang lain). Tidak ada perubahan schema/migration (kolom `branchId` sudah ada di kedua model). Regresi: `backend/src/common/utils/branchAccess.regression-2.test.js`.
+
+### 8.2 Pembersihan dependensi hantu (§4.4)
+21 dependensi langsung yang tak terpakai dihapus dari `backend/package.json`; `pnpm install` + `prisma validate` sukses, seluruh tes hijau.
+
+### 8.3 File diubah (sesi lanjutan)
+- `backend/src/modules/complaint/complaint.controller.js`, `complaint.route.js`
+- `backend/src/modules/consultation/consultation.controller.js`, `consultation.route.js`
+- `backend/src/common/utils/branchAccess.regression-2.test.js` (baru)
+- `backend/package.json`, `backend/pnpm-lock.yaml`
+
+**Test (sesi lanjutan):** **245 suite / 2239 tes lulus.** Migration: tidak ada.
