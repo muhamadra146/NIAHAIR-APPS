@@ -77,18 +77,14 @@ const syncInvoiceToAccurate = async (invoiceId) => {
     }
   }
 
-  // Validate warehouse for INVENTORY items (invoice lines + material usage items)
+  // Validate warehouse for INVENTORY items (invoice lines)
   const hasInventoryItem = invoice.items.some((l) => l.item.itemType === "INVENTORY");
-  const hasMaterialUsage = (invoice.treatmentSessions ?? []).some((s) =>
-    s.treatmentItems.some((ti) => ti.materialUsages.some((mu) => mu.usageItems.length > 0))
-  );
   let warehouse = null;
-  if (hasInventoryItem || hasMaterialUsage) {
+  if (hasInventoryItem) {
     warehouse = await findWarehouseByBranchId(invoice.branchId);
-    if (hasInventoryItem && !warehouse?.accurateWarehouseId) {
+    if (!warehouse?.accurateWarehouseId) {
       throw new Error("Branch warehouse not mapped to Accurate yet");
     }
-    // Material usage items: warehouse absence causes per-item skip in mapper (non-fatal)
   }
 
   // Validate applied deposits are synced

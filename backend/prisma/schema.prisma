@@ -644,8 +644,6 @@ model Unit {
   defaultItems  Item[] @relation("ItemDefaultUnit")
   purchaseItems Item[] @relation("ItemPurchaseUnit")
 
-  serviceMaterials     ServiceMaterial[]
-  materialUsageItems   MaterialUsageItem[]
   invoiceItems         InvoiceItem[]
   treatmentItems       TreatmentItem[]
   purchaseInvoiceItems PurchaseInvoiceItem[]
@@ -707,9 +705,6 @@ model Item {
   invoiceItems         InvoiceItem[]
   commissions          Commission[]
   treatmentItems       TreatmentItem[]
-  materialUsageItems   MaterialUsageItem[]
-  serviceMaterials     ServiceMaterial[]     @relation("ServiceMaterials")
-  usedAsMaterial       ServiceMaterial[]     @relation("MaterialItems")
   productionItems      ProductionItem[]
   productionMaterials  ProductionMaterial[]
   purchaseReturnItems  PurchaseReturnItem[]
@@ -985,7 +980,6 @@ model InventoryMovement {
 
   purchaseInvoiceItem PurchaseInvoiceItem? @relation("PurchaseMovement", fields: [purchaseInvoiceItemId], references: [id])
 
-  materialUsageItems MaterialUsageItem[]
   productionItem     ProductionItem?
   productionMaterial ProductionMaterial?
   purchaseReturnItem PurchaseReturnItem?
@@ -1162,91 +1156,6 @@ model StockOpnameItem {
   @@index([stockOpnameId])
   @@index([inventoryId])
   @@map("stock_opname_items")
-}
-
-// =====================================================
-// SERVICE BOM
-// =====================================================
-
-model ServiceMaterial {
-  id String @id @default(uuid())
-
-  serviceItemId  String
-  materialItemId String
-
-  unitId String
-
-  qty Decimal @db.Decimal(18, 6)
-
-  isActive Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  serviceItem Item @relation("ServiceMaterials", fields: [serviceItemId], references: [id])
-
-  materialItem Item @relation("MaterialItems", fields: [materialItemId], references: [id])
-
-  unit Unit @relation(fields: [unitId], references: [id])
-
-  @@unique([serviceItemId, materialItemId])
-  @@index([serviceItemId])
-  @@index([materialItemId])
-  @@map("service_materials")
-}
-
-// =====================================================
-// MATERIAL USAGES
-// =====================================================
-
-model MaterialUsage {
-  id String @id @default(uuid())
-
-  treatmentItemId String
-
-  processedAt DateTime
-
-  createdAt DateTime @default(now())
-
-  treatmentItem TreatmentItem @relation(fields: [treatmentItemId], references: [id])
-
-  usageItems MaterialUsageItem[]
-
-  @@index([treatmentItemId])
-  @@map("material_usages")
-}
-
-// =====================================================
-// MATERIAL USAGE ITEMS
-// =====================================================
-
-model MaterialUsageItem {
-  id String @id @default(uuid())
-
-  materialUsageId String
-
-  materialItemId String
-
-  unitId String
-
-  inventoryMovementId String?
-
-  qty Decimal @db.Decimal(18, 6)
-
-  createdAt DateTime @default(now())
-
-  materialUsage MaterialUsage @relation(fields: [materialUsageId], references: [id])
-
-  materialItem Item @relation(fields: [materialItemId], references: [id])
-
-  unit Unit @relation(fields: [unitId], references: [id])
-
-  inventoryMovement InventoryMovement? @relation(fields: [inventoryMovementId], references: [id])
-
-  @@index([materialUsageId])
-  @@index([materialItemId])
-  @@index([inventoryMovementId])
-  @@map("material_usage_items")
 }
 
 enum AppointmentStatus {
@@ -2416,8 +2325,6 @@ model TreatmentItem {
 
   assignments    TreatmentAssignment[]
   jobAssignments TreatmentJobAssignment[]
-
-  materialUsages MaterialUsage[]
 
   @@index([treatmentSessionId])
   @@index([itemId])

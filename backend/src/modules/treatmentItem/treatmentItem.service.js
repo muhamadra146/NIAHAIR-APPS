@@ -9,7 +9,6 @@ const {
   update,
   deleteById,
   findDeleteDependencies,
-  deleteWithEmptyUsages,
   findSessionById,
   findItemById,
   findItemUnit,
@@ -108,13 +107,6 @@ const deleteTreatmentItem = async (id, sessionId) => {
 
   // Data turunan yang menahan FK → sebelumnya jatuh jadi 500 (G1-17)
   const deps = await findDeleteDependencies(id);
-  const usages = deps?.materialUsages ?? [];
-  if (usages.some((u) => u._count.usageItems > 0)) {
-    throw new AppError(
-      "Item tidak bisa dihapus karena masih ada pemakaian bahan. Hapus pemakaian bahan terlebih dahulu.",
-      StatusCodes.CONFLICT
-    );
-  }
   if ((deps?._count?.jobAssignments ?? 0) > 0) {
     throw new AppError(
       "Item tidak bisa dihapus karena sudah ada input pengerjaan (job). Hapus pengerjaan terlebih dahulu.",
@@ -122,12 +114,7 @@ const deleteTreatmentItem = async (id, sessionId) => {
     );
   }
 
-  // Induk MaterialUsage yang sudah kosong ikut dihapus
-  if (usages.length > 0) {
-    await deleteWithEmptyUsages(id, usages.map((u) => u.id));
-  } else {
-    await deleteById(id);
-  }
+  await deleteById(id);
 };
 
 module.exports = {

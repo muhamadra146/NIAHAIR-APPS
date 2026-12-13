@@ -13,7 +13,7 @@ const TITEM = { id: 'ti1', treatmentSessionId: 'ts-A', _count: { assignments: 0 
 beforeEach(() => {
   jest.clearAllMocks();
   repo.findById.mockResolvedValue(TITEM);
-  repo.findDeleteDependencies.mockResolvedValue({ materialUsages: [], _count: { jobAssignments: 0 } });
+  repo.findDeleteDependencies.mockResolvedValue({ _count: { jobAssignments: 0 } });
 });
 
 test('update item lewat sesi lain → 404, tidak diubah', async () => {

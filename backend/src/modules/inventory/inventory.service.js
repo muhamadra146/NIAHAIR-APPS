@@ -293,7 +293,9 @@ const reverseInvoiceSaleMovements = async (invoiceNo) => {
 
 // ── Reverse all SERVICE_USAGE movements for an invoice ───────────────
 //
-// Called before deleteWithTransaction so materialUsageItem FKs are still intact.
+// Called before deleteWithTransaction when an invoice's inventory effects are reversed.
+// (Catatan: SERVICE_USAGE tidak lagi dibuat sejak fitur Material Usage dihapus 2026-12-13;
+//  fungsi ini kini no-op untuk invoice baru, tetap dipanggil demi data lama.)
 // Finds all SERVICE_USAGE movements linked to treatment sessions of the invoice,
 // creates RETURN movements to restore inventory, and updates balances.
 // Idempotent: skips any movement already reversed.

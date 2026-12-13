@@ -443,16 +443,6 @@ const deleteWithTransaction = (invoiceId, { resolveDepositStatus } = {}) =>
       const tItemIds = tItems.map((t) => t.id);
 
       if (tItemIds.length > 0) {
-        // Get materialUsage IDs first
-        const usages = await tx.materialUsage.findMany({
-          where:  { treatmentItemId: { in: tItemIds } },
-          select: { id: true },
-        });
-        if (usages.length > 0) {
-          await tx.materialUsageItem.deleteMany({ where: { materialUsageId: { in: usages.map((u) => u.id) } } });
-          await tx.materialUsage.deleteMany({ where: { id: { in: usages.map((u) => u.id) } } });
-        }
-
         // Commission referencing TreatmentJobAssignment — harus dihapus
         // SEBELUM TreatmentJobAssignment (FK: commission → treatmentJobAssignment)
         await tx.commission.deleteMany({ where: { invoiceId } });
