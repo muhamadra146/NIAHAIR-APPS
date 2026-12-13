@@ -11,7 +11,6 @@ const {
   findInventories,
   countInventories,
   findInvoiceForSaleMovement,
-  findTreatmentSessionForServiceMovement,
   findWarehouseByBranchId,
 } = require("./inventory.repository");
 const { validatePeriodOpen }          = require("./inventory.period.service");
@@ -219,101 +218,6 @@ const generateSaleMovement = async (invoiceId, createdBy) => {
   });
 };
 
-// ── Generate SERVICE_USAGE movements from MaterialUsage ───────────────
-//
-// Called when material usage is recorded for a treatment session.
-// One InventoryMovement per MaterialUsageItem where item.itemType === INVENTORY.
-// Idempotent: skip if materialUsageItem already has an inventoryMovementId.
-// referenceId = treatmentSessionId, referenceNo = invoice.invoiceNo.
-
-const generateServiceMovement = async (treatmentSessionId, createdByEmployeeId) => {
-  await validatePeriodOpen(new Date());
-
-  return prisma.$transaction(async (tx) => {
-    const session = await findTreatmentSessionForServiceMovement(treatmentSessionId);
-    if (!session) throw new AppError("Sesi treatment tidak ditemukan", StatusCodes.NOT_FOUND);
-
-    const warehouse = await findWarehouseByBranchId(session.branchId);
-    if (!warehouse) {
-      throw new AppError(
-        `Branch ${session.branchId} has no mapped warehouse`,
-        StatusCodes.UNPROCESSABLE_ENTITY
-      );
-    }
-
-    const referenceNo = session.invoice?.invoiceNo ?? null;
-    let created = 0;
-
-    for (const treatmentItem of session.treatmentItems) {
-      for (const materialUsage of treatmentItem.materialUsages) {
-        for (const usageItem of materialUsage.usageItems) {
-          if (usageItem.materialItem.itemType !== "INVENTORY") continue;
-          if (usageItem.inventoryMovementId) continue; // already linked
-
-          const itemUnit = await tx.itemUnit.findUnique({
-            where:  { itemId_unitId: { itemId: usageItem.materialItemId, unitId: usageItem.unitId } },
-            select: { conversionFactor: true },
-          });
-          const factor    = itemUnit?.conversionFactor ?? 1;
-          const deductQty = D(usageItem.qty).mul(D(factor));
-
-          const inventory = await tx.inventory.upsert({
-            where:  { warehouseId_itemId: { warehouseId: warehouse.id, itemId: usageItem.materialItemId } },
-            create: {
-              warehouseId: warehouse.id,
-              itemId:      usageItem.materialItemId,
-              qtyOnHand:    D("0"),
-              qtyReserved:  D("0"),
-              qtyAvailable: D("0"),
-            },
-            update: {},
-            select: { id: true, qtyOnHand: true, qtyReserved: true },
-          });
-
-          const qtyBefore    = D(inventory.qtyOnHand);
-          const qtyChange    = deductQty.negated();
-          const qtyAfter     = qtyBefore.plus(qtyChange);
-          const newAvailable = computeAvailable(qtyAfter, inventory.qtyReserved);
-
-          const movement = await tx.inventoryMovement.create({
-            data: {
-              inventoryId:         inventory.id,
-              movementType:        "SERVICE_USAGE",
-              sourceModule:        "SERVICE",
-              createdSource:       "USER",
-              warehouseId:         warehouse.id,
-              qtyBefore,
-              qtyChange,
-              qtyAfter,
-              referenceType:       "TREATMENT",
-              referenceId:         treatmentSessionId,
-              referenceNo,
-              notes:               `Service usage: ${usageItem.materialItem.name}`,
-              createdByEmployeeId: createdByEmployeeId ?? null,
-            },
-            select: { id: true },
-          });
-
-          await tx.inventory.update({
-            where: { id: inventory.id },
-            data:  { qtyOnHand: qtyAfter, qtyAvailable: newAvailable },
-          });
-
-          // Link materialUsageItem → inventoryMovement
-          await tx.materialUsageItem.update({
-            where: { id: usageItem.id },
-            data:  { inventoryMovementId: movement.id },
-          });
-
-          created++;
-        }
-      }
-    }
-
-    return { created };
-  });
-};
-
 // ── Reverse SALE movements when invoice is voided/deleted ────────────
 //
 // Finds all SALE movements linked to the invoiceNo and creates a RETURN
@@ -462,53 +366,6 @@ const reverseInvoiceServiceMovements = async (invoiceId) => {
   });
 
   return { reversed };
-};
-
-// ── Reverse a single SERVICE_USAGE movement ───────────────────────────
-//
-// Called when a MaterialUsageItem is deleted or its qty is changed.
-// Creates a RETURN movement to restore the inventory, then unlinks
-// the inventoryMovementId from the MaterialUsageItem so it can be
-// re-generated with the new qty.
-
-const reverseServiceUsageMovement = async (movementId, materialUsageItemId) => {
-  const movement = await prisma.inventoryMovement.findUnique({
-    where:   { id: movementId },
-    include: { inventory: { select: { id: true, qtyOnHand: true, qtyReserved: true } } },
-  });
-  if (!movement) return;
-
-  const returnQty    = D(movement.qtyChange).abs();
-  const qtyBefore    = D(movement.inventory.qtyOnHand);
-  const qtyAfter     = qtyBefore.add(returnQty);
-  const newAvailable = computeAvailable(qtyAfter, movement.inventory.qtyReserved);
-
-  await prisma.$transaction([
-    prisma.inventoryMovement.create({
-      data: {
-        inventoryId:   movement.inventoryId,
-        movementType:  "RETURN",
-        sourceModule:  "SERVICE",
-        createdSource: "SYSTEM",
-        warehouseId:   movement.warehouseId,
-        qtyBefore,
-        qtyChange:     returnQty,
-        qtyAfter,
-        referenceType: "TREATMENT",
-        referenceId:   movement.referenceId,
-        referenceNo:   movement.referenceNo,
-        notes:         `Reversal service usage: ${movement.notes ?? ""}`,
-      },
-    }),
-    prisma.inventory.update({
-      where: { id: movement.inventoryId },
-      data:  { qtyOnHand: qtyAfter, qtyAvailable: newAvailable },
-    }),
-    prisma.materialUsageItem.update({
-      where: { id: materialUsageItemId },
-      data:  { inventoryMovementId: null },
-    }),
-  ]);
 };
 
 // ── Helper: update saldo penyesuaian secara bersyarat ─────────────────
@@ -946,8 +803,6 @@ module.exports = {
   generateSaleMovement,
   reverseInvoiceSaleMovements,
   reverseInvoiceServiceMovements,
-  generateServiceMovement,
-  reverseServiceUsageMovement,
   createStockAdjustment,
   createBatchStockAdjustment,
   reserveInventory,

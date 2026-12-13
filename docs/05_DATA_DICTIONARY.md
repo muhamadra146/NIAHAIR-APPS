@@ -5659,6 +5659,8 @@ Customer tidak dapat melihat Internal Note.
 
 # 9.11 Model : MaterialUsage
 
+> ⚠️ **Fitur DIHAPUS 2026-12-13.** Tabel `MaterialUsage`/`MaterialUsageItem` masih ada di skema tetapi dormant — tidak ada lagi kode yang mengisinya (endpoint, UI, dan gerakan stok `SERVICE_USAGE` sudah dihapus). Biaya bahan baku kini lewat baris invoice `isMaterial` Rp 0 (FIN-043). Definisi di bawah tetap berlaku untuk struktur tabel.
+
 Purpose
 
 Menyimpan penggunaan Inventory selama Treatment.
@@ -6365,6 +6367,8 @@ Customer tidak dapat melihat Internal Note.
 ---
 
 # 9.11 Model : MaterialUsage
+
+> ⚠️ **Fitur DIHAPUS 2026-12-13.** Tabel `MaterialUsage`/`MaterialUsageItem` masih ada di skema tetapi dormant — tidak ada lagi kode yang mengisinya (endpoint, UI, dan gerakan stok `SERVICE_USAGE` sudah dihapus). Biaya bahan baku kini lewat baris invoice `isMaterial` Rp 0 (FIN-043). Definisi di bawah tetap berlaku untuk struktur tabel.
 
 Purpose
 

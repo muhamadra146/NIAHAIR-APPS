@@ -3,7 +3,6 @@ const { success } = require("../../common/responses/apiResponse");
 const {
   listMovements,
   listInventories,
-  generateServiceMovement,
   createStockAdjustment,
   createBatchStockAdjustment,
   createOpeningBalance,
@@ -40,17 +39,6 @@ const syncController = async (req, res, next) => {
   try {
     const result = await syncInventoryFromAccurate();
     return success(res, result, "Inventory synced from Accurate");
-  } catch (err) {
-    next(err);
-  }
-};
-
-const generateServiceMovementController = async (req, res, next) => {
-  try {
-    const { treatmentSessionId } = req.params;
-    const createdByEmployeeId    = req.user?.employeeId ?? null;
-    const result = await generateServiceMovement(treatmentSessionId, createdByEmployeeId);
-    return success(res, result, `${result.created} service usage movement(s) created`);
   } catch (err) {
     next(err);
   }
@@ -150,7 +138,6 @@ module.exports = {
   getMovementsController,
   getInventoriesController,
   syncController,
-  generateServiceMovementController,
   createAdjustmentController,
   createBatchAdjustmentController,
   closePeriodController,

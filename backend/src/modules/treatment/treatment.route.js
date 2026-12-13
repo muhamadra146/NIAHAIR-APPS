@@ -11,7 +11,6 @@ const {
   updateController,
 } = require("./treatment.controller");
 const treatmentItemRouter   = require("../treatmentItem/treatmentItem.route");
-const materialUsageRouter   = require("../materialUsage/materialUsage.route");
 
 const router = Router();
 
@@ -24,6 +23,5 @@ router.put("/:id", authenticate, authorize(...MUTATE_ROLES), validate(updateSess
 
 // Nested items resource — :sessionId is forwarded via mergeParams in the item router
 router.use("/:sessionId/items",            treatmentItemRouter);
-router.use("/:sessionId/material-usages",  materialUsageRouter);
 
 module.exports = router;

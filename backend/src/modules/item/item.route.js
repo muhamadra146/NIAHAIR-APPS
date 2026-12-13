@@ -9,7 +9,6 @@ const {
   getByIdController,
   createController,
   updateController,
-  getServiceMaterialsController,
   debugAccurateItemController,
 } = require("./item.controller");
 const { syncFromAccurateController } = require("./item.sync.controller");
@@ -24,7 +23,6 @@ router.get( "/debug/accurate-detail",  authenticate, authorize(ROLES.SUPER_ADMIN
 // 2. Special parameter routes second
 // Push item ke Accurate — hanya peran pengelola master item (G4-11)
 router.post("/:id/sync/accurate",       authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.INVENTORY), syncToAccurateController);
-router.get( "/:id/service-materials",   authenticate, getServiceMaterialsController);
 
 // 3. CRUD routes last
 router.get("/", authenticate, getAllController);

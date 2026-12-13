@@ -14,10 +14,6 @@ import {
   deleteAssignment,
   searchItems,
   fetchUnits,
-  fetchServiceMaterials,
-  fetchMaterialUsages,
-  bulkSaveMaterialUsages,
-  deleteMaterialUsageItem,
 } from "./api";
 import type {
   TreatmentListParams,
@@ -26,7 +22,6 @@ import type {
   CreateTreatmentItemInput,
   UpdateTreatmentItemInput,
   CreateAssignmentInput,
-  BulkSaveMaterialUsageRow,
 } from "./types";
 
 // ── Sessions ──────────────────────────────────────────────────────────────────
@@ -200,50 +195,5 @@ export function useUnits() {
     queryKey: ["units"],
     queryFn:  fetchUnits,
     staleTime: 5 * 60 * 1000,
-  });
-}
-
-// ── Material Usage (Phase 2) ──────────────────────────────────────────────────
-
-export function useServiceMaterials(serviceItemId: string) {
-  return useQuery({
-    queryKey: ["service-materials", serviceItemId],
-    queryFn:  () => fetchServiceMaterials(serviceItemId),
-    enabled:  !!serviceItemId,
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
-export function useMaterialUsages(sessionId: string) {
-  return useQuery({
-    queryKey:       ["material-usages", sessionId],
-    queryFn:        () => fetchMaterialUsages(sessionId),
-    enabled:        !!sessionId,
-    staleTime:      0,
-    refetchOnMount: true,
-  });
-}
-
-export function useBulkSaveMaterialUsages(sessionId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (rows: BulkSaveMaterialUsageRow[]) => bulkSaveMaterialUsages(sessionId, rows),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["material-usages", sessionId] });
-      toast.success("Material usage disimpan");
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-}
-
-export function useDeleteMaterialUsageItem(sessionId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => deleteMaterialUsageItem(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["material-usages", sessionId] });
-      toast.success("Item material dihapus");
-    },
-    onError: (err: Error) => toast.error(err.message),
   });
 }

@@ -2298,7 +2298,8 @@ Contoh.
 - Customer → Appointment
 - Invoice → Payment
 - Warehouse → Inventory
-- Production → Material Usage
+
+> ⚠️ Relasi "Production → Material Usage" dihapus 2026-12-13 (fitur Material Usage tidak dipakai; tabel dormant di skema).
 
 Pastikan Foreign Key berjalan sesuai desain.
 

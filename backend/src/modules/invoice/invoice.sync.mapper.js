@@ -9,7 +9,6 @@
  *   detailDownPayment → array of { invoiceId, paymentAmount } to apply deposits
  */
 
-const logger = require("../../utils/logger");
 const { isMemberDiscountEligible } = require("../membership/membership.discount");
 
 const formatDate = (date) => {
@@ -72,40 +71,6 @@ const mapInvoiceToAccurate = (invoice, warehouse, accurateId = null, currentAccu
     }
   }
 
-  // Flatten material usage items across all treatment sessions — synced as Rp 0 lines
-  // so Accurate can reduce inventory without affecting the client-facing price.
-  // Items missing accurateItemId / accurateUnitId are skipped with a console.warn.
-  const materialEntries = [];
-  for (const session of invoice.treatmentSessions ?? []) {
-    for (const ti of session.treatmentItems) {
-      for (const mu of ti.materialUsages) {
-        for (const usageItem of mu.usageItems) {
-          if (!usageItem.materialItem?.accurateItemId) {
-            logger.warn(`[invoice sync mapper] skipping material item ${usageItem.materialItem?.itemCode} — not synced to Accurate`);
-            continue;
-          }
-          if (!usageItem.unit?.accurateUnitId) {
-            logger.warn(`[invoice sync mapper] skipping material item ${usageItem.materialItem?.itemCode} — unit not synced to Accurate`);
-            continue;
-          }
-          const entry = {
-            itemNo:       usageItem.materialItem.itemCode,
-            itemUnitName: usageItem.unit.name,
-            quantity:     Number(usageItem.qty),
-            unitPrice:    0,
-          };
-          if (warehouse?.accurateWarehouseId) {
-            entry.warehouseId = warehouse.accurateWarehouseId;
-          } else {
-            logger.warn(`[invoice sync mapper] skipping material item ${usageItem.materialItem.itemCode} — no warehouse`);
-            continue;
-          }
-          materialEntries.push(entry);
-        }
-      }
-    }
-  }
-
   // ── Bahan baku (isMaterial) → baris harga Rp 0 (FIN-043, revisi owner 2026-12-10) ──
   // Bahan baku tidak ditagih ke client. Dikirim sebagai baris faktur Rp 0 agar Accurate mengurangi
   // stok dan mencatat HPP sendiri dari nilai rata-rata persediaan. Harga layanan TIDAK dipotong.
@@ -164,7 +129,7 @@ const mapInvoiceToAccurate = (invoice, warehouse, accurateId = null, currentAccu
     return entry;
   });
 
-  const detailItem = [...deleteEntries, ...addEntries, ...materialEntries];
+  const detailItem = [...deleteEntries, ...addEntries];
 
   const payload = {
     ...(accurateId ? { id: accurateId } : {}),

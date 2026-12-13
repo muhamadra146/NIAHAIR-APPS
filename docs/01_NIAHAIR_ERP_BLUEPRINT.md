@@ -717,6 +717,8 @@ Reporting
 
 # 16. Material Usage Workflow
 
+> ⚠️ **DIHAPUS 2026-12-13.** Fitur Material Usage sudah tidak dipakai dan kodenya dihapus (endpoint `/treatment-sessions/:id/material-usages`, `/material-usage-items`, tab Materials, gerakan stok `SERVICE_USAGE`, dan endpoint `/items/:id/service-materials`). Tabel `MaterialUsage`/`MaterialUsageItem`/`ServiceMaterial` masih di skema tapi dormant. Biaya bahan baku kini lewat baris invoice `isMaterial` Rp 0 (FIN-043). Workflow di bawah = desain historis.
+
 Setiap Treatment memiliki Material Usage.
 
 ```

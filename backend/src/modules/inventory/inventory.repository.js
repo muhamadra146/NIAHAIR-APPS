@@ -93,39 +93,6 @@ const findInvoiceForSaleMovement = (invoiceId) =>
     },
   });
 
-// ── Treatment session fetch for service-usage movement generation ──────
-
-const findTreatmentSessionForServiceMovement = (treatmentSessionId) =>
-  prisma.treatmentSession.findUnique({
-    where: { id: treatmentSessionId },
-    select: {
-      id:      true,
-      branchId: true,
-      invoice: { select: { id: true, invoiceNo: true } },
-      treatmentItems: {
-        select: {
-          id: true,
-          materialUsages: {
-            select: {
-              id: true,
-              usageItems: {
-                select: {
-                  id:                 true,
-                  materialItemId:     true,
-                  unitId:             true,
-                  qty:                true,
-                  inventoryMovementId: true,
-                  materialItem: { select: { id: true, name: true, itemType: true } },
-                  unit:         { select: { id: true, name: true } },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-
 // ── Warehouse lookup ───────────────────────────────────────────────────
 
 const findWarehouseByBranchId = (branchId) =>
@@ -140,7 +107,6 @@ module.exports = {
   findInventories,
   countInventories,
   findInvoiceForSaleMovement,
-  findTreatmentSessionForServiceMovement,
   findWarehouseByBranchId,
   MOVEMENT_GL_INCLUDE,
 };

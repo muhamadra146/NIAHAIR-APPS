@@ -1657,9 +1657,9 @@ inventory
 inventory-movements
 
 production-orders
-
-service-materials
 ```
+
+> ⚠️ `service-materials` (`GET /items/:id/service-materials`) dihapus 2026-12-13 bersama fitur Material Usage. Tabel `ServiceMaterial` tetap di skema (dormant).
 
 ---
 

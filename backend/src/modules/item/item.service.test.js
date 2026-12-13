@@ -111,20 +111,3 @@ describe('updateItem', () => {
   });
 });
 
-// ── getServiceMaterials ────────────────────────────────────────────────
-
-describe('getServiceMaterials', () => {
-  test('throws 404 when item not found', async () => {
-    repo.findById.mockResolvedValue(null);
-    await expect(svc.getServiceMaterials('x')).rejects.toMatchObject({ statusCode: 404 });
-  });
-
-  test('returns service materials when item found', async () => {
-    repo.findById.mockResolvedValue(ITEM);
-    repo.findServiceMaterials.mockResolvedValue([{ itemId: 'item1', qty: 2 }]);
-
-    const result = await svc.getServiceMaterials('item1');
-    expect(repo.findServiceMaterials).toHaveBeenCalledWith('item1');
-    expect(result).toHaveLength(1);
-  });
-});

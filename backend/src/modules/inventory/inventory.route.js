@@ -15,7 +15,6 @@ const {
   getMovementsController,
   getInventoriesController,
   syncController,
-  generateServiceMovementController,
   createAdjustmentController,
   createBatchAdjustmentController,
   closePeriodController,
@@ -41,14 +40,6 @@ router.post("/periods/reopen",  authenticate, authorize(ROLES.SUPER_ADMIN), vali
 const VIEW_ROLES = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.INVENTORY, ROLES.OFFICE, ROLES.FINANCE];
 router.get("/movements", authenticate, authorize(...VIEW_ROLES), getMovementsController);
 router.get("/",          authenticate, authorize(...VIEW_ROLES), getInventoriesController);
-
-// Service movement — peran yang mencatat treatment / pemakaian material (G4-24b)
-router.post(
-  "/service-movement/:treatmentSessionId",
-  authenticate,
-  authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.CASHIER, ROLES.INVENTORY),
-  generateServiceMovementController,
-);
 
 // Stock adjustment — MANAGEMENT + INVENTORY + FINANCE
 const ADJUST_ROLES = [ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER, ROLES.INVENTORY, ROLES.FINANCE];

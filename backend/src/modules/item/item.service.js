@@ -2,7 +2,7 @@ const { StatusCodes } = require("http-status-codes");
 const AppError = require("../../common/errors/AppError");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const { resolveOrderBy } = require("../../utils/sort");
-const { findAll, count, findById, findByItemCode, findCommissionCategoryById, create, update, findServiceMaterials } = require("./item.repository");
+const { findAll, count, findById, findByItemCode, findCommissionCategoryById, create, update } = require("./item.repository");
 const { createSyncJob } = require("../syncQueue/syncQueue.service");
 
 const ORDER_MAP = {
@@ -91,10 +91,4 @@ const updateItem = async (id, body) => {
   return updated;
 };
 
-const getServiceMaterials = async (serviceItemId) => {
-  const item = await findById(serviceItemId);
-  if (!item) throw new AppError("Item tidak ditemukan", StatusCodes.NOT_FOUND);
-  return findServiceMaterials(serviceItemId);
-};
-
-module.exports = { getAll, getById, createItem, updateItem, getServiceMaterials };
+module.exports = { getAll, getById, createItem, updateItem };

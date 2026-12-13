@@ -2506,6 +2506,8 @@ Sequence digunakan untuk SOP.
 # TRT-011
 ## Material Usage
 
+> ⚠️ **DIHAPUS 2026-12-13 (berlaku TRT-011 s/d TRT-014).** Fitur Material Usage sudah tidak dipakai dan kodenya dihapus: endpoint `/treatment-sessions/:id/material-usages`, `/material-usage-items`, tab Materials di UI, serta gerakan stok `SERVICE_USAGE` tidak ada lagi. Tabel `MaterialUsage`/`MaterialUsageItem` masih ada di skema tapi dormant. Biaya bahan baku kini dicatat lewat baris invoice `isMaterial` (harga Rp 0, lihat FIN-043). Teks di bawah = desain historis.
+
 Setiap Service dapat menggunakan Material.
 
 Material berasal dari Service BOM.

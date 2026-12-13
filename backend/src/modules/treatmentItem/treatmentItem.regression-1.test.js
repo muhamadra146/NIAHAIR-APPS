@@ -1,8 +1,9 @@
 'use strict';
 
-// Regression: G1-11 — endpoint tulis tanpa cek peran: item & assignment treatment, material-usages/bulk,
+// Regression: G1-11 — endpoint tulis tanpa cek peran: item & assignment treatment,
 // foto booking, dan POST /customers/:id/sync/accurate (akun Gudang bisa push pelanggan ke Accurate).
 // Found by /qa on 2026-10-15
+// Material usage dihapus 2026-12-13 (fitur tak terpakai) — kasus /bulk dicabut dari daftar.
 
 jest.mock('../../middlewares/role.middleware', () => jest.fn((...roles) => {
   const mw = (req, res, next) => next();
@@ -13,7 +14,6 @@ jest.mock('../../middlewares/upload.middleware', () => ({ single: () => (req, re
 const stubController = () => new Proxy({}, { get: () => (req, res) => res.end() });
 jest.mock('./treatmentItem.controller', () => stubController());
 jest.mock('../treatmentAssignment/treatmentAssignment.controller', () => stubController());
-jest.mock('../materialUsage/materialUsage.controller', () => stubController());
 jest.mock('../appointmentPhoto/appointmentPhoto.controller', () => stubController());
 jest.mock('../customer/customer.controller', () => stubController());
 jest.mock('../customer/customerNote.controller', () => stubController());
@@ -29,7 +29,6 @@ const rolesFor = (router, method, path) => {
 const routers = {
   item:       require('./treatmentItem.route'),
   assignment: require('../treatmentAssignment/treatmentAssignment.route'),
-  material:   require('../materialUsage/materialUsage.route'),
   photo:      require('../appointmentPhoto/appointmentPhoto.route'),
   customer:   require('../customer/customer.route'),
 };
@@ -41,7 +40,6 @@ test.each([
   ['assignment', 'post',   '/'],
   ['assignment', 'put',    '/:id'],
   ['assignment', 'delete', '/:id'],
-  ['material',   'post',   '/bulk'],
   ['photo',      'post',   '/'],
   ['photo',      'delete', '/:photoId'],
   ['customer',   'post',   '/:id/sync/accurate'],

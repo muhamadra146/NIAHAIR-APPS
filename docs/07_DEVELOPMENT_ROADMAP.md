@@ -1246,6 +1246,8 @@ Treatment Status.
 
 Treatment menghasilkan konsumsi material dan dasar transaksi keuangan.
 
+> ⚠️ **Catatan 2026-12-13:** item "Material Usage" di roadmap ini (Phase 6 & Phase 7) sudah **dihapus** dari implementasi — fitur tak terpakai. Biaya bahan baku kini lewat baris invoice `isMaterial` Rp 0 (FIN-043). Tabel terkait dibiarkan dormant di skema.
+
 ---
 
 # 3.10 Phase 7 — Inventory
