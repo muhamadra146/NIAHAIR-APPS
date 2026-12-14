@@ -21,7 +21,10 @@ const { sendPasswordResetEmail } = require("../../common/utils/mailer");
 
 // ── Token Helpers ─────────────────────────────────────────────────────────────
 
-const REFRESH_TOKEN_EXPIRY_DAYS = 30;
+// Token akses pendek (15m, lihat signAccessToken) + refresh "sliding" 7 hari.
+// Refresh dirotasi sekali-pakai & diperpanjang tiap kali dipakai → staf harian tidak
+// perlu login ulang; angka ini = timeout bila aplikasi TIDAK dibuka selama 7 hari.
+const REFRESH_TOKEN_EXPIRY_DAYS = 7;
 
 const hashToken = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
@@ -32,7 +35,7 @@ const hashToken = (token) =>
 const signAccessToken = (payload) =>
   jwt.sign(payload, process.env.JWT_SECRET, {
     algorithm: "HS256",
-    expiresIn: process.env.JWT_EXPIRES_IN || "7d",
+    expiresIn: process.env.JWT_EXPIRES_IN || "15m",
   });
 
 /**
