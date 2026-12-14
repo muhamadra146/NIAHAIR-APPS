@@ -33,7 +33,7 @@ beforeEach(() => {
     grandTotal: '300000', totalDeposit: '100000', paidAmount: '50000', outstandingAmount: '150000',
   });
   repo.findPaymentMethodById.mockResolvedValue({ id: 'pm1', isActive: true });
-  repo.createWithTransaction.mockResolvedValue({ id: 'pay1' });
+  repo.createWithTransaction.mockResolvedValue({ payment: { id: 'pay1' }, newStatus: 'PARTIAL' });
 });
 
 const pay = (amount) => createPayment({ invoiceId: 'inv1', paymentMethodId: 'pm1', amount, branchId: 'b1' }, 'u1');
@@ -47,6 +47,10 @@ test('melebihi sisa tagihan → 422 dengan nominal sisa', async () => {
 });
 
 test('tepat sebesar sisa tagihan → diterima & invoice PAID', async () => {
+  const { handleInvoicePaid } = require('../invoice/invoice.workflow');
+  repo.createWithTransaction.mockResolvedValue({ payment: { id: 'pay1' }, newStatus: 'PAID' });
   await pay(150000);
-  expect(repo.createWithTransaction).toHaveBeenCalledWith(expect.objectContaining({ newStatus: 'PAID' }));
+  // pre-check lolos (pas sisa) → transaksi dipanggil dgn amount; status PAID (dari transaksi) memicu handleInvoicePaid
+  expect(repo.createWithTransaction).toHaveBeenCalledWith(expect.objectContaining({ amount: 150000 }));
+  expect(handleInvoicePaid).toHaveBeenCalledWith('inv1', 'u1');
 });

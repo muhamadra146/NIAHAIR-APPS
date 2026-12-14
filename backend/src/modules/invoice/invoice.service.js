@@ -2,6 +2,7 @@
 const { Prisma }      = require("@prisma/client");
 const { StatusCodes } = require("http-status-codes");
 const AppError        = require("../../common/errors/AppError");
+const { writeAuditLog } = require("../../common/utils/auditLog");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const { resolveOrderBy }           = require("../../utils/sort");
 const { wibDayStart, wibDayEnd }   = require("../../utils/date");
@@ -518,8 +519,20 @@ const createInvoice = async (body, userId, branchId, createdByEmployeeId = null)
     userId,
   });
 
-  // Stock OUT on invoice creation — physical goods are consumed at this point
-  await generateSaleMovement(invoice.id);
+  // Stock OUT on invoice creation — physical goods are consumed at this point.
+  // #4b: potong stok harus menyertai pembuatan invoice. Bila gagal (mis. gudang belum
+  // terpetakan / periode tutup), batalkan invoice yang baru dibuat agar TIDAK pernah ada
+  // invoice tanpa pergerakan stok (setara satu transaksi — kompensasi).
+  try {
+    await generateSaleMovement(invoice.id);
+  } catch (err) {
+    try {
+      await deleteWithTransaction(invoice.id, { resolveDepositStatus: resolveReleasedDepositStatus });
+    } catch (rollbackErr) {
+      logger.error(`[invoice create] gagal membatalkan invoice ${invoice.id} sesudah potong stok gagal: ${rollbackErr.message}`);
+    }
+    throw err;
+  }
 
   // Auto-create treatment session so staff can assign immediately in Assignment Harian
   try {
@@ -1001,7 +1014,7 @@ const deleteInvoiceFromAccurate = async (accurateInvoiceId, tag) => {
   }
 };
 
-const deleteInvoice = async (id) => {
+const deleteInvoice = async (id, userId = null, ipAddress = null) => {
   const invoice = await findById(id);
   if (!invoice) throw new AppError("Invoice tidak ditemukan", StatusCodes.NOT_FOUND);
 
@@ -1032,6 +1045,12 @@ const deleteInvoice = async (id) => {
 
   // Lepas deposit & hitung ulang statusnya (G1-04)
   await deleteWithTransaction(id, { resolveDepositStatus: resolveReleasedDepositStatus });
+
+  // #2: jejak hapus data transaksi (best-effort)
+  await writeAuditLog({
+    userId, ipAddress, module: "invoice", action: "DELETE", recordId: id,
+    oldData: { invoiceNo: invoice.invoiceNo, grandTotal: String(invoice.grandTotal), status: invoice.status, customerId: invoice.customerId, branchId: invoice.branchId },
+  });
 };
 
 // ── Daily Assignment ─────────────────────────────────────────────────

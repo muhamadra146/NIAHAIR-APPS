@@ -1,6 +1,7 @@
 const { Prisma }      = require("@prisma/client");
 const { StatusCodes } = require("http-status-codes");
 const AppError        = require("../../common/errors/AppError");
+const { writeAuditLog } = require("../../common/utils/auditLog");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const { resolveOrderBy } = require("../../utils/sort");
 const { wibDayStart, wibDayEnd, wibDateStr } = require("../../utils/date");
@@ -284,7 +285,7 @@ const editDeposit = async (id, { notes, amount }) => {
 
 // ── Delete ────────────────────────────────────────────────────────────
 
-const deleteDeposit = async (id) => {
+const deleteDeposit = async (id, userId = null, ipAddress = null) => {
   const deposit = await findById(id);
   if (!deposit) throw new AppError("Deposit tidak ditemukan", StatusCodes.NOT_FOUND);
 
@@ -316,6 +317,13 @@ const deleteDeposit = async (id) => {
   }
 
   await removeDeposit(id);
+
+  // #2: jejak hapus data transaksi (best-effort)
+  await writeAuditLog({
+    userId, ipAddress, module: "deposit", action: "DELETE", recordId: id,
+    oldData: { amount: String(deposit.amount ?? ""), status: deposit.status },
+  });
+
   return { deleted: true };
 };
 

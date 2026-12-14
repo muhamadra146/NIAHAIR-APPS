@@ -90,7 +90,7 @@ describe('createPayment', () => {
     repo.findInvoiceForPayment.mockResolvedValue(baseInvoice);
     repo.findPaymentMethodById.mockResolvedValue(baseMethod);
     repo.findLastNumber.mockResolvedValue(null);
-    repo.createWithTransaction.mockResolvedValue({ id: 'pay1' });
+    repo.createWithTransaction.mockResolvedValue({ payment: { id: 'pay1' }, newStatus: 'PARTIAL' });
     repo.findPaymentById.mockResolvedValue({ id: 'pay1', ...baseBody });
   });
 
@@ -141,7 +141,8 @@ describe('createPayment', () => {
 
   test('should_mark_invoice_paid_when_payment_covers_grand_total', async () => {
     const { handleInvoicePaid } = require('../invoice/invoice.workflow');
-    // payment = 500000 = grandTotal → invoice becomes PAID
+    // Status PAID dihitung DI DALAM transaksi (repo) & dikembalikan; service memicu handleInvoicePaid
+    repo.createWithTransaction.mockResolvedValue({ payment: { id: 'pay1' }, newStatus: 'PAID' });
     const body = { ...baseBody, amount: '500000' };
 
     await createPayment(body, 'u1');

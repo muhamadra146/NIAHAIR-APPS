@@ -1,5 +1,6 @@
 const { StatusCodes } = require("http-status-codes");
 const AppError        = require("../../common/errors/AppError");
+const { writeAuditLog } = require("../../common/utils/auditLog");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const { resolveOrderBy }           = require("../../utils/sort");
 const { wibDayStart, wibDayEnd }   = require("../../utils/date");
@@ -682,7 +683,7 @@ const overrideCommission = async (id, { commissionAmount, userId, notes }) => {
   });
 };
 
-const deleteCommission = async (id, roleCode) => {
+const deleteCommission = async (id, roleCode, userId = null, ipAddress = null) => {
   const commission = await findById(id);
   if (!commission) throw new AppError("Komisi tidak ditemukan", StatusCodes.NOT_FOUND);
 
@@ -698,10 +699,12 @@ const deleteCommission = async (id, roleCode) => {
   if (isSuperAdmin) {
     assertNotInPayroll(await findAllByInvoice(commission.invoiceId));
     const { count } = await deleteAllByInvoice(commission.invoiceId);
+    await writeAuditLog({ userId, ipAddress, module: "commission", action: "DELETE_ALL", recordId: commission.invoiceId, oldData: { invoiceId: commission.invoiceId, count } });
     return { invoiceId: commission.invoiceId, deleted: count, message: "Semua komisi invoice ini berhasil direset" };
   }
 
   await deleteOne(id);
+  await writeAuditLog({ userId, ipAddress, module: "commission", action: "DELETE", recordId: id, oldData: { invoiceId: commission.invoiceId, amount: String(commission.commissionAmount ?? ""), status: commission.status } });
   return { id, message: "Komisi berhasil dihapus" };
 };
 

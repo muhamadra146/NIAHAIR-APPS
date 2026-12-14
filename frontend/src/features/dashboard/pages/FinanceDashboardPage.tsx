@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
 import {
-  TrendingUp, TrendingDown, Wallet, ShoppingCart, BadgeDollarSign, Users,
+  Wallet, ShoppingCart, BadgeDollarSign, Users,
   RefreshCw, Loader2, ChevronRight, AlertTriangle, Receipt, PiggyBank,
 } from "lucide-react";
 import { PageContainer }     from "@/components/layout/PageContainer";
@@ -205,7 +205,7 @@ export function FinanceDashboardPage() {
   const chartData = useMemo(() => (data?.dailyTrend ?? []).map((d) => ({
     date:                   formatShortDate(d.date),
     "Kotor":                d.gross,
-    "Bersih setelah komisi": d.netAfter,
+    "Setelah komisi":        d.netAfter,
   })), [data]);
 
   return (
@@ -236,7 +236,7 @@ export function FinanceDashboardPage() {
         ) : data ? (
           <>
             {/* ── Row 1: Pendapatan + Pembelian ───────────────────────────── */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <KpiCard
                 label="Pendapatan Kotor"
                 value={data.income.gross}
@@ -244,19 +244,13 @@ export function FinanceDashboardPage() {
                 color="blue" icon={Wallet} to={incomeLink}
               />
               <KpiCard
-                label="Bersih Sebelum Komisi"
-                value={data.income.netBefore}
-                sub="Kotor − PPN − Ongkos PP − bagian tim"
-                color="green" icon={TrendingUp} to={incomeLink}
-              />
-              <KpiCard
-                label="Bersih Setelah Komisi"
+                label="Setelah PPN, Potongan Langsung & Komisi"
                 value={data.income.netAfter}
-                sub={`Setelah komisi staf ${IDR(data.income.deductions.commission)}`}
+                sub="Bukan laba bersih — laba bersih di Accurate"
                 color="violet" icon={PiggyBank} to={incomeLink}
               />
               <KpiCard
-                label="Pembelian Gudang"
+                label="Pembelian Produk"
                 value={data.purchases.total}
                 sub={`${data.purchases.invoiceCount} faktur · ${data.purchases.warehouses.join(", ") || "belum ada gudang terhubung"}`}
                 color="amber" icon={ShoppingCart} to={purchaseLink}
@@ -277,7 +271,7 @@ export function FinanceDashboardPage() {
             )}
 
             {/* ── Row 2: Piutang, Komisi, Gaji, Arus Kas ──────────────────── */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <KpiCard
                 label="Invoice Belum Lunas"
                 value={data.invoices.outstanding}
@@ -297,31 +291,24 @@ export function FinanceDashboardPage() {
                 sub={`Menurut tanggal bayar · ${data.payroll.employeeCount} karyawan`}
                 color="blue" icon={Users} to={payrollLink}
               />
-              <KpiCard
-                label="Arus Kas Bersih"
-                value={data.netCashFlow}
-                sub="Kotor − Pembelian − Gaji"
-                color={data.netCashFlow >= 0 ? "green" : "red"}
-                icon={data.netCashFlow >= 0 ? TrendingUp : TrendingDown}
-                to={incomeLink}
-              />
             </div>
 
             {/* ── Rincian ─────────────────────────────────────────────────── */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
               <Card>
                 <CardContent className="pt-4 pb-4">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Dari Kotor ke Bersih</p>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Dari Kotor ke Setelah Komisi</p>
                   <div className="space-y-2">
                     <Line label="Pendapatan kotor" value={data.income.gross} strong />
                     <Line label="PPN" value={data.income.deductions.tax} negative />
                     <Line label="Ongkos PP" value={data.income.deductions.ongkosPP} negative />
                     <Line label="50% Charge Lembur (tim)" value={data.income.deductions.lemburTeam} negative />
                     <Line label="Tim Home Service" value={data.income.deductions.hsTeam} negative />
-                    <Line label="Bersih sebelum komisi" value={data.income.netBefore} strong className="border-t pt-2" />
+                    <Line label="Setelah PPN & potongan langsung" value={data.income.netBefore} strong className="border-t pt-2" />
                     <Line label="Komisi staf" value={data.income.deductions.commission} negative />
-                    <Line label="Bersih setelah komisi" value={data.income.netAfter} strong className="border-t pt-2" />
+                    <Line label="Setelah komisi" value={data.income.netAfter} strong className="border-t pt-2" />
                   </div>
+                  <p className="pt-2 text-xs text-muted-foreground">Catatan: ini bukan laba bersih. Laba bersih (termasuk HPP, gaji, biaya operasional) ada di Accurate.</p>
                 </CardContent>
               </Card>
 
@@ -372,7 +359,7 @@ export function FinanceDashboardPage() {
               <Card>
                 <CardContent className="pt-4">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    Pendapatan Kotor vs Bersih — Harian
+                    Kotor vs Setelah Komisi — Harian
                   </p>
                   <div className="w-full" style={{ height: 280 }}>
                     <ResponsiveContainer width="100%" height="100%">
@@ -389,7 +376,7 @@ export function FinanceDashboardPage() {
                         <Tooltip content={<ChartTooltip />} />
                         <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
                         <Bar dataKey="Kotor" fill="hsl(221 83% 53%)" radius={[2, 2, 0, 0]} />
-                        <Bar dataKey="Bersih setelah komisi" fill="hsl(262 83% 58%)" radius={[2, 2, 0, 0]} />
+                        <Bar dataKey="Setelah komisi" fill="hsl(262 83% 58%)" radius={[2, 2, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>

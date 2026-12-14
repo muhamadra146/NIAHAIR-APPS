@@ -2,11 +2,12 @@ const { Prisma }      = require("@prisma/client");
 const { dailyPrefix, nextDailyNumber } = require("../../utils/dailyNumber");
 const { StatusCodes } = require("http-status-codes");
 const AppError        = require("../../common/errors/AppError");
+const { writeAuditLog } = require("../../common/utils/auditLog");
 const { paginate, paginationMeta } = require("../../utils/pagination");
 const { wibDayStart, wibDayEnd }   = require("../../utils/date");
 const prisma          = require("../../config/prisma");
 const { handleInvoicePaid } = require("../invoice/invoice.workflow");
-const { resolveInvoiceStatus } = require("../invoice/invoice.status");
+const { computePaymentUpdate } = require("./payment.calc");
 const { createSyncJob }            = require("../syncQueue/syncQueue.service");
 const { deletePaymentFromAccurate } = require("./payment.sync.service");
 const { assertNoActiveReturn }      = require("../salesReturn/salesReturn.guard");
@@ -59,7 +60,7 @@ const listPayments = async ({ page, limit, invoiceId, paymentMethodId, branchId,
 
 // ── Delete ────────────────────────────────────────────────────────────
 
-const deletePayment = async (id, userId) => {
+const deletePayment = async (id, userId, ipAddress = null) => {
   const payment = await findById(id);
   if (!payment) throw new AppError("Pembayaran tidak ditemukan", StatusCodes.NOT_FOUND);
 
@@ -81,6 +82,13 @@ const deletePayment = async (id, userId) => {
   }
 
   await deleteWithTransaction({ payment, invoice, D, userId });
+
+  // #2: jejak hapus data transaksi (best-effort)
+  await writeAuditLog({
+    userId, ipAddress, module: "payment", action: "DELETE", recordId: id,
+    oldData: { paymentNo: payment.paymentNo, amount: String(payment.amount), invoiceId: payment.invoiceId },
+  });
+
   return { deleted: true };
 };
 
@@ -156,25 +164,12 @@ const createPayment = async (
     throw new AppError("Metode pembayaran tidak aktif", StatusCodes.UNPROCESSABLE_ENTITY);
   }
 
-  // Pembayaran tidak boleh melebihi sisa tagihan (G1-08, keputusan owner) —
-  // uang kembalian ditangani kasir, tidak dicatat
-  const remaining = D(invoice.grandTotal).sub(D(invoice.totalDeposit)).sub(D(invoice.paidAmount));
-  if (D(amount).gt(remaining)) {
-    const label = Number(Prisma.Decimal.max(D("0"), remaining)).toLocaleString("id-ID");
-    throw new AppError(`Pembayaran melebihi sisa tagihan (Rp ${label})`, StatusCodes.UNPROCESSABLE_ENTITY);
-  }
+  // Pre-check cepat (feedback langsung sebelum menyentuh DB, G1-08). Perhitungan saldo
+  // OTORITATIF dilakukan DI DALAM transaksi di bawah lock baris invoice (payment.repository),
+  // agar pembayaran serentak pada invoice yang sama tidak saling menimpa (#4c).
+  computePaymentUpdate(invoice, amount); // melempar 422 bila melebihi sisa tagihan
 
   const paymentNo = await buildPaymentNo();
-
-  const newPaidAmount = D(invoice.paidAmount).add(D(amount));
-
-  // Floor at 0 (pengaman — overpayment sudah ditolak di atas)
-  const outstandingAmount = Prisma.Decimal.max(
-    D("0"),
-    D(invoice.grandTotal).sub(D(invoice.totalDeposit)).sub(newPaidAmount)
-  );
-
-  const newStatus = resolveInvoiceStatus(outstandingAmount, D(invoice.totalDeposit).add(newPaidAmount));
 
   const paymentData = {
     invoiceId,
@@ -188,15 +183,7 @@ const createPayment = async (
     createdByEmployeeId: createdByEmployeeId ?? null,
   };
 
-  const payment = await createWithTransaction({
-    paymentData,
-    invoiceId,
-    newPaidAmount,
-    outstandingAmount,
-    oldStatus: invoice.status,
-    newStatus,
-    userId,
-  });
+  const { payment, newStatus } = await createWithTransaction({ paymentData, invoiceId, amount, userId });
 
   if (newStatus === "PAID") {
     await handleInvoicePaid(invoiceId, userId);

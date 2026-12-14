@@ -20,7 +20,7 @@ import { useBpjsReport } from "@/features/payroll/hooks";
 
 const TABS = [
   { key: "summary",            label: "Ringkasan" },
-  { key: "revenue",            label: "Pendapatan" },
+  { key: "revenue",            label: "Omzet" },
   { key: "commissions",        label: "Komisi" },
   { key: "sales-by-item",      label: "Penjualan" },
   { key: "inventory",          label: "Inventory" },
@@ -140,7 +140,7 @@ function SummaryTab({ params }: { params: Parameters<typeof useSummaryReport>[0]
         />
         <StatCard
           icon={<TrendingUp className="h-4 w-4" />}
-          label="Pendapatan"
+          label="Omzet"
           value={formatCurrency(data.invoices.totalRevenue)}
           sub={Number(data.invoices.returnTotal ?? 0) > 0
             ? `invoice lunas ${formatCurrency(data.invoices.grossRevenue ?? 0)} − retur ${formatCurrency(data.invoices.returnTotal ?? 0)}`
@@ -259,9 +259,9 @@ function RevenueTab({ params }: { params: Parameters<typeof useRevenueReport>[0]
       data.map((d) => ({
         Tanggal: fmtExportDate(d.date), Invoice: d.invoiceCount,
         ...(hasReturn ? { "Invoice Lunas": fmtExportCurrency(d.grossRevenue ?? d.revenue), Retur: fmtExportCurrency(d.returnAmount ?? 0) } : {}),
-        Pendapatan: fmtExportCurrency(d.revenue),
+        Omzet: fmtExportCurrency(d.revenue),
       })),
-      `laporan-pendapatan-${params?.startDate ?? "all"}-${params?.endDate ?? "all"}`,
+      `laporan-omzet-${params?.startDate ?? "all"}-${params?.endDate ?? "all"}`,
     );
   }
 
@@ -272,7 +272,7 @@ function RevenueTab({ params }: { params: Parameters<typeof useRevenueReport>[0]
   if (isError) return <ErrorBanner error={error} onRetry={() => refetch()} />;
 
   if (data.length === 0) {
-    return <p className="py-12 text-center text-sm text-muted-foreground">Tidak ada data pendapatan untuk periode ini.</p>;
+    return <p className="py-12 text-center text-sm text-muted-foreground">Tidak ada data omzet untuk periode ini.</p>;
   }
 
   return (
@@ -281,7 +281,7 @@ function RevenueTab({ params }: { params: Parameters<typeof useRevenueReport>[0]
       <Card>
         <CardContent className="pt-4 pb-4 flex items-center justify-between">
           <span className="text-sm text-muted-foreground">
-            Total Pendapatan ({data.length} hari)
+            Total Omzet ({data.length} hari)
             {hasReturn && <span className="block text-xs">sudah dikurangi retur {formatCurrency(totalReturn)}</span>}
           </span>
           <div className="flex items-center gap-3">
@@ -296,7 +296,7 @@ function RevenueTab({ params }: { params: Parameters<typeof useRevenueReport>[0]
       {/* Bar chart (CSS) */}
       <Card>
         <CardHeader className="pb-2 pt-4">
-          <CardTitle className="text-sm font-semibold text-muted-foreground">Pendapatan Harian</CardTitle>
+          <CardTitle className="text-sm font-semibold text-muted-foreground">Omzet Harian</CardTitle>
         </CardHeader>
         <CardContent className="pb-4">
           <div className="space-y-2">
@@ -328,7 +328,7 @@ function RevenueTab({ params }: { params: Parameters<typeof useRevenueReport>[0]
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Tanggal</th>
                   <th className="px-4 py-3 text-right font-medium text-muted-foreground">Invoice</th>
                   {hasReturn && <th className="px-4 py-3 text-right font-medium text-muted-foreground">Retur</th>}
-                  <th className="px-4 py-3 text-right font-medium text-muted-foreground">Pendapatan</th>
+                  <th className="px-4 py-3 text-right font-medium text-muted-foreground">Omzet</th>
                 </tr>
               </thead>
               <tbody>
@@ -635,7 +635,7 @@ function SalesByItemTab({ params }: { params: Parameters<typeof useSalesByItem>[
         Kategori:  r.categoryName ?? "",
         Qty:       r.totalQty,
         "Qty Diretur": r.returnedQty ?? 0,
-        Revenue:   fmtExportCurrency(r.totalRevenue),
+        Penjualan: fmtExportCurrency(r.totalRevenue),
         "Inv Count": r.invoiceCount,
         "Kumulatif %": r.cumPct,
       })),
@@ -804,7 +804,7 @@ function SalesByItemTab({ params }: { params: Parameters<typeof useSalesByItem>[
           <CardContent className="pt-4 pb-4">
             <div className="flex items-center gap-1.5 mb-2 text-green-600">
               <TrendingUp className="h-4 w-4" />
-              <span className="text-xs font-medium">Total Revenue</span>
+              <span className="text-xs font-medium">Total Penjualan</span>
             </div>
             <p className="text-xl font-bold">{formatCurrency(totalRevenue)}</p>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -902,7 +902,7 @@ function SalesByItemTab({ params }: { params: Parameters<typeof useSalesByItem>[
                   <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">Produk</th>
                   <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">Kategori</th>
                   <th className="px-4 py-2.5 text-right text-xs font-semibold text-indigo-700">Qty</th>
-                  <th className="px-4 py-2.5 text-right text-xs font-semibold text-green-700">Revenue</th>
+                  <th className="px-4 py-2.5 text-right text-xs font-semibold text-green-700">Penjualan</th>
                   <th className="px-4 py-2.5 text-right text-xs font-semibold text-amber-600">Kumulatif</th>
                 </tr>
               </thead>
@@ -1364,7 +1364,7 @@ function CustomerAnalyticsTab({ params }: { params: ReportParams }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: "Total Customer",   value: String(summary.totalCustomers), sub: "memiliki transaksi",   color: "text-purple-600",  icon: <Crown className="h-4 w-4" /> },
-          { label: "Total Revenue",    value: formatCurrency(summary.totalRevenue), sub: Number(summary.returnTotal ?? 0) > 0 ? `invoice lunas − retur ${formatCurrency(summary.returnTotal ?? 0)}` : "dari invoice lunas", color: "text-emerald-600", icon: <TrendingUp className="h-4 w-4" /> },
+          { label: "Omzet",            value: formatCurrency(summary.totalRevenue), sub: Number(summary.returnTotal ?? 0) > 0 ? `invoice lunas − retur ${formatCurrency(summary.returnTotal ?? 0)}` : "dari invoice lunas", color: "text-emerald-600", icon: <TrendingUp className="h-4 w-4" /> },
           { label: "Rata-rata / Cust", value: formatCurrency(summary.avgPerCustomer), sub: "per customer", color: "text-blue-600",    icon: <Users className="h-4 w-4" /> },
           { label: "Total Transaksi",  value: String(summary.totalInvoices), sub: "invoice lunas", color: "text-amber-600",  icon: <Receipt className="h-4 w-4" /> },
         ].map(({ label, value, sub, color, icon }) => (

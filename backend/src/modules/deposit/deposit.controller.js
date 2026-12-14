@@ -72,7 +72,7 @@ const updateController = async (req, res, next) => {
 
 const deleteController = async (req, res, next) => {
   try {
-    const result = await deleteDeposit(req.params.id);
+    const result = await deleteDeposit(req.params.id, req.user.id, req.ip);
     return success(res, result, "Deposit deleted");
   } catch (err) {
     next(err);

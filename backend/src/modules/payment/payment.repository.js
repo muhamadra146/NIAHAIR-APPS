@@ -1,6 +1,9 @@
 const { Prisma } = require("@prisma/client");
+const { StatusCodes } = require("http-status-codes");
 const prisma     = require("../../config/prisma");
+const AppError = require("../../common/errors/AppError");
 const { resolveInvoiceStatus } = require("../invoice/invoice.status");
+const { computePaymentUpdate } = require("./payment.calc");
 
 const INCLUDE = {
   invoice: {
@@ -180,40 +183,33 @@ const deleteWithTransaction = ({ payment, invoice, D, userId }) =>
 
 // ── Create (atomic) ───────────────────────────────────────────────────
 
-const createWithTransaction = ({
-  paymentData,
-  invoiceId,
-  newPaidAmount,
-  outstandingAmount,
-  oldStatus,
-  newStatus,
-  userId,
-}) =>
+const createWithTransaction = ({ paymentData, invoiceId, amount, userId }) =>
   prisma.$transaction(async (tx) => {
-    const payment = await tx.payment.create({ data: paymentData, include: INCLUDE });
+    // Kunci baris invoice — pembayaran serentak pada invoice yang sama diserialkan,
+    // jadi saldo dihitung di atas nilai TERBARU, bukan bacaan basi (#4c).
+    const locked = await tx.$queryRaw`
+      SELECT "paidAmount", "totalDeposit", "grandTotal", "status"
+      FROM invoices WHERE id = ${invoiceId} FOR UPDATE`;
+    const inv = locked[0];
+    if (!inv) throw new AppError("Invoice tidak ditemukan", StatusCodes.NOT_FOUND);
+    if (inv.status === "CANCELLED") throw new AppError("Invoice yang sudah dibatalkan tidak bisa dibayar", StatusCodes.UNPROCESSABLE_ENTITY);
+    if (inv.status === "PAID")      throw new AppError("Invoice sudah lunas", StatusCodes.UNPROCESSABLE_ENTITY);
 
+    const { newPaidAmount, newOutstanding, newStatus } = computePaymentUpdate(inv, amount);
+
+    const payment = await tx.payment.create({ data: paymentData, include: INCLUDE });
     await tx.invoice.update({
       where: { id: invoiceId },
-      data: {
-        paidAmount:        newPaidAmount,
-        outstandingAmount,
-        status:            newStatus,
-      },
+      data:  { paidAmount: newPaidAmount, outstandingAmount: newOutstanding, status: newStatus },
     });
 
-    if (oldStatus !== newStatus) {
+    if (inv.status !== newStatus) {
       await tx.invoiceStatusHistory.create({
-        data: {
-          invoiceId,
-          oldStatus,
-          newStatus,
-          notes:     "Payment received",
-          createdBy: userId ?? null,
-        },
+        data: { invoiceId, oldStatus: inv.status, newStatus, notes: "Payment received", createdBy: userId ?? null },
       });
     }
 
-    return payment;
+    return { payment, newStatus };
   });
 
 module.exports = {

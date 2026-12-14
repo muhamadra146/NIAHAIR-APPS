@@ -61,7 +61,7 @@ router.post("/",   authenticate, requireBranch, authorize(...POS_ROLES), validat
 router.patch("/:id", authenticate, authorize(...POS_ROLES), invoiceBranch, validate(updateInvoiceSchema), updateController);
 router.post("/:invoiceId/deposits", authenticate, authorize(...POS_ROLES), invoiceBranchByInvoiceId, validate(applyDepositSchema), applyDepositController);
 router.patch("/:id/cancel",             authenticate, authorize(...POS_ROLES), invoiceBranch, cancelController);
-router.delete("/:id",                   authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER, ROLES.MANAGER), invoiceBranch, deleteController);
+router.delete("/:id",                   authenticate, authorize(ROLES.SUPER_ADMIN, ROLES.OWNER), invoiceBranch, deleteController);
 router.post("/:id/setup-treatment",     authenticate, authorize(...POS_ROLES), invoiceBranch, setupTreatmentController);
 router.post("/:id/generate-commission",      authenticate, authorize(...KOMISI_GEN_ROLES), generateCommissionController);
 router.post("/:id/submit-job-assignments",   authenticate, authorize(...DAILY_ASSIGN_ROLES), invoiceBranch, submitJobAssignmentsController);

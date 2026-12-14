@@ -47,7 +47,7 @@ const createController = async (req, res, next) => {
 
 const deleteController = async (req, res, next) => {
   try {
-    const result = await deletePayment(req.params.id, req.user.id);
+    const result = await deletePayment(req.params.id, req.user.id, req.ip);
     return success(res, result, "Payment deleted");
   } catch (err) {
     next(err);

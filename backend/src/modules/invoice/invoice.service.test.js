@@ -439,3 +439,37 @@ describe('createInvoice — diskon membership per kategori', () => {
     expect(Number(invoiceData.grandTotal)).toBe(1100000);
   });
 });
+
+describe('createInvoice — kompensasi #4b (potong stok gagal → invoice dibatalkan)', () => {
+  const inventory = require('../inventory/inventory.service');
+  const ITEM = { id: 'rambut', itemCode: 'VIP', itemType: 'INVENTORY', categoryId: 'vip', excludeMemberDiscount: false, category: { parentId: null } };
+  const body = { customerId: 'c1', items: [{ itemId: 'rambut', unitId: 'u', qty: 1, price: 1000000 }] };
+
+  beforeEach(() => {
+    repo.findCustomerById.mockResolvedValue({ id: 'c1' });
+    repo.findBranchById.mockResolvedValue({ id: 'b1' });
+    repo.findItemById.mockResolvedValue(ITEM);
+    repo.findItemUnit.mockResolvedValue({ id: 'iu' });
+    repo.findMaxInvoiceSeqToday.mockResolvedValue(0);
+    repo.createWithTransaction.mockResolvedValue({ id: 'inv1', status: 'UNPAID' });
+    repo.deleteWithTransaction.mockResolvedValue({});
+    prisma.treatmentSession.findFirst.mockResolvedValue(null);
+  });
+
+  test('potong stok gagal → invoice baru dihapus (rollback) & error diteruskan', async () => {
+    inventory.generateSaleMovement.mockRejectedValueOnce(new Error('Branch b1 has no mapped warehouse'));
+
+    await expect(createInvoice(body, 'u1', 'b1')).rejects.toThrow('no mapped warehouse');
+
+    // Invoice yang baru dibuat dibatalkan (deposit dilepas) → tak ada invoice tanpa pergerakan stok
+    expect(repo.deleteWithTransaction).toHaveBeenCalledWith('inv1', expect.objectContaining({ resolveDepositStatus: expect.any(Function) }));
+  });
+
+  test('potong stok sukses → tidak ada rollback', async () => {
+    inventory.generateSaleMovement.mockResolvedValueOnce({ created: 1 });
+
+    await createInvoice(body, 'u1', 'b1');
+
+    expect(repo.deleteWithTransaction).not.toHaveBeenCalled();
+  });
+});

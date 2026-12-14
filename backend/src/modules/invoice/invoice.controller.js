@@ -88,7 +88,7 @@ const setupTreatmentController = async (req, res, next) => {
 
 const deleteController = async (req, res, next) => {
   try {
-    await deleteInvoice(req.params.id);
+    await deleteInvoice(req.params.id, req.user.id, req.ip);
     return success(res, null, "Invoice berhasil dihapus");
   } catch (err) {
     next(err);

@@ -4447,3 +4447,21 @@ Riwayat perubahan per tanggal tidak lagi terlihat di folder migration; tetap ter
 **Trade-off:** laporan laba per barang di Accurate menampilkan bahan baku dengan penjualan Rp 0 (rugi per baris); laba-rugi total benar. Faktur lama yang sudah terkirim dengan alokasi tidak diubah kecuali invoice-nya disinkron ulang. Retur penjualan memakai harga baris faktur Accurate, sehingga benar untuk faktur lama maupun baru. Tidak ada perubahan skema / migration.
 
 **Tes:** `invoice.regression-7.test.js` (mapper), `invoice.regression-12.test.js` (harga Rp 0), `report.returns.test.js`.
+
+# ADR-106
+
+## Perbaikan Hasil Audit Atasan: Konkurensi, Atomik, & Audit Trail (2026-12-14)
+
+**Konteks:** Audit integritas oleh atasan menemukan tiga hal nyata pada jalur transaksi.
+
+**Keputusan:**
+
+1. **#4c — Konkurensi pembayaran.** `paidAmount` invoice dulu dihitung read-modify-write dari bacaan di luar transaksi lalu ditulis sebagai nilai absolut → dua kasir yang membayar invoice sama bersamaan bisa saling menimpa saldo (lost update). Sekarang pembuatan pembayaran mengunci baris invoice (`SELECT … FOR UPDATE`) di dalam transaksi lalu menghitung saldo dari nilai terkunci. Logika saldo diekstrak ke `payment.calc.js` (murni, teruji). Overpay serentak juga ikut tertolak.
+
+2. **#4b — Pembuatan invoice tidak atomik.** Potong stok (`generateSaleMovement`) dulu jalan SESUDAH transaksi invoice commit → bila gagal (mis. gudang belum terpetakan / periode tutup), invoice terbuat tanpa pergerakan stok. Sekarang bila potong stok gagal, invoice yang baru dibuat dibatalkan (dihapus, deposit dilepas) — kompensasi setara satu transaksi.
+
+3. **#2 — Hapus permanen tanpa jejak.** Tabel `audit_logs` ada tapi tak pernah diisi, dan Manager boleh menghapus invoice. Sekarang: hapus invoice dibatasi OWNER/SUPER_ADMIN; dan hapus invoice/pembayaran/DP/komisi dicatat ke `audit_logs` (userId, aksi, recordId, snapshot `oldData`, ipAddress) lewat helper `common/utils/auditLog.js` (best-effort — kegagalan pencatatan tidak membatalkan operasi). Keputusan owner 2026-12-07 (Opsi B: tetap boleh hapus untuk koreksi, tapi tercatat & dibatasi peran).
+
+**Catatan:** jalur hapus pembayaran & pembayaran/alokasi DP punya pola read-modify-write serupa #4c; audit trail sudah mencatat hapusnya, tapi penguncian barisnya belum — bisa menyusul. Tidak ada perubahan skema database.
+
+**Status:** Backend 2225/2225 tes lulus; raw SQL FOR UPDATE & model auditLog diverifikasi ke DB.

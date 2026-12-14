@@ -49,8 +49,8 @@ function IncomeTable({ rows }: { rows: IncomeRow[] }) {
           <th className="px-3 py-2.5 font-medium">Jenis</th>
           <th className="px-3 py-2.5 font-medium">No. / Client</th>
           <th className="px-3 py-2.5 font-medium text-right">Kotor</th>
-          <th className="px-3 py-2.5 font-medium text-right">Bersih sblm komisi</th>
-          <th className="px-3 py-2.5 font-medium text-right">Bersih stlh komisi</th>
+          <th className="px-3 py-2.5 font-medium text-right">Setelah potongan</th>
+          <th className="px-3 py-2.5 font-medium text-right">Setelah komisi</th>
         </tr>
       </thead>
       <tbody>
@@ -154,7 +154,7 @@ const KIND_BY_PARAM: Record<string, FinanceDetails["type"]> = {
 
 const TITLE: Record<FinanceDetails["type"], string> = {
   revenue:   "Rincian Pendapatan",
-  purchases: "Rincian Pembelian Gudang",
+  purchases: "Rincian Pembelian Produk",
   payroll:   "Rincian Gaji Dibayar",
 };
 
@@ -199,7 +199,7 @@ export function FinanceDetailsPage() {
           <>
             {data.type === "revenue" ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {([["Pendapatan Kotor", data.summary.gross], ["Bersih Sebelum Komisi", data.summary.netBefore], ["Bersih Setelah Komisi", data.summary.netAfter]] as const).map(([label, v]) => (
+                {([["Pendapatan Kotor", data.summary.gross], ["Setelah PPN & Potongan Langsung", data.summary.netBefore], ["Setelah Komisi", data.summary.netAfter]] as const).map(([label, v]) => (
                   <Card key={label}><CardContent className="py-4">
                     <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
                     <p className="mt-1 text-lg font-bold">{IDR(v)}</p>

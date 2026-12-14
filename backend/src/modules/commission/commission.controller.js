@@ -91,7 +91,7 @@ const overrideController = async (req, res, next) => {
 
 const deleteController = async (req, res, next) => {
   try {
-    const result = await deleteCommission(req.params.id, req.user.roleCode);
+    const result = await deleteCommission(req.params.id, req.user.roleCode, req.user.id, req.ip);
     return success(res, result, "Komisi dihapus");
   } catch (err) {
     next(err);
