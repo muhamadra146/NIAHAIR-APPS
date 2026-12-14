@@ -4351,7 +4351,7 @@ Server production memakai database baru yang kosong (rencana production no. 3). 
 
 Di laptop uji tidak ketahuan karena database dibangun bertahap; strukturnya sama persis dengan schema.prisma (0 selisih).
 
-Skrip isi awal (prisma/seed.js) juga tidak cocok dengan schema (akun tanpa data karyawan, kolom `name` sudah tidak ada) dan berisi password "123456". Peran login selain Super Admin tidak dibuat di mana pun.
+Skrip isi awal (prisma/seed.js) juga tidak cocok dengan schema (akun tanpa data karyawan, kolom `name` sudah tidak ada) dan berisi password lemah yang ditulis langsung di kode. Peran login selain Super Admin tidak dibuat di mana pun.
 
 ### Decision
 
